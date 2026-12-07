@@ -1,5 +1,10 @@
 from django.contrib import admin
-from .models import Team
+from .models import (
+    Team,
+    MinistryFunction,
+    TeamMember,
+    Unavailability
+)
 
 
 @admin.register(Team)
@@ -7,3 +12,55 @@ class TeamAdmin(admin.ModelAdmin):
     list_display = ("name", "church", "is_active")
     search_fields = ("name", "church__name")
     list_filter = ("church", "is_active")
+
+
+@admin.register(MinistryFunction)
+class MinistryFunctionAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "is_active")
+    search_fields = ("name",)
+    list_filter = ("category", "is_active")
+
+
+@admin.register(TeamMember)
+class TeamMemberAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "team",
+        "access_level",
+        "is_active"
+    )
+
+    search_fields = (
+        "user__username",
+        "user__first_name",
+        "user__last_name",
+        "team__name"
+    )
+
+    list_filter = (
+        "team",
+        "access_level",
+        "is_active"
+    )
+
+    filter_horizontal = ("functions",)
+
+@admin.register(Unavailability)
+class UnavailabilityAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "member",
+        "start_date",
+        "end_date"
+    )
+
+    list_filter = (
+        "member__team",
+        "start_date"
+    )
+
+    search_fields = (
+        "member__user__username",
+        "member__user__first_name",
+        "member__user__last_name"
+    )

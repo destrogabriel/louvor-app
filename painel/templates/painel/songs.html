@@ -1,0 +1,149 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Músicas | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">REPERTÓRIO</p>
+
+    <h1>Biblioteca de músicas</h1>
+
+    <p class="muted">
+        Organize as músicas do seu ministério.
+    </p>
+
+    <div class="member-actions">
+
+        {% for team in managed_teams %}
+
+            <a class="action"
+               href="{% url 'painel:song_create' team.pk %}">
+                + Música — {{ team.name }}
+            </a>
+
+        {% endfor %}
+
+    </div>
+
+    <form method="get" class="search-form">
+
+        <input type="search"
+               name="q"
+               aria-label="Buscar música"
+               placeholder="Buscar música ou artista..."
+               value="{{ search }}">
+
+        <button class="action" type="submit">
+            Buscar
+        </button>
+
+    </form>
+
+    <section class="team-grid">
+
+        {% for song in songs %}
+
+        <article class="team-card">
+
+            <div class="team-avatar">♫</div>
+
+            <h2>{{ song.title }}</h2>
+
+            <p class="muted">{{ song.artist }}</p>
+
+            <small class="muted">{{ song.team.name }}</small>
+
+            <div class="function-tags">
+
+                {% if song.original_key %}
+
+                    <span class="function-tag">
+                        Tom: {{ song.original_key }}
+                    </span>
+
+                {% endif %}
+
+                {% if song.bpm %}
+
+                    <span class="function-tag">
+                        {{ song.bpm }} BPM
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <div class="song-links">
+
+                {% if song.youtube_url %}
+
+                    <a class="youtube-link"
+                       href="{{ song.youtube_url }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        ▶ YouTube
+                    </a>
+
+                {% endif %}
+
+                {% if song.chord_url %}
+
+                    <a class="secondary-button"
+                       href="{{ song.chord_url }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Ver cifra
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+            {% if song.notes %}
+                <p class="muted">{{ song.notes|linebreaksbr }}</p>
+            {% endif %}
+
+            <div class="team-footer">
+
+                {% if song.is_active %}
+
+                    <span class="status-active">
+                        ● Ativa
+                    </span>
+
+                {% else %}
+
+                    <span class="muted">
+                        ● Arquivada
+                    </span>
+
+                {% endif %}
+
+                {% if song.team_id in managed_ids %}
+
+                    <a class="secondary-button"
+                       href="{% url 'painel:song_edit' song.pk %}">
+                        Editar
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhuma música encontrada.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

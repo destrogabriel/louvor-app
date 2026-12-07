@@ -1,0 +1,107 @@
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.shortcuts import render, redirect, get_object_or_404
+
+from equipe.permissions import teams_for
+from musicas.models import Song
+
+from .music_forms import SongForm
+
+
+@login_required
+def song_list(request):
+
+    search = request.GET.get("q", "").strip()
+
+    teams = teams_for(request.user)
+
+    managed_teams = teams_for(
+        request.user,
+        leaders_only=True
+    )
+
+    managed_ids = list(
+        managed_teams.values_list("id", flat=True)
+    )
+
+    songs = Song.objects.filter(
+        team__in=teams
+    ).filter(
+        Q(is_active=True) |
+        Q(team_id__in=managed_ids)
+    )
+
+    if search:
+        songs = songs.filter(
+            Q(title__icontains=search) |
+            Q(artist__icontains=search)
+        )
+
+    songs = songs.select_related("team")
+
+    return render(request, "painel/songs.html", {
+        "songs": songs,
+        "search": search,
+        "managed_teams": managed_teams,
+        "managed_ids": managed_ids,
+    })
+
+
+@login_required
+def song_form(request, team_id=None, pk=None):
+
+    teams = teams_for(
+        request.user,
+        leaders_only=True
+    )
+
+    if not teams.exists():
+        raise PermissionDenied
+
+    song = None
+
+    if pk is not None:
+        song = get_object_or_404(
+            Song,
+            pk=pk,
+            team__in=teams
+        )
+
+        team = song.team
+
+    else:
+        team = get_object_or_404(
+            teams,
+            pk=team_id
+        )
+
+    form = SongForm(
+        request.POST if request.method == "POST" else None,
+        instance=song,
+        team=team
+    )
+
+    if request.method == "POST" and form.is_valid():
+
+        try:
+            with transaction.atomic():
+                form.save()
+
+        except IntegrityError:
+            form.add_error(
+                None,
+                "Não foi possível salvar a música."
+            )
+
+        else:
+            return redirect("painel:song_list")
+
+    return render(request, "painel/song_form.html", {
+        "form": form,
+        "team": team,
+        "page_title": (
+            "Editar música" if song else "Nova música"
+        ),
+    })

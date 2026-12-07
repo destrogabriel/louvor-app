@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "equipe",
     "escalas",
     "painel",
+    "musicas",
 ]
 
 

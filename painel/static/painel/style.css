@@ -824,3 +824,29 @@ h1, h2, h3, p {
     opacity: 0.6;
     cursor: not-allowed;
 }
+/* Biblioteca de músicas */
+
+.song-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.youtube-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #450a0a;
+    color: #fca5a5;
+    border: 1px solid #7f1d1d;
+    padding: 10px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.youtube-link:hover {
+    background: #7f1d1d;
+    color: white;
+}

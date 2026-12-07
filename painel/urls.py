@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth_views
 from . import views
 from . import agenda_views
 from . import member_views
+from . import music_views
 
 app_name = "painel"
 
@@ -99,6 +100,23 @@ urlpatterns = [
         member_views.member_form,
         name="member_edit"
     ),
-    
+
+    path(
+        "musicas/",
+        music_views.song_list,
+        name="song_list"
+    ),
+
+    path(
+        "equipes/<int:team_id>/musicas/nova/",
+        music_views.song_form,
+        name="song_create"
+    ),
+
+    path(
+        "musicas/<int:pk>/editar/",
+        music_views.song_form,
+        name="song_edit"
+    ),
 ]
 

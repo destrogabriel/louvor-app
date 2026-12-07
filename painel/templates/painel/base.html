@@ -43,6 +43,11 @@
                 Minhas escalas
             </a>
 
+            <a href="{% url 'painel:song_list' %}"
+            class="{% if request.resolver_match.url_name == 'song_list' or request.resolver_match.url_name == 'song_create' or request.resolver_match.url_name == 'song_edit' %}active{% endif %}">
+                Músicas
+            </a>
+
             <small class="side-heading">GERENCIAMENTO</small>
 
             <a href="{% url 'painel:team_list' %}"

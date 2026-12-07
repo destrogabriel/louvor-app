@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "escalas",
     "painel",
     "musicas",
+    "anymail",
 ]
 
 
@@ -211,3 +212,21 @@ if RENDER_HOSTNAME:
     )
 
     SECURE_HSTS_SECONDS = 3600
+
+# Configuracao de e-mails - Brevo
+
+EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+
+ANYMAIL = {
+    "BREVO_API_KEY": os.getenv("BREVO_API_KEY"),
+    "REQUESTS_TIMEOUT": 10,
+}
+
+BREVO_FROM_EMAIL = os.getenv("BREVO_FROM_EMAIL", "")
+BREVO_FROM_NAME = os.getenv("BREVO_FROM_NAME", "Louvor App")
+
+DEFAULT_FROM_EMAIL = (
+    f"{BREVO_FROM_NAME} <{BREVO_FROM_EMAIL}>"
+)
+
+SERVER_EMAIL = DEFAULT_FROM_EMAIL

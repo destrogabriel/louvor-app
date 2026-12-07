@@ -1,0 +1,127 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Integrantes | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">GERENCIAMENTO</p>
+
+    <h1>Integrantes</h1>
+
+    <p class="muted">
+        Conheça e gerencie os integrantes das equipes.
+    </p>
+
+    <div class="member-actions">
+
+        {% for team in managed_teams %}
+
+            <a class="action"
+               href="{% url 'painel:member_create' team.pk %}">
+                + Integrante — {{ team.name }}
+            </a>
+
+        {% endfor %}
+
+    </div>
+
+    <form method="get" class="search-form">
+
+        <input type="search"
+               name="q"
+               aria-label="Buscar integrante"
+               placeholder="Buscar integrante ou equipe..."
+               value="{{ search }}">
+
+        <button class="action" type="submit">
+            Buscar
+        </button>
+
+    </form>
+
+    <section class="team-grid">
+
+        {% for member in members %}
+
+        <article class="team-card">
+
+            <div class="team-avatar">
+                {{ member.user.username|first|upper }}
+            </div>
+
+            <h2>
+                {{ member.user.get_full_name|default:member.user.username }}
+            </h2>
+
+            <p class="muted">{{ member.team.name }}</p>
+
+            <p class="member-role">
+                {{ member.get_access_level_display }}
+            </p>
+
+            <div class="function-tags">
+
+                {% for function in member.functions.all %}
+
+                    <span class="function-tag">
+                        {{ function.name }}
+                    </span>
+
+                {% empty %}
+
+                    <small class="muted">
+                        Nenhuma função definida.
+                    </small>
+
+                {% endfor %}
+
+            </div>
+
+            <div class="team-footer">
+
+                {% if member.is_active and member.user.is_active %}
+
+                    <span class="status-active">
+                        ● Ativo
+                    </span>
+
+                {% else %}
+
+                    <span class="muted">
+                        ● Inativo
+                    </span>
+
+                {% endif %}
+
+                {% if member.team_id in managed_ids %}
+
+                    {% if user.is_superuser or member.access_level == "MEMBER" %}
+
+                        <a class="secondary-button"
+                           href="{% url 'painel:member_edit' member.pk %}">
+                            Editar
+                        </a>
+
+                    {% endif %}
+
+                {% endif %}
+
+            </div>
+
+        </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhum integrante encontrado.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

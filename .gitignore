@@ -10,3 +10,5 @@ backups/
 *.sql
 *.dump
 *.backup
+# Arquivos gerados na publicacao
+staticfiles/

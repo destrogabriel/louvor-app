@@ -1,0 +1,40 @@
+{% extends "painel/base.html" %}
+
+{% block title %}{{ page_title }} | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">GERENCIAMENTO / INTEGRANTES</p>
+
+    <h1>{{ page_title }}</h1>
+
+    <p class="muted">
+        Equipe: {{ team.name }}
+    </p>
+
+    <form method="post" class="management-form">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <div class="form-actions">
+
+            <a class="secondary-button"
+               href="{% url 'painel:member_list' %}">
+                Cancelar
+            </a>
+
+            <button class="action" type="submit">
+                Salvar integrante
+            </button>
+
+        </div>
+
+    </form>
+
+</main>
+
+{% endblock %}

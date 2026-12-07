@@ -50,6 +50,11 @@
                 Equipes
             </a>
 
+            <a href="{% url 'painel:member_list' %}"
+            class="{% if request.resolver_match.url_name == 'member_list' or request.resolver_match.url_name == 'member_create' or request.resolver_match.url_name == 'member_edit' %}active{% endif %}">
+                Integrantes
+            </a>
+
             {% if user.is_superuser %}
                 <a href="{% url 'admin:index' %}">
                     Administração

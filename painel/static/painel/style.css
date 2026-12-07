@@ -771,3 +771,56 @@ h1, h2, h3, p {
         flex-direction: column;
     }
 }
+
+/* Gerenciamento de integrantes */
+
+.member-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.member-role {
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.function-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 24px;
+}
+
+.function-tag {
+    background: #373568;
+    color: #c7d2fe;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.management-form fieldset {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.management-form legend {
+    color: var(--primary);
+    padding: 0 8px;
+}
+
+.management-form input[type="checkbox"] {
+    vertical-align: middle;
+    margin-right: 8px;
+}
+
+.management-form input:disabled,
+.management-form select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

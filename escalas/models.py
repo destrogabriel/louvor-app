@@ -1,6 +1,10 @@
-from django.db import models
-from equipe.models import Team
+from datetime import timedelta
 
+from django.db import models
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from equipe.models import Team, TeamMember, MinistryFunction
 
 class Event(models.Model):
 
@@ -79,3 +83,155 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+class EventAssignment(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pendente"
+        CONFIRMED = "CONFIRMED", "Confirmado"
+        DECLINED = "DECLINED", "Recusado"
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.PROTECT,
+        related_name="assignments",
+        verbose_name="Evento"
+    )
+
+    member = models.ForeignKey(
+        TeamMember,
+        on_delete=models.PROTECT,
+        related_name="event_assignments",
+        verbose_name="Integrante"
+    )
+
+    function = models.ForeignKey(
+        MinistryFunction,
+        on_delete=models.PROTECT,
+        verbose_name="Função"
+    )
+
+    status = models.CharField(
+        "Confirmação",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING
+    )
+
+    notes = models.TextField(
+        "Observações",
+        blank=True
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        verbose_name = "Escalação"
+        verbose_name_plural = "Escalações"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "member", "function"],
+                name="unique_event_member_function"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.event} - "
+            f"{self.member.user.username} - "
+            f"{self.function}"
+        )
+
+    def clean(self):
+        super().clean()
+
+        if not all([
+            self.event_id,
+            self.member_id,
+            self.function_id
+        ]):
+            return
+
+        event = self.event
+        member = self.member
+
+        if member.team_id != event.team_id:
+            raise ValidationError({
+                "member": "O integrante não pertence a esta equipe."
+            })
+
+        if event.status == Event.Status.CANCELLED:
+            if self._state.adding:
+                raise ValidationError(
+                    "Não é possível escalar um evento cancelado."
+                )
+            return
+
+        if self.status == self.Status.DECLINED:
+            return
+
+        if not member.is_active or not member.user.is_active:
+            raise ValidationError({
+                "member": "Este integrante está inativo."
+            })
+
+        if not self.function.is_active:
+            raise ValidationError({
+                "function": "Esta função está inativa."
+            })
+
+        if not member.functions.filter(
+            pk=self.function_id
+        ).exists():
+            raise ValidationError({
+                "function": (
+                    "O integrante não está habilitado "
+                    "para esta função."
+                )
+            })
+
+        if not event.start_at or not event.end_at:
+            return
+
+        start_date = timezone.localtime(
+            event.start_at
+        ).date()
+
+        end_date = timezone.localtime(
+            event.end_at - timedelta(microseconds=1)
+        ).date()
+
+        unavailable = member.unavailabilities.filter(
+            start_date__lte=end_date,
+            end_date__gte=start_date
+        ).exists()
+
+        if unavailable:
+            raise ValidationError({
+                "member": (
+                    "O integrante está indisponível "
+                    "neste período."
+                )
+            })
+
+        conflict = EventAssignment.objects.filter(
+            member__user_id=member.user_id,
+            event__status=Event.Status.SCHEDULED,
+            event__start_at__lt=event.end_at,
+            event__end_at__gt=event.start_at
+        ).exclude(
+            event_id=event.pk
+        ).exclude(
+            status=self.Status.DECLINED
+        ).exists()
+
+        if conflict:
+            raise ValidationError({
+                "member": (
+                    "O integrante já está escalado "
+                    "em outro evento neste horário."
+                )
+            })

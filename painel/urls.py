@@ -2,6 +2,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
 from . import agenda_views
+from . import member_views
 
 app_name = "painel"
 
@@ -80,5 +81,24 @@ urlpatterns = [
         agenda_views.assignment_response,
         name="assignment_response"
     ),
+
+    path(
+        "integrantes/",
+        member_views.member_list,
+        name="member_list"
+    ),
+
+    path(
+        "equipes/<int:team_id>/integrantes/novo/",
+        member_views.member_form,
+        name="member_create"
+    ),
+
+    path(
+        "integrantes/<int:pk>/editar/",
+        member_views.member_form,
+        name="member_edit"
+    ),
+    
 ]
 

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "usuarios",
     "igrejas",
     "equipe",
+    "escalas",
 ]
 
 MIDDLEWARE = [

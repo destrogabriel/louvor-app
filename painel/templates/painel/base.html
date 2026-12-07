@@ -18,10 +18,7 @@
 
     {% if user.is_authenticated %}
 
-    <a href="{% url 'painel:account' %}"
-    class="{% if request.resolver_match.url_name == 'account' or request.resolver_match.url_name == 'password_change' %}active{% endif %}">
-        Minha conta
-    </a>
+    
 
     <aside class="sidebar">
 
@@ -46,6 +43,11 @@
             <a href="{% url 'painel:my_assignments' %}"
             class="{% if request.resolver_match.url_name == 'my_assignments' %}active{% endif %}">
                 Minhas escalas
+            </a>
+
+            <a href="{% url 'painel:account' %}"
+            class="{% if request.resolver_match.url_name == 'account' or request.resolver_match.url_name == 'password_change' %}active{% endif %}">
+                Minha conta
             </a>
 
             <a href="{% url 'painel:song_list' %}"

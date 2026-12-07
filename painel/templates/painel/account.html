@@ -1,0 +1,76 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Minha conta | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">MEU PERFIL</p>
+
+    <h1>Minha conta</h1>
+
+    <p class="muted">
+        Gerencie seus dados e sua segurança.
+    </p>
+
+    {% for message in messages %}
+        <div class="flash-message {{ message.tags }}">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <section class="team-card">
+
+        <div class="team-avatar">
+            {{ user.username|first|upper }}
+        </div>
+
+        <h2>
+            {{ user.get_full_name|default:user.username }}
+        </h2>
+
+        <p class="muted">
+            Usuário: {{ user.username }}
+        </p>
+
+        <p class="muted">
+            E-mail: {{ user.email|default:"Não cadastrado" }}
+        </p>
+
+    </section>
+
+    <h2 class="section-title">Dados pessoais</h2>
+
+    <form method="post" class="management-form">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button class="action" type="submit">
+            Salvar alterações
+        </button>
+
+    </form>
+
+    <h2 class="section-title">Segurança</h2>
+
+    <section class="team-card">
+
+        <h3>Alterar senha</h3>
+
+        <p class="muted">
+            Mantenha sua conta protegida.
+        </p>
+
+        <a class="secondary-button"
+           href="{% url 'painel:password_change' %}">
+            Alterar minha senha
+        </a>
+
+    </section>
+
+</main>
+
+{% endblock %}

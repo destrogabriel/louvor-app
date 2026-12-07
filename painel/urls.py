@@ -4,6 +4,7 @@ from . import views
 from . import agenda_views
 from . import member_views
 from . import music_views
+from . import account_views
 
 app_name = "painel"
 
@@ -118,5 +119,18 @@ urlpatterns = [
         music_views.song_form,
         name="song_edit"
     ),
+
+    path(
+        "minha-conta/",
+        account_views.account,
+        name="account"
+    ),
+
+    path(
+        "minha-conta/senha/",
+        account_views.password_change,
+        name="password_change"
+    ),
+
 ]
 

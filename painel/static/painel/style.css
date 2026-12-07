@@ -1,0 +1,295 @@
+:root {
+    --background: #0f172a;
+    --surface: #1e293b;
+    --primary: #818cf8;
+    --accent: #6366f1;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: "Segoe UI", Arial, sans-serif;
+    min-height: 100vh;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+}
+
+h1, h2, h3, p {
+    margin-top: 0;
+}
+
+.brand {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+}
+
+.brand span {
+    color: var(--primary);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.eyebrow {
+    font-size: 12px;
+    letter-spacing: 2px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+/* Navegação */
+
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px 6%;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.navbar nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+}
+
+.navbar a:hover {
+    color: var(--primary);
+}
+
+.logout {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 9px 16px;
+    border-radius: 8px;
+}
+
+/* Login */
+
+.login-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(
+            ellipse at top,
+            #312e81,
+            var(--background) 65%
+        );
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 36px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    box-shadow: 0 20px 60px #0004;
+}
+
+.login-card h2 {
+    margin-top: 32px;
+}
+
+.login-card label {
+    display: block;
+    margin: 20px 0 8px;
+    font-size: 14px;
+}
+
+.login-card input:not([type="hidden"]) {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    border-radius: 10px;
+    font-size: 16px;
+}
+
+.login-card input:focus {
+    outline: 2px solid var(--primary);
+}
+
+.primary-button {
+    width: 100%;
+    margin-top: 24px;
+    padding: 15px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: white;
+    font-weight: 600;
+}
+
+.primary-button:hover {
+    background: #4f46e5;
+}
+
+.login-card footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 32px;
+}
+
+.error {
+    background: #7f1d1d;
+    color: #fecaca;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+/* Dashboard */
+
+.container {
+    max-width: 1150px;
+    margin: auto;
+    padding: 40px 24px;
+}
+
+.welcome h1 {
+    font-size: clamp(28px, 5vw, 38px);
+    margin-bottom: 10px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 30px 0;
+}
+
+.stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+}
+
+.stat-card p {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.stat-card strong {
+    font-size: 34px;
+}
+
+.featured {
+    background: linear-gradient(135deg, #312e81, #1e293b);
+    border: 1px solid #4f46e5;
+    padding: 30px;
+    border-radius: 20px;
+}
+
+.featured p {
+    margin-bottom: 8px;
+}
+
+.section-title {
+    margin-top: 36px;
+    font-size: 22px;
+}
+
+.event-list {
+    display: grid;
+    gap: 12px;
+}
+
+.event-card {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    background: var(--surface);
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+}
+
+.event-card h3 {
+    margin-bottom: 6px;
+}
+
+.event-card p {
+    margin-bottom: 0;
+}
+
+.event-date {
+    display: grid;
+    place-items: center;
+    min-width: 58px;
+    padding: 10px;
+    background: #312e81;
+    border-radius: 10px;
+}
+
+.event-date strong {
+    font-size: 24px;
+}
+
+.event-date small {
+    text-transform: uppercase;
+}
+
+/* Responsividade */
+
+@media (max-width: 600px) {
+    .container {
+        padding: 24px 16px;
+    }
+
+    .navbar {
+        padding: 16px;
+    }
+
+    .navbar nav {
+        gap: 12px;
+        font-size: 14px;
+    }
+
+    .stats {
+        gap: 8px;
+    }
+
+    .stat-card {
+        padding: 12px;
+    }
+
+    .stat-card p {
+        font-size: 12px;
+    }
+
+    .stat-card strong {
+        font-size: 26px;
+    }
+
+    .featured {
+        padding: 22px;
+    }
+}

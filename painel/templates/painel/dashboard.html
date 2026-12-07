@@ -1,0 +1,103 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Início | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <section class="welcome">
+        <p class="eyebrow">PAINEL DO MINISTÉRIO</p>
+
+        <h1>
+            Olá, {{ user.first_name|default:user.username }}!
+        </h1>
+
+        <p class="muted">
+            Acompanhe a programação da sua equipe.
+        </p>
+    </section>
+
+    <section class="stats">
+
+        <div class="stat-card">
+            <p>Minhas equipes</p>
+            <strong>{{ total_teams }}</strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Próximos eventos</p>
+            <strong>{{ total_events }}</strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Funções pendentes</p>
+            <strong>{{ pending }}</strong>
+        </div>
+
+    </section>
+
+    <section class="featured">
+
+        <p class="eyebrow">PRÓXIMO EVENTO</p>
+
+        {% if next_event %}
+
+            <h2>{{ next_event.title }}</h2>
+
+            <p>{{ next_event.start_at|date:"d/m/Y" }}</p>
+
+            <p>
+                {{ next_event.start_at|time:"H:i" }}
+                até
+                {{ next_event.end_at|time:"H:i" }}
+            </p>
+
+            <p>{{ next_event.team.name }}</p>
+
+        {% else %}
+
+            <h2>Nenhum evento programado</h2>
+            <p>Os próximos eventos aparecerão aqui.</p>
+
+        {% endif %}
+
+    </section>
+
+    <h2 class="section-title">Próximos compromissos</h2>
+
+    <section class="event-list">
+
+        {% for event in upcoming_events %}
+
+        <article class="event-card">
+
+            <div class="event-date">
+                <strong>{{ event.start_at|date:"d" }}</strong>
+                <small>{{ event.start_at|date:"M" }}</small>
+            </div>
+
+            <div>
+                <h3>{{ event.title }}</h3>
+
+                <p class="muted">
+                    {{ event.team.name }} ·
+                    {{ event.start_at|time:"H:i" }}
+                </p>
+            </div>
+
+        </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhum compromisso encontrado.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

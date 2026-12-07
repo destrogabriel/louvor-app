@@ -1,0 +1,56 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Entrar | Louvor App{% endblock %}
+
+{% block content %}
+
+<div class="login-page">
+
+    <div class="login-card">
+
+        <div class="brand">Louvor<span>.</span></div>
+
+        <p class="muted">
+            Seu ministério em um só lugar.
+        </p>
+
+        <h2>Bem-vindo!</h2>
+
+        <p>Entre para acessar sua equipe.</p>
+
+        {% if form.errors %}
+            <div class="error">
+                Usuário ou senha inválidos.
+            </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <label for="{{ form.username.id_for_label }}">
+                Usuário
+            </label>
+            {{ form.username }}
+
+            <label for="{{ form.password.id_for_label }}">
+                Senha
+            </label>
+            {{ form.password }}
+
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <button class="primary-button" type="submit">
+                Entrar
+            </button>
+
+        </form>
+
+        <footer>
+            Louvor App — Gestão ministerial
+        </footer>
+
+    </div>
+
+</div>
+
+{% endblock %}

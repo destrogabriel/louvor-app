@@ -50,7 +50,10 @@ INSTALLED_APPS = [
     "igrejas",
     "equipe",
     "escalas",
+    "painel",
 ]
+
+
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -139,3 +142,7 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = "usuarios.User"
+
+LOGIN_URL = "painel:login"
+LOGIN_REDIRECT_URL = "painel:dashboard"
+LOGOUT_REDIRECT_URL = "painel:login"

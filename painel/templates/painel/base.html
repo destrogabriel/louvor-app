@@ -1,0 +1,49 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}Louvor App{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{% static 'painel/style.css' %}">
+</head>
+
+<body>
+
+    {% if user.is_authenticated %}
+    <header class="navbar">
+        <a class="brand" href="{% url 'painel:dashboard' %}">
+            Louvor<span>.</span>
+        </a>
+
+        <nav>
+            <a href="{% url 'painel:dashboard' %}">
+                Início
+            </a>
+
+            {% if user.is_superuser %}
+                <a href="{% url 'admin:index' %}">
+                    Administração
+                </a>
+            {% endif %}
+
+            <form method="post"
+                  action="{% url 'painel:logout' %}">
+                {% csrf_token %}
+                <button class="logout" type="submit">
+                    Sair
+                </button>
+            </form>
+        </nav>
+    </header>
+    {% endif %}
+
+    {% block content %}
+    {% endblock %}
+
+</body>
+</html>

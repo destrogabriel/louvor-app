@@ -850,3 +850,40 @@ h1, h2, h3, p {
     background: #7f1d1d;
     color: white;
 }
+
+/* Visualização de senha */
+
+.password-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.password-field input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.password-field .password-toggle {
+    flex-shrink: 0;
+    width: auto;
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--surface);
+    color: var(--primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.password-field .password-toggle:hover {
+    background: #373568;
+    color: #ffffff;
+}
+
+.password-field .password-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+}

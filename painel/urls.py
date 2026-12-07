@@ -1,6 +1,7 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
+from . import agenda_views
 
 app_name = "painel"
 
@@ -20,4 +21,52 @@ urlpatterns = [
         auth_views.LogoutView.as_view(),
         name="logout"
     ),
+
+    path(
+        "equipes/",
+        views.team_list,
+        name="team_list"
+    ),
+
+    path(
+        "equipes/nova/",
+        views.team_form,
+        name="team_create"
+    ),
+
+    path(
+        "equipes/<int:pk>/editar/",
+        views.team_form,
+        name="team_edit"
+    ),
+    path(
+    "agenda/",
+    agenda_views.agenda_list,
+    name="agenda_list"
+),
+
+    path(
+        "agenda/novo/",
+        agenda_views.event_form,
+        name="event_create"
+    ),
+
+    path(
+        "agenda/<int:pk>/",
+        agenda_views.event_detail,
+        name="event_detail"
+    ),
+
+    path(
+        "agenda/<int:pk>/editar/",
+        agenda_views.event_form,
+        name="event_edit"
+    ),
+
+    path(
+        "escalas/<int:pk>/remover/",
+        agenda_views.assignment_remove,
+        name="assignment_remove"
+    ),
+    
 ]

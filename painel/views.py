@@ -1,9 +1,14 @@
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
+from django.db.models import Q
+from django.core.exceptions import PermissionDenied
 
-from equipe.permissions import teams_for
+from equipe.models import Team
+from equipe.permissions import teams_for, can_manage_team
 from escalas.models import Event, EventAssignment
+
+from .forms import TeamForm
 
 
 @login_required
@@ -37,3 +42,63 @@ def dashboard(request):
         "painel/dashboard.html",
         context
     )
+
+@login_required
+def team_list(request):
+
+    search = request.GET.get("q", "").strip()
+
+    can_manage = (
+        request.user.is_superuser
+        and request.user.is_active
+    )
+
+    if can_manage:
+        teams = Team.objects.all()
+    else:
+        teams = teams_for(request.user)
+
+    if search:
+        teams = teams.filter(
+            Q(name__icontains=search) |
+            Q(church__name__icontains=search)
+        )
+
+    teams = teams.select_related(
+        "church"
+    ).order_by("name")
+
+    return render(request, "painel/teams.html", {
+        "teams": teams,
+        "search": search,
+        "can_manage": can_manage,
+    })
+
+
+@login_required
+def team_form(request, pk=None):
+
+    if not request.user.is_superuser or not request.user.is_active:
+        raise PermissionDenied
+
+    team = None
+
+    if pk is not None:
+        team = get_object_or_404(Team, pk=pk)
+
+    form = TeamForm(
+        request.POST if request.method == "POST" else None,
+        instance=team
+    )
+
+    if request.method == "POST" and form.is_valid():
+
+        form.save()
+
+        return redirect("painel:team_list")
+
+    return render(request, "painel/team_form.html", {
+        "form": form,
+        "team": team,
+        "page_title": "Editar equipe" if team else "Nova equipe",
+    })

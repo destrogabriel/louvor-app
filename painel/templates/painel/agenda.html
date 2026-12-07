@@ -1,0 +1,76 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Agenda | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">PROGRAMAÇÃO</p>
+
+    <div class="page-header">
+        <div>
+            <h1>Agenda</h1>
+            <p class="muted">
+                Organize seus cultos e ensaios.
+            </p>
+        </div>
+
+        {% if can_create %}
+            <a class="action"
+               href="{% url 'painel:event_create' %}">
+                + Novo evento
+            </a>
+        {% endif %}
+    </div>
+
+    <section class="event-list">
+
+        {% for event in events %}
+
+        <a class="event-card agenda-card"
+           href="{% url 'painel:event_detail' event.pk %}">
+
+            <div class="event-date">
+                <strong>{{ event.start_at|date:"d" }}</strong>
+                <small>{{ event.start_at|date:"M" }}</small>
+            </div>
+
+            <div class="event-information">
+
+                <small class="muted">
+                    {{ event.get_event_type_display }}
+                    · {{ event.get_status_display }}
+                </small>
+
+                <h3>{{ event.title }}</h3>
+
+                <p class="muted">
+                    {{ event.team.name }} ·
+                    {{ event.start_at|time:"H:i" }}
+                </p>
+
+                <small class="status-active">
+                    {{ event.confirmed_count }} de
+                    {{ event.total_assignments }} funções confirmadas
+                </small>
+
+            </div>
+
+            <span class="muted">›</span>
+
+        </a>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhum evento cadastrado.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "painel/base.html" %}
+
+{% block title %}{{ page_title }} | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">PROGRAMAÇÃO / AGENDA</p>
+
+    <h1>{{ page_title }}</h1>
+
+    <p class="muted">
+        Configure as informações da programação.
+    </p>
+
+    <form method="post" class="management-form">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <div class="form-actions">
+
+            <a class="secondary-button"
+               href="{% url 'painel:agenda_list' %}">
+                Cancelar
+            </a>
+
+            <button class="action" type="submit">
+                Salvar evento
+            </button>
+
+        </div>
+
+    </form>
+
+</main>
+
+{% endblock %}

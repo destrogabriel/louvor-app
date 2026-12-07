@@ -14,15 +14,35 @@
 
 <body>
 
+<div class="{% if user.is_authenticated %}app-shell{% endif %}">
+
     {% if user.is_authenticated %}
-    <header class="navbar">
+
+    <aside class="sidebar">
+
         <a class="brand" href="{% url 'painel:dashboard' %}">
             Louvor<span>.</span>
         </a>
 
-        <nav>
-            <a href="{% url 'painel:dashboard' %}">
+        <nav class="side-nav">
+
+            <small class="side-heading">PRINCIPAL</small>
+
+            <a href="{% url 'painel:dashboard' %}"
+               class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
                 Início
+            </a>
+
+            <a href="{% url 'painel:agenda_list' %}"
+            class="{% if request.resolver_match.url_name == 'agenda_list' or request.resolver_match.url_name == 'event_detail' or request.resolver_match.url_name == 'event_create' or request.resolver_match.url_name == 'event_edit' %}active{% endif %}">
+                Agenda
+            </a>
+
+            <small class="side-heading">GERENCIAMENTO</small>
+
+            <a href="{% url 'painel:team_list' %}"
+               class="{% if request.resolver_match.url_name == 'team_list' or request.resolver_match.url_name == 'team_create' or request.resolver_match.url_name == 'team_edit' %}active{% endif %}">
+                Equipes
             </a>
 
             {% if user.is_superuser %}
@@ -31,19 +51,37 @@
                 </a>
             {% endif %}
 
+        </nav>
+
+        <div class="side-footer">
+
+            <p class="muted">
+                {{ user.first_name|default:user.username }}
+            </p>
+
             <form method="post"
                   action="{% url 'painel:logout' %}">
+
                 {% csrf_token %}
+
                 <button class="logout" type="submit">
                     Sair
                 </button>
+
             </form>
-        </nav>
-    </header>
+
+        </div>
+
+    </aside>
+
     {% endif %}
 
-    {% block content %}
-    {% endblock %}
+    <div class="app-content">
+        {% block content %}
+        {% endblock %}
+    </div>
+
+</div>
 
 </body>
 </html>

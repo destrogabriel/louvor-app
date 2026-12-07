@@ -1,0 +1,96 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Equipes | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">GERENCIAMENTO</p>
+
+    <div class="page-header">
+
+        <div>
+            <h1>Equipes</h1>
+            <p class="muted">
+                Organize as equipes do seu ministério.
+            </p>
+        </div>
+
+        {% if can_manage %}
+            <a class="action"
+               href="{% url 'painel:team_create' %}">
+                + Nova equipe
+            </a>
+        {% endif %}
+
+    </div>
+
+    <form method="get" class="search-form">
+
+        <input type="search"
+               name="q"
+               aria-label="Buscar equipe"
+               placeholder="Buscar equipe ou igreja..."
+               value="{{ search }}">
+
+        <button class="action" type="submit">
+            Buscar
+        </button>
+
+    </form>
+
+    <section class="team-grid">
+
+        {% for team in teams %}
+
+        <article class="team-card">
+
+            <div class="team-avatar">
+                {{ team.name|first|upper }}
+            </div>
+
+            <h2>{{ team.name }}</h2>
+
+            <p class="muted">{{ team.church.name }}</p>
+
+            <p>
+                {{ team.description|default:"Sem descrição." }}
+            </p>
+
+            <div class="team-footer">
+
+                {% if team.is_active %}
+                    <span class="status-active">
+                        ● Ativa
+                    </span>
+                {% else %}
+                    <span class="muted">
+                        ● Inativa
+                    </span>
+                {% endif %}
+
+                {% if can_manage %}
+                    <a class="secondary-button"
+                       href="{% url 'painel:team_edit' team.pk %}">
+                        Editar
+                    </a>
+                {% endif %}
+
+            </div>
+
+        </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhuma equipe encontrada.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

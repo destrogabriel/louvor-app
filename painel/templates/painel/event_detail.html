@@ -1,0 +1,122 @@
+{% extends "painel/base.html" %}
+
+{% block title %}{{ event.title }} | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">AGENDA / EVENTO</p>
+
+    <div class="page-header">
+
+        <div>
+            <h1>{{ event.title }}</h1>
+            <p class="muted">{{ event.team.name }}</p>
+        </div>
+
+        {% if can_manage %}
+            <a class="secondary-button"
+               href="{% url 'painel:event_edit' event.pk %}">
+                Editar evento
+            </a>
+        {% endif %}
+
+    </div>
+
+    <section class="featured">
+
+        <p class="eyebrow">
+            {{ event.get_event_type_display }}
+        </p>
+
+        <h2>{{ event.start_at|date:"d/m/Y" }}</h2>
+
+        <p>
+            {{ event.start_at|time:"H:i" }} até
+            {{ event.end_at|time:"H:i" }}
+        </p>
+
+        <p>{{ event.location }}</p>
+        <p>{{ event.notes }}</p>
+        <p>{{ event.get_status_display }}</p>
+
+    </section>
+
+    <h2 class="section-title">Escala do evento</h2>
+
+    <section class="event-list">
+
+        {% for assignment in assignments %}
+
+        <article class="assignment-card">
+
+            <div class="team-avatar">
+                {{ assignment.member.user.username|first|upper }}
+            </div>
+
+            <div class="assignment-info">
+
+                <h3>{{ assignment.function.name }}</h3>
+
+                <p class="muted">
+                    {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}
+                </p>
+
+            </div>
+
+            <span class="assignment-status {{ assignment.status|lower }}">
+                {{ assignment.get_status_display }}
+            </span>
+
+            {% if can_manage %}
+
+                <form method="post"
+                      action="{% url 'painel:assignment_remove' assignment.pk %}"
+                      onsubmit="return confirm('Remover esta escalação?');">
+
+                    {% csrf_token %}
+
+                    <button class="danger-button" type="submit">
+                        Remover
+                    </button>
+
+                </form>
+
+            {% endif %}
+
+        </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhum integrante escalado.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+    {% if can_manage %}
+
+        <h2 class="section-title">
+            Adicionar integrante
+        </h2>
+
+        <form method="post" class="management-form">
+
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <button class="action" type="submit">
+                + Adicionar à escala
+            </button>
+
+        </form>
+
+    {% endif %}
+
+</main>
+
+{% endblock %}

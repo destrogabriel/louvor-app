@@ -1,0 +1,135 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Minhas escalas | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">MEUS COMPROMISSOS</p>
+
+    <h1>Minhas escalas</h1>
+
+    <p class="muted">
+        Acompanhe e confirme sua participação.
+    </p>
+
+    {% for message in messages %}
+
+        <div class="flash-message {{ message.tags }}">
+            {{ message }}
+        </div>
+
+    {% endfor %}
+
+    <section class="my-assignment-grid">
+
+        {% for assignment in assignments %}
+
+        <article class="my-assignment-card">
+
+            <div class="assignment-header">
+
+                <p class="eyebrow">
+                    {{ assignment.event.get_event_type_display }}
+                </p>
+
+                <span class="assignment-status {{ assignment.status|lower }}">
+                    {{ assignment.get_status_display }}
+                </span>
+
+            </div>
+
+            <h2>{{ assignment.event.title }}</h2>
+
+            <p class="muted">
+                {{ assignment.event.team.name }}
+            </p>
+
+            <p>
+                {{ assignment.event.start_at|date:"d/m/Y" }}
+                às
+                {{ assignment.event.start_at|time:"H:i" }}
+            </p>
+
+            {% if assignment.event.location %}
+                <p class="muted">
+                    {{ assignment.event.location }}
+                </p>
+            {% endif %}
+
+            <div class="my-function">
+
+                <small class="muted">SUA FUNÇÃO</small>
+
+                <h3>{{ assignment.function.name }}</h3>
+
+                {% if assignment.notes %}
+                    <p>{{ assignment.notes }}</p>
+                {% endif %}
+
+            </div>
+
+            <form method="post"
+                  class="response-actions"
+                  action="{% url 'painel:assignment_response' assignment.pk %}">
+
+                {% csrf_token %}
+
+                {% if assignment.status != "CONFIRMED" %}
+
+                    <button class="confirm-button"
+                            type="submit"
+                            name="status"
+                            value="CONFIRMED">
+
+                        Confirmar presença
+
+                    </button>
+
+                {% endif %}
+
+                {% if assignment.status != "DECLINED" %}
+
+                    <button class="danger-button"
+                            type="submit"
+                            name="status"
+                            value="DECLINED">
+
+                        Não poderei ir
+
+                    </button>
+
+                {% endif %}
+
+            </form>
+
+            <a class="secondary-button event-details-link"
+               href="{% url 'painel:event_detail' assignment.event.pk %}">
+
+                Ver escala completa
+
+            </a>
+
+        </article>
+
+        {% empty %}
+
+            <div class="team-card">
+
+                <h2>Nenhuma escala encontrada</h2>
+
+                <p class="muted">
+                    Você ainda não possui escalações
+                    para os próximos eventos.
+                </p>
+
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

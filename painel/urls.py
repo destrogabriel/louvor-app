@@ -68,5 +68,17 @@ urlpatterns = [
         agenda_views.assignment_remove,
         name="assignment_remove"
     ),
-    
+
+        path(
+        "minhas-escalas/",
+        agenda_views.my_assignments,
+        name="my_assignments"
+    ),
+
+    path(
+        "escalas/<int:pk>/responder/",
+        agenda_views.assignment_response,
+        name="assignment_response"
+    ),
 ]
+

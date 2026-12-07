@@ -38,6 +38,11 @@
                 Agenda
             </a>
 
+            <a href="{% url 'painel:my_assignments' %}"
+            class="{% if request.resolver_match.url_name == 'my_assignments' %}active{% endif %}">
+                Minhas escalas
+            </a>
+
             <small class="side-heading">GERENCIAMENTO</small>
 
             <a href="{% url 'painel:team_list' %}"

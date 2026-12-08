@@ -934,3 +934,24 @@ h1, h2, h3, p {
     background: #450a0a;
     color: #fca5a5;
 }
+
+/* Alerta de indisponibilidade */
+
+.unavailability-warning {
+    background: #450a0a;
+    color: #fecaca;
+    border: 1px solid #7f1d1d;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 16px 0;
+    font-size: 14px;
+}
+
+.unavailability-warning ul {
+    margin: 12px 0 0;
+    padding-left: 20px;
+}
+
+.unavailability-warning li {
+    margin: 6px 0;
+}

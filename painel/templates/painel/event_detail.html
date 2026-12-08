@@ -45,6 +45,26 @@
 
     <h2 class="section-title">Escala do evento</h2>
 
+    {% if form.unavailable_members %}
+
+        <div class="unavailability-warning">
+
+            <strong>Integrantes indisponíveis neste evento</strong>
+
+            <ul>
+                {% for member in form.unavailable_members %}
+
+                    <li>
+                        {{ member.user.get_full_name|default:member.user.username }}
+                    </li>
+
+                {% endfor %}
+            </ul>
+
+        </div>
+
+    {% endif %}
+
     <section class="event-list">
 
         {% for assignment in assignments %}

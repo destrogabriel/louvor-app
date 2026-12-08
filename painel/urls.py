@@ -153,7 +153,6 @@ urlpatterns = [
         availability_views.availability_remove,
         name="availability_remove"
     ),
-
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

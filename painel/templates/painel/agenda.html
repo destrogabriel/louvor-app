@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Agenda | Louvor App{% endblock %}
+{% block title %}Agenda | Louvor APP{% endblock %}
 
 {% block content %}
 
@@ -17,26 +17,31 @@
         </div>
 
         {% if can_create %}
-            <a class="action"
-               href="{% url 'painel:event_create' %}">
-                + Novo evento
-            </a>
+            <div class="agenda-header-actions">
+
+                <a class="action"
+                   href="{% url 'painel:event_create' %}">
+                    + Novo evento
+                </a>
+
+                <a class="secondary-button"
+                   href="{% url 'painel:recurring_event_create' %}">
+                    + Eventos recorrentes
+                </a>
+
+            </div>
         {% endif %}
-        <a class="secondary-button"
-        href="{% url 'painel:recurring_event_create' %}">
-            + Eventos recorrentes
-        </a>
     </div>
 
     <nav class="calendar-toolbar">
 
         <a class="action"
-        href="{% url 'painel:agenda_list' %}">
+           href="{% url 'painel:agenda_list' %}">
             Lista
         </a>
 
         <a class="secondary-button"
-        href="{% url 'painel:calendar_view' %}">
+           href="{% url 'painel:calendar_view' %}">
             Calendário
         </a>
 

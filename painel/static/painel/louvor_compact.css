@@ -250,3 +250,20 @@ html[data-louvor-theme="light"] .app-shell .app-content .louvor-song-state.is-ac
     .app-shell .app-content .louvor-song-edit { min-height: 44px; }
     .app-shell .app-content .louvor-song-card .louvor-song-edit { margin-inline-start: 0; }
 }
+
+/* Botoes do cabecalho da agenda */
+
+.agenda-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+@media (max-width: 767px) {
+    .agenda-header-actions {
+        justify-content: flex-start;
+        width: 100%;
+    }
+}

@@ -5,6 +5,10 @@ from . import agenda_views
 from . import member_views
 from . import music_views
 from . import account_views
+from . import invitation_views
+from django.conf import settings
+from django.urls import reverse_lazy
+from . import invitation_share_views
 
 app_name = "painel"
 
@@ -14,7 +18,11 @@ urlpatterns = [
     path(
         "login/",
         auth_views.LoginView.as_view(
-            template_name="painel/login.html"
+            template_name="painel/login.html",
+            extra_context={
+                "password_reset_enabled":
+                    settings.PASSWORD_RESET_ENABLED
+            }
         ),
         name="login"
     ),
@@ -131,6 +139,102 @@ urlpatterns = [
         account_views.password_change,
         name="password_change"
     ),
-
 ]
 
+if settings.PASSWORD_RESET_ENABLED:
+
+    urlpatterns += [
+
+        path(
+            "recuperar-senha/",
+            auth_views.PasswordResetView.as_view(
+                form_class=account_views.SafePasswordResetForm,
+                template_name="painel/password_reset.html",
+                email_template_name="painel/password_reset_email.txt",
+                subject_template_name="painel/password_reset_subject.txt",
+                success_url=reverse_lazy(
+                    "painel:password_reset_done"
+                ),
+                extra_context={"stage": "request"}
+            ),
+            name="password_reset"
+        ),
+
+        path(
+            "recuperar-senha/enviado/",
+            auth_views.PasswordResetDoneView.as_view(
+                template_name="painel/password_reset.html",
+                extra_context={"stage": "sent"}
+            ),
+            name="password_reset_done"
+        ),
+
+        path(
+            "redefinir-senha/<uidb64>/<token>/",
+            auth_views.PasswordResetConfirmView.as_view(
+                template_name="painel/password_reset.html",
+                success_url=reverse_lazy(
+                    "painel:password_reset_complete"
+                ),
+                extra_context={"stage": "confirm"}
+            ),
+            name="password_reset_confirm"
+        ),
+
+        path(
+            "redefinir-senha/concluido/",
+            auth_views.PasswordResetCompleteView.as_view(
+                template_name="painel/password_reset.html",
+                extra_context={"stage": "complete"}
+            ),
+            name="password_reset_complete"
+        ),
+    ]
+
+if settings.INVITATIONS_ENABLED:
+    
+    urlpatterns += [
+
+        path(
+            "convites/",
+            invitation_views.invitation_list,
+            name="invitation_list"
+        ),
+
+        path(
+            "convites/<int:pk>/cancelar/",
+            invitation_views.invitation_revoke,
+            name="invitation_revoke"
+        ),
+
+        path(
+            "convites/aceitar/<str:token>/",
+            invitation_views.invitation_accept,
+            name="invitation_accept"
+        ),
+
+        path(
+            "convites/cadastro/",
+            invitation_views.invitation_register,
+            name="invitation_register"
+        ),
+
+        path(
+            "convites/<int:pk>/compartilhar/",
+            invitation_share_views.invitation_share,
+            name="invitation_share"
+        ),
+
+        path(
+            "convites/solicitar/<str:code>/",
+            invitation_share_views.invitation_share_request,
+            name="invitation_share_request"
+        ),
+
+        path(
+            "convites/confirmar/<str:code>/",
+            invitation_share_views.invitation_share_confirm,
+            name="invitation_share_confirm"
+        ),
+
+    ]

@@ -1,3 +1,5 @@
+from django.contrib.auth.forms import PasswordResetForm
+from usuarios.security import allow_password_reset
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import (
@@ -66,3 +68,21 @@ def password_change(request):
     return render(request, "painel/password_change.html", {
         "form": form,
     })
+
+class SafePasswordResetForm(PasswordResetForm):
+
+    def get_users(self, email):
+
+        return (
+            user
+            for user in super().get_users(email)
+            if user.verified_email
+            and user.verified_email == user.email
+        )
+
+    def save(self, *args, **kwargs):
+
+        email = self.cleaned_data["email"]
+
+        if allow_password_reset(email):
+            return super().save(*args, **kwargs)

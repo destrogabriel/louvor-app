@@ -10,6 +10,20 @@
 
     <h1>Integrantes</h1>
 
+    {% url 'painel:invitation_list' as invitation_url %}
+
+    {% if managed_teams and invitation_url %}
+
+        <div class="member-actions">
+
+            <a class="action" href="{{ invitation_url }}">
+                Gerenciar convites
+            </a>
+
+        </div>
+
+    {% endif %}
+
     <p class="muted">
         Conheça e gerencie os integrantes das equipes.
     </p>

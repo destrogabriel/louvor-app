@@ -1,0 +1,117 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Convites | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="container">
+
+    <p class="eyebrow">GERENCIAMENTO</p>
+
+    <h1>Convites</h1>
+
+    <p class="muted">
+        Convide novos integrantes para suas equipes.
+    </p>
+
+    {% for message in messages %}
+        <div class="flash-message {{ message.tags }}">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <h2 class="section-title">Novo convite</h2>
+
+    <form method="post" class="management-form">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <p class="muted">
+            O convite terá validade de sete dias.
+        </p>
+
+        <button class="action" type="submit">
+            Enviar convite
+        </button>
+
+    </form>
+
+    <h2 class="section-title">Convites enviados</h2>
+
+    <section class="event-list">
+
+        {% for invitation in invitations %}
+
+            <article class="assignment-card">
+
+                <div class="team-avatar">@</div>
+
+                <div class="assignment-info">
+
+                    <h3>{{ invitation.email }}</h3>
+
+                    <p class="muted">
+                        {{ invitation.team.name }}
+                    </p>
+
+                    <p class="muted">
+                        Validade:
+                        {{ invitation.expires_at|date:"d/m/Y H:i" }}
+                    </p>
+
+                    <div class="function-tags">
+
+                        {% for function in invitation.functions.all %}
+
+                            <span class="function-tag">
+                                {{ function.name }}
+                            </span>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+                <span class="invitation-status {{ invitation.status|lower }}">
+                    {{ invitation.status }}
+                </span>
+
+                {% if invitation.is_pending %}
+                   
+                    <a class="secondary-button"
+                    href="{% url 'painel:invitation_share' invitation.pk %}">
+                        Compartilhar
+                    </a>
+
+                    <form method="post"
+                          action="{% url 'painel:invitation_revoke' invitation.pk %}"
+                          onsubmit="return confirm('Cancelar este convite?');">
+
+                        {% csrf_token %}
+
+                        <button class="danger-button" type="submit">
+                            Cancelar
+                        </button>
+
+                    </form>
+
+                {% endif %}
+
+            </article>
+
+        {% empty %}
+
+            <p class="muted">
+                Nenhum convite enviado.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

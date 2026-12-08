@@ -1,0 +1,129 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Convite | Louvor App{% endblock %}
+
+{% block content %}
+
+<main class="login-page">
+
+    <section class="login-card">
+
+        <h1>Louvor App</h1>
+
+        {% if completed %}
+
+            <h2>Bem-vindo à equipe!</h2>
+
+            <p class="muted">
+                Seu convite foi aceito com sucesso.
+                Você já pode acessar o aplicativo.
+            </p>
+
+            <a class="action" href="{% url 'painel:dashboard' %}">
+                Acessar Louvor App
+            </a>
+
+        {% elif valid %}
+
+            <h2>Você foi convidado!</h2>
+
+            <p class="muted">
+                Equipe: {{ invitation.team.name }}
+            </p>
+
+            <p class="muted">
+                E-mail: {{ invitation.email }}
+            </p>
+
+            {% if error %}
+                <div class="flash-message error">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            {% if wrong_account %}
+
+                <p class="muted">
+                    Você está conectado com outra conta.
+                    Saia e abra novamente o link recebido.
+                </p>
+
+                <form method="post"
+                      action="{% url 'painel:logout' %}">
+
+                    {% csrf_token %}
+
+                    <button class="primary-button" type="submit">
+                        Sair da conta
+                    </button>
+
+                </form>
+
+            {% elif needs_login %}
+
+                <p class="muted">
+                    Você já possui uma conta.
+                    Entre para aceitar o convite.
+                </p>
+
+                <a class="action"
+                   href="{% url 'painel:login' %}?next={% url 'painel:invitation_register' %}">
+                    Entrar na minha conta
+                </a>
+
+            {% elif matching %}
+
+                <form method="post">
+
+                    {% csrf_token %}
+
+                    <button class="primary-button" type="submit">
+                        Aceitar convite
+                    </button>
+
+                </form>
+
+            {% else %}
+
+                <form method="post">
+
+                    {% csrf_token %}
+
+                    {{ form.as_p }}
+
+                    <button class="primary-button" type="submit">
+                        Criar minha conta
+                    </button>
+
+                </form>
+
+            {% endif %}
+
+        {% else %}
+
+            <h2>Convite indisponível</h2>
+
+            <p class="muted">
+                Este convite é inválido, expirou,
+                foi cancelado ou já foi utilizado.
+            </p>
+
+            <p class="muted">
+                Solicite um novo convite ao seu líder.
+            </p>
+
+        {% endif %}
+
+        <div class="auth-footer">
+
+            <a href="{% url 'painel:login' %}">
+                Voltar para o login
+            </a>
+
+        </div>
+
+    </section>
+
+</main>
+
+{% endblock %}

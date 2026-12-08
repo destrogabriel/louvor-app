@@ -1,0 +1,59 @@
+{% extends "painel/base.html" %}
+{% load static %}
+
+{% block title %}Compartilhar convite | Louvor App{% endblock %}
+
+{% block content %}
+{% if stage == "share" %}
+    <main class="container">
+        <p class="eyebrow">INTEGRANTES / CONVITES</p>
+        <h1>Compartilhar convite</h1>
+        <section class="team-card">
+            <h2>{{ invitation.team.name }}</h2>
+            <p class="muted">Convidado: {{ invitation.email }}</p>
+            <p class="muted">Validade: {{ invitation.expires_at|date:"d/m/Y H:i" }}</p>
+            <p class="muted">O integrante deverá confirmar o e-mail para concluir o cadastro.</p>
+            <div class="management-form">
+                <label for="share-url">Link compartilhável</label>
+                <input id="share-url" type="text" value="{{ share_url }}" readonly>
+                <div class="form-actions">
+                    <button id="copy-invite" class="secondary-button" type="button">Copiar link</button>
+                    <a class="action" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">Compartilhar pelo WhatsApp</a>
+                </div>
+                <p id="copy-invite-status" class="muted" role="status" aria-live="polite"></p>
+            </div>
+            <a class="secondary-button" href="{% url 'painel:invitation_list' %}">Voltar aos convites</a>
+        </section>
+    </main>
+    <script src="{% static 'painel/invitation_share.js' %}" defer></script>
+{% else %}
+    <main class="login-page">
+        <section class="login-card">
+            <h1>Louvor App</h1>
+            {% if stage == "request" %}
+                <h2>Você foi convidado!</h2>
+                <p class="muted">Informe o e-mail que seu líder utilizou no convite. Enviaremos um link de confirmação.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.as_p }}
+                    <button type="submit" class="primary-button">Enviar confirmação</button>
+                </form>
+            {% elif stage == "sent" %}
+                <h2>Confira seu e-mail</h2>
+                <p class="muted">Se o convite e o e-mail forem válidos e houver envios disponíveis, você receberá um link de confirmação.</p>
+                <p class="muted">Confira a caixa de spam. Se necessário, aguarde cinco minutos antes de tentar novamente ou fale com seu líder.</p>
+            {% else %}
+                <h2>Convite indisponível</h2>
+                <p class="muted">O link é inválido, expirou, foi cancelado ou já foi utilizado. Solicite um novo convite ao seu líder.</p>
+            {% endif %}
+            <div class="auth-footer">
+                {% if manager %}
+                    <a href="{% url 'painel:invitation_list' %}">Voltar aos convites</a>
+                {% else %}
+                    <a href="{% url 'painel:login' %}">Voltar ao login</a>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+{% endif %}
+{% endblock %}

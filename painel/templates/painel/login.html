@@ -45,6 +45,18 @@
 
         </form>
 
+        {% if password_reset_enabled %}
+
+            <div class="auth-footer">
+
+                <a href="{% url 'painel:password_reset' %}">
+                    Esqueci minha senha
+                </a>
+
+            </div>
+
+        {% endif %}
+
         <footer>
             Louvor App — Gestão ministerial
         </footer>

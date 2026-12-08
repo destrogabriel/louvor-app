@@ -230,3 +230,15 @@ DEFAULT_FROM_EMAIL = (
 )
 
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# Recuperacao de senha
+PASSWORD_RESET_TIMEOUT = 3600
+PASSWORD_RESET_ENABLED = os.getenv(
+    "PASSWORD_RESET_ENABLED",
+    "True" if DEBUG else "False"
+).lower() == "true"
+
+INVITATIONS_ENABLED = os.getenv(
+    "INVITATIONS_ENABLED",
+    "True" if DEBUG else "False"
+).lower() == "true"

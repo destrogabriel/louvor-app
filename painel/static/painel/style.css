@@ -887,3 +887,50 @@ h1, h2, h3, p {
 .password-field .password-toggle:focus-visible {
     outline: 2px solid var(--primary);
 }
+
+/* Recuperacao de senha */
+
+.auth-footer {
+    margin-top: 24px;
+    text-align: center;
+}
+
+.auth-footer a {
+    color: var(--primary);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+.login-card h2 {
+    font-size: 22px;
+    margin: 16px 0;
+}
+
+/* Convites */
+
+.invitation-status {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.invitation-status.pendente {
+    background: #422006;
+    color: #fcd34d;
+}
+
+.invitation-status.aceito {
+    background: #064e3b;
+    color: #6ee7b7;
+}
+
+.invitation-status.expirado,
+.invitation-status.cancelado {
+    background: #450a0a;
+    color: #fca5a5;
+}

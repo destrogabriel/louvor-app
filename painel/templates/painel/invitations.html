@@ -110,22 +110,28 @@
 
                     <div class="member-actions">
 
-                        <a class="secondary-button"
-                           href="{% url 'painel:invitation_share' invitation.pk %}">
-                            Compartilhar
-                        </a>
+                        {% url 'painel:invitation_share' invitation.pk as share_url %}
+                        {% if share_url %}
+                            <a class="secondary-button" href="{{ share_url }}">
+                                Compartilhar
+                            </a>
+                        {% else %}
+                            <small class="muted">Compartilhamento indisponível.</small>
+                        {% endif %}
 
-                        <form method="post"
-                              action="{% url 'painel:invitation_revoke' invitation.pk %}"
-                              onsubmit="return confirm('Cancelar este convite? O link deixará de funcionar.');">
-
-                            {% csrf_token %}
-
-                            <button class="danger-button" type="submit">
-                                Cancelar convite
-                            </button>
-
-                        </form>
+                        {% url 'painel:invitation_revoke' invitation.pk as revoke_url %}
+                        {% if revoke_url %}
+                            <form method="post"
+                                  action="{{ revoke_url }}"
+                                  onsubmit="return confirm('Cancelar este convite? O link deixará de funcionar.');">
+                                {% csrf_token %}
+                                <button class="danger-button" type="submit">
+                                    Cancelar convite
+                                </button>
+                            </form>
+                        {% else %}
+                            <small class="muted">Rota de cancelamento indisponível. Verifique a configuração de URLs.</small>
+                        {% endif %}
 
                     </div>
 

@@ -301,6 +301,11 @@ urlpatterns = [
         event_lifecycle_views.event_remove,
         name="event_remove"
     ),
+    path(
+        "agenda/<int:pk>/excluir/",
+        event_lifecycle_views.event_remove,
+        name="event_remove"
+    ),
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

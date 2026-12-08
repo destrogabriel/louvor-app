@@ -141,15 +141,11 @@ def invitation_list(request):
 
             return redirect("painel:invitation_list")
 
-        show_history = request.GET.get("historico") == "1"
+    show_history = request.GET.get("historico") == "1"
 
     invitations = TeamInvitation.objects.filter(
         team__in=teams
-    ).select_related(
-        "team"
-    ).prefetch_related(
-        "functions"
-    )
+    ).select_related("team").prefetch_related("functions")
 
     pending_filters = {
         "accepted_at__isnull": True,
@@ -158,13 +154,9 @@ def invitation_list(request):
     }
 
     if show_history:
-        invitations = invitations.exclude(
-            **pending_filters
-        )
+        invitations = invitations.exclude(**pending_filters)
     else:
-        invitations = invitations.filter(
-            **pending_filters
-        )
+        invitations = invitations.filter(**pending_filters)
 
     return render(request, "painel/invitations.html", {
         "form": form,

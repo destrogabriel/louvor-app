@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}{{ page_title }} | Louvor App{% endblock %}
+{% block title %}{{ page_title }} | Louvor APP{% endblock %}
 
 {% block content %}
 
@@ -24,7 +24,7 @@
 
             <a class="secondary-button"
                href="{% url 'painel:agenda_list' %}">
-                Cancelar
+                Cancelar edição
             </a>
 
             <button class="action" type="submit">
@@ -34,6 +34,45 @@
         </div>
 
     </form>
+
+    {% if form.instance.pk and form.instance.status == 'SCHEDULED' %}
+
+        <section style="margin-top: 24px;" aria-label="Gerenciamento do evento">
+            <h2 class="section-title">Gerenciar evento</h2>
+
+            {% url 'painel:event_remove' form.instance.pk as event_remove_url %}
+
+            {% if event_remove_url %}
+
+                {% if form.instance.is_published %}
+                    <p class="muted">
+                        Cancelar um evento publicado preserva seu histórico e avisa os integrantes escalados.
+                        Eventos encerrados não podem ser cancelados.
+                    </p>
+                {% else %}
+                    <p class="muted">
+                        Exclua este rascunho caso não precise mais da programação.
+                    </p>
+                {% endif %}
+
+                <div class="member-actions">
+                    <a class="secondary-button" href="{{ event_remove_url }}">
+                        {% if form.instance.is_published %}
+                            Cancelar evento
+                        {% else %}
+                            Excluir rascunho
+                        {% endif %}
+                    </a>
+                </div>
+
+            {% else %}
+                <p class="muted">
+                    A ação de exclusão e cancelamento ainda não está configurada.
+                </p>
+            {% endif %}
+        </section>
+
+    {% endif %}
 
 </main>
 

@@ -36,6 +36,7 @@ class MinistryFunction(models.Model):
         INSTRUMENT = "INSTRUMENT", "Instrumento"
         VOCAL = "VOCAL", "Vocal"
         TECHNICAL = "TECHNICAL", "Técnica"
+        MINISTRY = "MINISTRY", "Ministração e direção"
         OTHER = "OTHER", "Outros"
 
     name = models.CharField(

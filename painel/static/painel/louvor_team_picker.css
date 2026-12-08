@@ -1,0 +1,95 @@
+/* Cadastro por equipe. Compativel com os temas e o menu mobile. */
+.louvor-team-picker {
+    --picker-bg: var(--surface, #1e293b);
+    --picker-text: var(--text, #f8fafc);
+    --picker-muted: var(--muted, #94a3b8);
+    --picker-border: var(--border, #334155);
+    --picker-hover: #312e81;
+    --picker-icon: #c7d2fe;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    margin: 8px 0;
+}
+html[data-louvor-theme="light"] .louvor-team-picker {
+    --picker-hover: #eef2ff;
+    --picker-icon: #4338ca;
+}
+.louvor-team-picker-details { max-width: 100%; min-width: 0; }
+.louvor-team-picker .louvor-team-picker-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid #4338ca;
+    background: linear-gradient(135deg, #6d28d9, #4338ca);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    list-style: none;
+    white-space: normal;
+}
+.louvor-team-picker-trigger::-webkit-details-marker { display: none; }
+.louvor-team-picker-trigger::marker { content: ''; }
+.louvor-team-picker svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.louvor-team-picker-details[open] .louvor-team-picker-chevron { transform: rotate(180deg); }
+.louvor-team-picker-panel {
+    box-sizing: border-box;
+    width: min(100%, 27rem);
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 8px;
+    padding: 12px;
+    background: var(--picker-bg);
+    color: var(--picker-text);
+    border: 1px solid var(--picker-border);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px #0f172a18;
+}
+.louvor-team-picker-details[open] { width: min(27rem, 100%); }
+.louvor-team-picker-label { margin: 0 0 8px; font-size: .9rem; font-weight: 600; color: var(--picker-text); }
+.louvor-team-picker-list {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 20rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.louvor-team-picker-list li { margin: 0; padding: 0; min-width: 0; }
+.louvor-team-picker .louvor-team-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid var(--picker-border);
+    border-radius: 8px;
+    color: var(--picker-text);
+    background: var(--picker-bg);
+    text-decoration: none;
+    line-height: 1.4;
+    font-size: .9rem;
+}
+.louvor-team-picker .louvor-team-picker-option:hover,
+.louvor-team-picker .louvor-team-picker-option:focus-visible { background: var(--picker-hover); }
+.louvor-team-picker-option > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.louvor-team-picker-option small { display: block; margin-top: 2px; color: var(--picker-muted); font-size: .78rem; }
+.louvor-team-picker-option svg { color: var(--picker-icon); }
+.louvor-team-picker :is(a, summary):focus-visible { outline: 2px solid var(--primary, #818cf8); outline-offset: 3px; }
+@media (max-width: 767px) {
+    .louvor-team-picker { width: 100%; }
+    .louvor-team-picker .louvor-team-picker-trigger { width: 100%; }
+    .louvor-team-picker-details[open], .louvor-team-picker-panel { width: 100%; }
+}

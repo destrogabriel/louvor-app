@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Músicas | Louvor App{% endblock %}
+{% block title %}Músicas | Louvor APP{% endblock %}
 
 {% block content %}
 
@@ -15,16 +15,7 @@
     </p>
 
     <div class="member-actions">
-
-        {% for team in managed_teams %}
-
-            <a class="action"
-               href="{% url 'painel:song_create' team.pk %}">
-                + Música — {{ team.name }}
-            </a>
-
-        {% endfor %}
-
+        {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:song_create" button_label="Nova música" only %}
     </div>
 
     <form method="get" class="search-form">

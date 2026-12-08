@@ -1,0 +1,32 @@
+{% if team_choices %}
+    <div class="louvor-team-picker">
+        {% if team_choices|length == 1 %}
+            <a class="action louvor-team-picker-trigger" href="{% url create_route team_choices.0.pk %}">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                {{ button_label }}
+            </a>
+        {% else %}
+            <details class="louvor-team-picker-details">
+                <summary class="action louvor-team-picker-trigger">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                    {{ button_label }}
+                    <svg class="louvor-team-picker-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="louvor-team-picker-panel">
+                    <p class="louvor-team-picker-label">Selecione a equipe</p>
+                    <ul class="louvor-team-picker-list">
+                        {% for team in team_choices %}
+                            <li>
+                                <a class="louvor-team-picker-option" href="{% url create_route team.pk %}">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg>
+                                    <span>{{ team.name }}{% if team.church.name %}<small>{{ team.church.name }}</small>{% endif %}</span>
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </details>
+        {% endif %}
+    </div>
+{% endif %}

@@ -1,0 +1,129 @@
+import calendar
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.utils import timezone
+from django.views.decorators.http import require_safe
+
+from equipe.permissions import teams_for
+from escalas.models import Event
+
+
+MONTH_NAMES = (
+    "", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+)
+MIN_YEAR = 1900
+MAX_YEAR = 2100
+
+
+def parse_month(value, today):
+    try:
+        if len(value) == 7 and value[4] == "-":
+            month = date.fromisoformat(value + "-01")
+            if MIN_YEAR <= month.year <= MAX_YEAR:
+                return month
+    except ValueError:
+        pass
+    return today.replace(day=1)
+
+
+def next_month(month):
+    return (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def event_kind(event):
+    if event.status == Event.Status.CANCELLED:
+        return "cancelled"
+    return {
+        "SERVICE": "service",
+        "REHEARSAL": "rehearsal",
+        "SPECIAL": "special",
+    }.get(str(event.event_type).upper(), "other")
+
+
+def date_span(start_at, end_at, month, following, tz):
+    """Dias locais ocupados pelo evento, limitados ao mês exibido.
+
+    O instante de término é exclusivo: terminar à meia-noite não
+    ocupa o dia seguinte.
+    """
+    if end_at <= start_at:
+        return
+    first = max(month, start_at.astimezone(tz).date())
+    last = min(
+        following - timedelta(days=1),
+        (end_at - timedelta(microseconds=1)).astimezone(tz).date(),
+    )
+    for offset in range((last - first).days + 1):
+        yield first + timedelta(days=offset)
+
+
+@login_required
+@require_safe
+def calendar_view(request):
+    today = timezone.localdate()
+    month = parse_month(request.GET.get("mes", ""), today)
+    following = next_month(month)
+    month_key = month.strftime("%Y-%m")
+
+    default_day = today if today.replace(day=1) == month else month
+    try:
+        selected = date.fromisoformat(request.GET.get("dia", ""))
+    except ValueError:
+        selected = default_day
+    if not month <= selected < following:
+        selected = default_day
+
+    tz = timezone.get_current_timezone()
+    month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
+    month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
+
+    # Consulta apenas eventos das equipes acessíveis ao usuário.
+    # A condição de sobreposição também inclui eventos iniciados antes do mês.
+    events = Event.objects.filter(
+        team__in=teams_for(request.user),
+        start_at__lt=month_end,
+        end_at__gt=month_start,
+    ).select_related("team").order_by("start_at", "pk")
+
+    by_day = defaultdict(list)
+    for event in events:
+        event.calendar_kind = event_kind(event)
+        for day in date_span(event.start_at, event.end_at, month, following, tz):
+            by_day[day].append(event)
+
+    weeks = []
+    for week in calendar.Calendar(firstweekday=calendar.SUNDAY).monthdatescalendar(
+        month.year, month.month
+    ):
+        cells = []
+        for day in week:
+            if day.month != month.month:
+                cells.append(None)
+                continue
+            items = by_day.get(day, [])
+            cells.append({
+                "date": day,
+                "key": day.isoformat(),
+                "number": day.day,
+                "today": day == today,
+                "selected": day == selected,
+                "count": len(items),
+                "kinds": list(dict.fromkeys(item.calendar_kind for item in items)),
+            })
+        weeks.append(cells)
+
+    previous = (month - timedelta(days=1)).replace(day=1)
+    return render(request, "painel/calendar.html", {
+        "weeks": weeks,
+        "month_label": f"{MONTH_NAMES[month.month]} de {month.year}",
+        "month_key": month_key,
+        "previous_month": previous.strftime("%Y-%m") if previous.year >= MIN_YEAR else "",
+        "next_month": following.strftime("%Y-%m") if following.year <= MAX_YEAR else "",
+        "selected_day": selected,
+        "selected_events": by_day.get(selected, []),
+        "can_create": teams_for(request.user, leaders_only=True).exists(),
+    })

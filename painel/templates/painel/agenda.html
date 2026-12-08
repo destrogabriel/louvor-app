@@ -24,6 +24,20 @@
         {% endif %}
     </div>
 
+    <nav class="calendar-toolbar">
+
+        <a class="action"
+        href="{% url 'painel:agenda_list' %}">
+            Lista
+        </a>
+
+        <a class="secondary-button"
+        href="{% url 'painel:calendar_view' %}">
+            Calendário
+        </a>
+
+    </nav>
+
     <section class="event-list">
 
         {% for event in events %}

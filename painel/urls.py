@@ -6,6 +6,7 @@ from . import member_views
 from . import music_views
 from . import account_views
 from . import invitation_views
+from . import calendar_views
 from . import availability_views
 from . import repertoire_views
 from . import catalog_views
@@ -215,7 +216,11 @@ urlpatterns = [
         catalog_views.function_form,
         name="function_edit"
     ),
-
+    path(
+        "agenda/calendario/",
+        calendar_views.calendar_view,
+        name="calendar_view"
+    ),
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

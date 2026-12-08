@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{% static 'painel/louvor_mobile.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_theme.css' %}">
     <script src="{% static 'painel/louvor_theme.js' %}"></script>
+    {% include "painel/louvor_pwa_assets.html" %}
 </head>
 <body>
 
@@ -109,6 +110,7 @@
 
         <div class="side-footer">
             {% include "painel/louvor_theme_control.html" %}
+            {% include "painel/louvor_pwa_control.html" %}
             <p class="muted">
                 {{ user.first_name|default:user.username }}
             </p>

@@ -12,6 +12,7 @@ from . import repertoire_views
 from . import catalog_views
 from . import branding_views
 from . import publication_views
+from . import pwa_views
 from notificacoes import views as notification_views
 from django.conf import settings
 from django.urls import reverse_lazy
@@ -256,6 +257,17 @@ urlpatterns = [
         "notificacoes/alteracoes/<int:pk>/ler/",
         notification_views.update_notice_read,
         name="update_notice_read"
+    ),
+    path(
+        "manifest.webmanifest",
+        pwa_views.pwa_manifest,
+        name="pwa_manifest"
+    ),
+
+    path(
+        "service-worker.js",
+        pwa_views.pwa_service_worker,
+        name="pwa_service_worker"
     ),
 ]
 

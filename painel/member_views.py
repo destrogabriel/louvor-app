@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from .member_filters import render_member_list
 from django.shortcuts import render, redirect, get_object_or_404
 
 from equipe.models import Team, TeamMember
@@ -49,7 +50,7 @@ def member_list(request):
         "functions"
     ).order_by("user__first_name", "user__username")
 
-    return render(request, "painel/members.html", {
+    return render_member_list(request, "painel/members.html", {
         "members": members,
         "managed_teams": managed_teams,
         "managed_ids": managed_ids,

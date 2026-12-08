@@ -1,0 +1,19 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Editar repertório | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">AGENDA / REPERTÓRIO</p>
+    <h1>Editar música do repertório</h1>
+    <p class="muted">{{ event.title }} · {{ item.song.title }}</p>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url 'painel:repertoire' event.pk %}">Cancelar</a>
+            <button class="action" type="submit">Salvar alterações</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

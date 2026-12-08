@@ -1,0 +1,82 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Repertório | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">AGENDA / REPERTÓRIO</p>
+    <div class="page-header">
+        <div>
+            <h1>{{ event.title }}</h1>
+            <p class="muted">{{ event.team.name }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
+            <p class="muted">{{ event.get_status_display }}</p>
+        </div>
+        <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Ver escala</a>
+    </div>
+
+    {% for message in messages %}
+        <div class="flash-message {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    <h2 class="section-title">Repertório do evento</h2>
+    <section class="event-list">
+        {% for item in items %}
+            <article class="assignment-card">
+                <div class="team-avatar">{{ forloop.counter|stringformat:"02d" }}</div>
+                <div class="assignment-info">
+                    <h3>{{ item.song.title }}</h3>
+                    {% if item.song.artist %}<p class="muted">{{ item.song.artist }}</p>{% endif %}
+                    <p class="muted">Tom original: {{ item.song.original_key|default:"Não informado" }}{% if item.song.bpm %} · {{ item.song.bpm }} BPM{% endif %}</p>
+                    <div class="function-tags">
+                        <span class="function-tag">Executar em: <strong>{{ item.execution_key|default:"A definir" }}</strong></span>
+                        {% if not item.song.is_active %}<span class="function-tag">Arquivada na biblioteca</span>{% endif %}
+                    </div>
+                    {% if item.notes %}<p>{{ item.notes|linebreaksbr }}</p>{% endif %}
+                    <div class="song-links">
+                        {% if item.song.youtube_url %}
+                            <a class="youtube-link" href="{{ item.song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ Ouvir</a>
+                        {% endif %}
+                        {% if item.song.chord_url %}
+                            <a class="secondary-button" href="{{ item.song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
+                        {% endif %}
+                    </div>
+                    {% if can_manage %}
+                        <div class="member-actions">
+                            {% if not forloop.first or not forloop.last %}
+                                <form method="post" action="{% url 'painel:repertoire_move' event.pk item.pk %}">
+                                    {% csrf_token %}
+                                    {% if not forloop.first %}
+                                        <button class="secondary-button" type="submit" name="direction" value="up" aria-label="Subir {{ item.song.title }}">↑ Subir</button>
+                                    {% endif %}
+                                    {% if not forloop.last %}
+                                        <button class="secondary-button" type="submit" name="direction" value="down" aria-label="Descer {{ item.song.title }}">↓ Descer</button>
+                                    {% endif %}
+                                </form>
+                            {% endif %}
+                            <a class="secondary-button" href="{% url 'painel:repertoire_edit' event.pk item.pk %}">Editar</a>
+                            <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música do repertório?');">
+                                {% csrf_token %}
+                                <button class="danger-button" type="submit">Remover</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <p class="muted">Nenhuma música adicionada ao repertório.</p>
+        {% endfor %}
+    </section>
+
+    {% if can_manage %}
+        <h2 class="section-title">Adicionar música</h2>
+        <form method="post" class="management-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="form-actions">
+                <a class="secondary-button" href="{% url 'painel:song_list' %}">Biblioteca de músicas</a>
+                <button class="action" type="submit">+ Adicionar música</button>
+            </div>
+        </form>
+    {% endif %}
+</main>
+{% endblock %}

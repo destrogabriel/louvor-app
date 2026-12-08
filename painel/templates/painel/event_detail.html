@@ -43,6 +43,15 @@
 
     </section>
 
+    <div class="member-actions">
+
+        <a class="action"
+        href="{% url 'painel:repertoire' event.pk %}">
+            Repertório do evento
+        </a>
+
+    </div>
+
     <h2 class="section-title">Escala do evento</h2>
 
     {% if form.unavailable_members %}

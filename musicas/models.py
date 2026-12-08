@@ -1,4 +1,5 @@
 from django.db import models
+from .repertoire_models import EventSong
 from django.core.validators import (
     MinValueValidator,
     MaxValueValidator,

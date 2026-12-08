@@ -7,6 +7,7 @@ from . import music_views
 from . import account_views
 from . import invitation_views
 from . import availability_views
+from . import repertoire_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -152,6 +153,30 @@ urlpatterns = [
         "minha-disponibilidade/<int:pk>/remover/",
         availability_views.availability_remove,
         name="availability_remove"
+    ),
+
+    path(
+        "agenda/<int:event_pk>/repertorio/",
+        repertoire_views.repertoire,
+        name="repertoire"
+    ),
+
+    path(
+        "agenda/<int:event_pk>/repertorio/<int:pk>/editar/",
+        repertoire_views.repertoire_edit,
+        name="repertoire_edit"
+    ),
+
+    path(
+        "agenda/<int:event_pk>/repertorio/<int:pk>/mover/",
+        repertoire_views.repertoire_move,
+        name="repertoire_move"
+    ),
+
+    path(
+        "agenda/<int:event_pk>/repertorio/<int:pk>/remover/",
+        repertoire_views.repertoire_remove,
+        name="repertoire_remove"
     ),
 ]
 

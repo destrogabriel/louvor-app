@@ -242,3 +242,13 @@ INVITATIONS_ENABLED = os.getenv(
     "INVITATIONS_ENABLED",
     "True" if DEBUG else "False"
 ).lower() == "true"
+
+# Otimizacao da conexao com PostgreSQL
+
+if RENDER_HOSTNAME:
+
+    DATABASES["default"]["CONN_MAX_AGE"] = int(
+        os.getenv("DB_CONN_MAX_AGE", "60")
+    )
+
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True

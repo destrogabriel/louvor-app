@@ -1,0 +1,30 @@
+{% load static %}
+{% with page=request.resolver_match.url_name sprite='painel/louvor_icons.svg' %}
+<nav class="louvor-mobile-nav" id="louvor-mobile-nav" aria-label="Atalhos principais" hidden>
+    <a href="{% url 'painel:dashboard' %}" {% if page == 'dashboard' %}aria-current="page"{% endif %}>
+        <svg class="louvor-nav-icon louvor-icon-violet" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#home"/></svg>
+        <span>Início</span>
+    </a>
+    <a href="{% url 'painel:agenda_list' %}" {% if page == 'agenda_list' or page == 'calendar_view' or page == 'event_detail' or page == 'event_create' or page == 'event_edit' or page == 'repertoire' or page == 'repertoire_edit' %}aria-current="page"{% endif %}>
+        <svg class="louvor-nav-icon louvor-icon-blue" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#calendar"/></svg>
+        <span>Agenda</span>
+    </a>
+    <a href="{% url 'painel:my_assignments' %}" {% if page == 'my_assignments' %}aria-current="page"{% endif %}>
+        <svg class="louvor-nav-icon louvor-icon-green" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#check"/></svg>
+        <span>Escalas</span>
+    </a>
+    <a href="{% url 'painel:notification_list' %}" {% if page == 'notification_list' %}aria-current="page"{% endif %}>
+        <span class="louvor-mobile-bell">
+            <svg class="louvor-nav-icon louvor-icon-pink" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#bell"/></svg>
+            {% if louvor_unread_count %}
+            <span class="louvor-mobile-count" aria-label="{{ louvor_unread_count }} notificações não lidas">{% if louvor_unread_count > 99 %}99+{% else %}{{ louvor_unread_count }}{% endif %}</span>
+            {% endif %}
+        </span>
+        <span>Avisos</span>
+    </a>
+    <button type="button" id="louvor-mobile-more" aria-controls="louvor-mobile-menu" aria-haspopup="dialog" aria-expanded="false" {% if page != 'dashboard' and page != 'agenda_list' and page != 'calendar_view' and page != 'event_detail' and page != 'event_create' and page != 'event_edit' and page != 'repertoire' and page != 'repertoire_edit' and page != 'my_assignments' and page != 'notification_list' %}class="is-selected"{% endif %}>
+        <svg class="louvor-nav-icon louvor-icon-cyan" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span>Mais</span>
+    </button>
+</nav>
+{% endwith %}

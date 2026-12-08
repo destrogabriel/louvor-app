@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from .list_pagination import render_song_list
 from django.shortcuts import render, redirect, get_object_or_404
 
 from equipe.permissions import teams_for
@@ -41,7 +42,7 @@ def song_list(request):
 
     songs = songs.select_related("team")
 
-    return render(request, "painel/songs.html", {
+    return render_song_list(request, "painel/songs.html", {
         "songs": songs,
         "search": search,
         "managed_teams": managed_teams,

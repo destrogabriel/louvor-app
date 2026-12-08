@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "painel",
     "musicas",
     "anymail",
+    "notificacoes.apps.NotificacoesConfig",
 ]
 
 

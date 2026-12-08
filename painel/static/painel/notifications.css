@@ -1,0 +1,31 @@
+/* Central de notificações */
+.notice-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+.notice-stat { display: flex; flex-direction: column; gap: 10px; }
+.notice-stat strong { font-size: 28px; color: var(--primary); }
+.notice-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+.notice-card.notice-unread { border-left: 4px solid var(--primary); }
+.notice-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.notice-heading h2 { margin: 4px 0 10px; font-size: 20px; }
+.notice-new { color: var(--primary); font-size: 12px; font-weight: 600; }
+.notice-card .assignment-status { display: inline-block; margin: 8px 0; }
+.notice-reminder { color: var(--text); font-weight: 600; margin-top: 8px; }
+.notice-actions, .notice-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.notice-actions form { margin: 0; }
+.notice-actions button { cursor: pointer; font: inherit; }
+@media (max-width: 600px) {
+    .notice-summary { gap: 10px; }
+    .notice-stat { padding: 14px; }
+    .notice-card { padding: 16px; }
+    .notice-heading h2 { font-size: 18px; }
+}

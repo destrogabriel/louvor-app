@@ -10,6 +10,7 @@ from . import calendar_views
 from . import availability_views
 from . import repertoire_views
 from . import catalog_views
+from notificacoes import views as notification_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -220,6 +221,17 @@ urlpatterns = [
         "agenda/calendario/",
         calendar_views.calendar_view,
         name="calendar_view"
+    ),
+    path(
+        "notificacoes/",
+        notification_views.notification_list,
+        name="notification_list"
+    ),
+
+    path(
+        "notificacoes/<int:pk>/ler/",
+        notification_views.notification_read,
+        name="notification_read"
     ),
 ]
 

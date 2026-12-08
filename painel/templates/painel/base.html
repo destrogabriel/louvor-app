@@ -10,8 +10,9 @@
 
     <link rel="stylesheet"
           href="{% static 'painel/style.css' %}">
-          
+
     <link rel="stylesheet" href="{% static 'painel/calendar.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/notifications.css' %}">
 </head>
 
 <body>
@@ -47,6 +48,11 @@
                 Minhas escalas
             </a>
 
+            <a href="{% url 'painel:notification_list' %}"
+            class="{% if request.resolver_match.url_name == 'notification_list' %}active{% endif %}">
+                Notificações
+            </a>
+            
             <a href="{% url 'painel:availability_list' %}"
             class="{% if request.resolver_match.url_name == 'availability_list' %}active{% endif %}">
                 Minha disponibilidade

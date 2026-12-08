@@ -1,0 +1,75 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Notificações | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MEUS COMPROMISSOS</p>
+    <h1>Notificações</h1>
+    <p class="muted">Acompanhe suas escalações e confirmações pendentes.</p>
+
+    <section class="notice-summary" aria-label="Resumo de notificações">
+        <div class="team-card notice-stat">
+            <small class="muted">Não lidas</small>
+            <strong>{{ unread_count }}</strong>
+        </div>
+        <div class="team-card notice-stat">
+            <small class="muted">Confirmações pendentes</small>
+            <strong>{{ pending_count }}</strong>
+        </div>
+    </section>
+
+    <section class="event-list" aria-label="Avisos de escala">
+        {% for assignment in page_obj %}
+            <article class="notice-card{% if not assignment.notice_seen %} notice-unread{% endif %}">
+                <div class="notice-heading">
+                    <div>
+                        <p class="eyebrow">ESCALAÇÃO</p>
+                        <h2>{{ assignment.event.title }}</h2>
+                    </div>
+                    {% if not assignment.notice_seen %}
+                        <span class="notice-new">Não lida</span>
+                    {% endif %}
+                </div>
+                <p>{{ assignment.event.team.name }} · {{ assignment.event.start_at|date:"d/m/Y" }} às {{ assignment.event.start_at|time:"H:i" }}</p>
+                <p>Função: <strong>{{ assignment.function.name }}</strong></p>
+                <p class="muted">Escalado em {{ assignment.created_at|date:"d/m/Y H:i" }}</p>
+                <span class="assignment-status {{ assignment.status|lower }}">
+                    {{ assignment.get_status_display }}
+                </span>
+                {% if assignment.status == "PENDING" %}
+                    <p class="notice-reminder">Sua confirmação de presença está pendente.</p>
+                {% endif %}
+                <div class="notice-actions">
+                    <a class="secondary-button" href="{% url 'painel:event_detail' assignment.event.pk %}">Ver escala</a>
+                    {% if assignment.status == "PENDING" %}
+                        <a class="action" href="{% url 'painel:my_assignments' %}">Responder escala</a>
+                    {% endif %}
+                    {% if not assignment.notice_seen %}
+                        <form method="post" action="{% url 'painel:notification_read' assignment.pk %}">
+                            {% csrf_token %}
+                            <button class="secondary-button" type="submit">Marcar como lida</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <div class="team-card">
+                <h2>Nenhuma notificação</h2>
+                <p class="muted">Você não possui escalações para os próximos eventos.</p>
+            </div>
+        {% endfor %}
+    </section>
+    {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="notice-pagination" aria-label="Páginas de notificações">
+            {% if page_obj.has_previous %}
+                <a class="secondary-button" href="?page={{ page_obj.previous_page_number }}">Anterior</a>
+            {% endif %}
+            <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+                <a class="secondary-button" href="?page={{ page_obj.next_page_number }}">Próxima</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</main>
+{% endblock %}

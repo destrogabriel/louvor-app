@@ -6,6 +6,7 @@ from . import member_views
 from . import music_views
 from . import account_views
 from . import invitation_views
+from . import availability_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -50,11 +51,12 @@ urlpatterns = [
         views.team_form,
         name="team_edit"
     ),
+
     path(
-    "agenda/",
-    agenda_views.agenda_list,
-    name="agenda_list"
-),
+        "agenda/",
+        agenda_views.agenda_list,
+        name="agenda_list"
+    ),
 
     path(
         "agenda/novo/",
@@ -139,6 +141,19 @@ urlpatterns = [
         account_views.password_change,
         name="password_change"
     ),
+
+    path(
+        "minha-disponibilidade/",
+        availability_views.availability_list,
+        name="availability_list"
+    ),
+
+    path(
+        "minha-disponibilidade/<int:pk>/remover/",
+        availability_views.availability_remove,
+        name="availability_remove"
+    ),
+
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

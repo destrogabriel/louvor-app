@@ -45,6 +45,11 @@
                 Minhas escalas
             </a>
 
+            <a href="{% url 'painel:availability_list' %}"
+            class="{% if request.resolver_match.url_name == 'availability_list' %}active{% endif %}">
+                Minha disponibilidade
+            </a>
+
             <a href="{% url 'painel:account' %}"
             class="{% if request.resolver_match.url_name == 'account' or request.resolver_match.url_name == 'password_change' %}active{% endif %}">
                 Minha conta

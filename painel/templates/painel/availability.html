@@ -1,0 +1,46 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Minha disponibilidade | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MEUS COMPROMISSOS</p>
+    <h1>Minha disponibilidade</h1>
+    <p class="muted">Informe os períodos em que não poderá participar dos eventos de sua equipe.</p>
+
+    {% for message in messages %}
+        <div class="flash-message {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    {% if has_membership %}
+        <h2 class="section-title">Nova indisponibilidade</h2>
+        <form method="post" class="management-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <p class="muted">As datas inicial e final estão incluídas no período. Se já estiver escalado, responda primeiro em <a href="{% url 'painel:my_assignments' %}">Minhas escalas</a>.</p>
+            <button type="submit" class="action">Registrar indisponibilidade</button>
+        </form>
+    {% else %}
+        <p class="muted">Você precisa pertencer a uma equipe ativa para registrar uma indisponibilidade.</p>
+    {% endif %}
+
+    <h2 class="section-title">Minhas indisponibilidades atuais e futuras</h2>
+    <section class="event-list">
+        {% for period in periods %}
+            <article class="assignment-card">
+                <div class="team-avatar">{{ period.start_date|date:"d" }}</div>
+                <div class="assignment-info">
+                    <h3>{{ period.start_date|date:"d/m/Y" }} até {{ period.end_date|date:"d/m/Y" }}</h3>
+                    <p class="muted">{{ period.member.team.name }} · {{ period.member.team.church.name }}</p>
+                </div>
+                <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover esta indisponibilidade?');">
+                    {% csrf_token %}
+                    <button type="submit" class="danger-button">Remover</button>
+                </form>
+            </article>
+        {% empty %}
+            <p class="muted">Nenhuma indisponibilidade atual ou futura registrada.</p>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

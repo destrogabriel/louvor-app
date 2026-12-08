@@ -1,12 +1,12 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Notificações | Louvor App{% endblock %}
+{% block title %}Notificações | Louvor APP{% endblock %}
 
 {% block content %}
 <main class="container">
     <p class="eyebrow">MEUS COMPROMISSOS</p>
     <h1>Notificações</h1>
-    <p class="muted">Acompanhe suas escalações e confirmações pendentes.</p>
+    <p class="muted">Acompanhe suas escalações, confirmações e mudanças na programação.</p>
 
     <section class="notice-summary" aria-label="Resumo de notificações">
         <div class="team-card notice-stat">
@@ -19,6 +19,36 @@
         </div>
     </section>
 
+    <h2 class="section-title">Alterações na programação</h2>
+    <section class="event-list" aria-label="Alterações na programação">
+        {% for notice in update_page %}
+            <article class="notice-card{% if not notice.read_at %} notice-unread{% endif %}">
+                <div class="notice-heading">
+                    <div><p class="eyebrow">{{ notice.get_kind_display }}</p><h2>{{ notice.event.title }}</h2></div>
+                    {% if not notice.read_at %}<span class="notice-new">Não lida</span>{% endif %}
+                </div>
+                <p>{{ notice.message }}</p>
+                <p class="muted">{{ notice.event.team.name }} · {{ notice.created_at|date:"d/m/Y H:i" }}</p>
+                <div class="notice-actions">
+                    <a class="secondary-button" href="{% url 'painel:event_detail' notice.event.pk %}">Ver evento</a>
+                    {% if notice.kind == "REPERTOIRE" %}<a class="secondary-button" href="{% url 'painel:repertoire' notice.event.pk %}">Ver repertório</a>{% endif %}
+                    {% if not notice.read_at %}
+                    <form method="post" action="{% url 'painel:update_notice_read' notice.pk %}">{% csrf_token %}<button type="submit" class="secondary-button">Marcar como lida</button></form>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <p class="muted">Nenhuma alteração na programação.</p>
+        {% endfor %}
+    </section>
+    {% if update_page.paginator.num_pages > 1 %}
+        <nav class="notice-pagination" aria-label="Páginas de alterações">
+            {% if update_page.has_previous %}<a class="secondary-button" href="?updates_page={{ update_page.previous_page_number }}&amp;page={{ page_obj.number }}">Anterior</a>{% endif %}
+            <span class="muted">Página {{ update_page.number }} de {{ update_page.paginator.num_pages }}</span>
+            {% if update_page.has_next %}<a class="secondary-button" href="?updates_page={{ update_page.next_page_number }}&amp;page={{ page_obj.number }}">Próxima</a>{% endif %}
+        </nav>
+    {% endif %}
+    <h2 class="section-title">Minhas escalações</h2>
     <section class="event-list" aria-label="Avisos de escala">
         {% for assignment in page_obj %}
             <article class="notice-card{% if not assignment.notice_seen %} notice-unread{% endif %}">
@@ -63,11 +93,11 @@
     {% if page_obj.paginator.num_pages > 1 %}
         <nav class="notice-pagination" aria-label="Páginas de notificações">
             {% if page_obj.has_previous %}
-                <a class="secondary-button" href="?page={{ page_obj.previous_page_number }}">Anterior</a>
+                <a class="secondary-button" href="?page={{ page_obj.previous_page_number }}&amp;updates_page={{ update_page.number }}">Anterior</a>
             {% endif %}
             <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
             {% if page_obj.has_next %}
-                <a class="secondary-button" href="?page={{ page_obj.next_page_number }}">Próxima</a>
+                <a class="secondary-button" href="?page={{ page_obj.next_page_number }}&amp;updates_page={{ update_page.number }}">Próxima</a>
             {% endif %}
         </nav>
     {% endif %}

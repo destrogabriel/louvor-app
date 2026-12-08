@@ -10,6 +10,7 @@ from . import calendar_views
 from . import availability_views
 from . import repertoire_views
 from . import catalog_views
+from . import branding_views
 from . import publication_views
 from notificacoes import views as notification_views
 from django.conf import settings
@@ -238,6 +239,23 @@ urlpatterns = [
         "agenda/<int:pk>/publicar/",
         publication_views.event_publish,
         name="event_publish"
+    ),
+    path(
+    "igrejas/<int:pk>/logo/",
+        branding_views.church_logo_manage,
+        name="church_logo_manage"
+    ),
+
+    path(
+        "igrejas/<int:pk>/logo/imagem/",
+        branding_views.church_logo_image,
+        name="church_logo_image"
+    ),
+
+    path(
+        "notificacoes/alteracoes/<int:pk>/ler/",
+        notification_views.update_notice_read,
+        name="update_notice_read"
     ),
 ]
 

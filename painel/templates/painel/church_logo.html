@@ -1,0 +1,25 @@
+{% extends "painel/base.html" %}
+{% block title %}Logo da igreja | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">IGREJAS / IDENTIDADE VISUAL</p>
+    <h1>Logo da igreja</h1>
+    <p class="muted">{{ church.name }}</p>
+    {% for message in messages %}<p class="flash-message {{ message.tags }}">{{ message }}</p>{% endfor %}
+    {% if has_logo %}
+        <div class="team-card logo-preview">
+            <img src="{% url 'painel:church_logo_image' church.pk %}" alt="Logo de {{ church.name }}" width="144" height="144">
+            <p>Logo atual</p>
+            <form method="post">{% csrf_token %}<button class="secondary-button" name="action" value="remove" type="submit">Remover logo</button></form>
+        </div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url 'painel:church_list' %}">Voltar</a>
+            <button class="action" type="submit" name="action" value="upload">Salvar logo</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

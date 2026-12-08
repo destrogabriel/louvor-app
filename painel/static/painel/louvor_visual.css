@@ -1,0 +1,33 @@
+/* Louvor APP — identidade visual, sem dependências externas. */
+.louvor-brand {display:flex;align-items:center;gap:12px;margin:0 0 22px;min-width:0;}
+.louvor-brand-logo,.louvor-brand-mark {width:44px;height:44px;flex:0 0 44px;border-radius:12px;object-fit:contain;}
+.louvor-brand-logo {background:#fff;padding:3px;box-sizing:border-box;}
+.louvor-brand-mark {display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#7c3aed,#4f46e5);box-shadow:0 5px 16px #6366f140;}
+.louvor-brand-mark svg {width:26px;height:26px;}
+.louvor-brand-text {min-width:0;display:flex;flex-direction:column;gap:3px;}
+.louvor-brand-text strong {font-size:1.15rem;line-height:1.2;letter-spacing:-.03em;color:var(--text,#f8fafc);}
+.louvor-brand-text strong span {color:var(--primary,#a5b4fc);}
+.louvor-brand-text small {color:var(--muted,#94a3b8);font-size:.72rem;overflow-wrap:anywhere;}
+[data-louvor-nav] .louvor-nav-link {display:flex;align-items:center;gap:10px;min-height:42px;box-sizing:border-box;border-radius:10px;transition:background-color .16s;}
+[data-louvor-nav] .louvor-nav-link:hover {background-color:#818cf81a;}
+[data-louvor-nav] .louvor-nav-link.active {background-color:#818cf82e;box-shadow:inset 3px 0 #818cf8;}
+.louvor-nav-icon {width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;}
+.louvor-icon-violet {color:#c4b5fd;} .louvor-icon-blue {color:#93c5fd;} .louvor-icon-green {color:#6ee7b7;}
+.louvor-icon-amber {color:#fcd34d;} .louvor-icon-pink {color:#f9a8d4;} .louvor-icon-cyan {color:#67e8f9;}
+.louvor-unread {margin-left:auto;background:#be123c;color:#fff;font-size:.7rem;font-weight:700;padding:3px 7px;border-radius:999px;line-height:1.2;}
+.app-shell .app-content {background-image:radial-gradient(ellipse at 92% 0%,#6366f116,transparent 40%);}
+.app-shell .page-header h1,.app-shell .container > h1 {letter-spacing:-.035em;}
+.app-shell .action {background:linear-gradient(135deg,#6d28d9,#4338ca);color:#fff;border-color:#818cf8;border-radius:10px;}
+.app-shell .action:hover {background:linear-gradient(135deg,#5b21b6,#3730a3);}
+.app-shell .team-card,.app-shell .event-card {border-radius:16px;box-shadow:0 6px 24px #00000013;}
+.app-shell .team-avatar {background:linear-gradient(135deg,#6d28d9,#4338ca);color:#fff;}
+.louvor-catalog-actions {display:flex;gap:8px;flex-wrap:wrap;}
+.logo-preview {display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:16px 0;}
+.logo-preview img {object-fit:contain;background:#fff;border-radius:12px;}
+.function-tag.louvor-category-instrument {background:#164e63;color:#a5f3fc;}
+.function-tag.louvor-category-vocal {background:#4c1d95;color:#e9d5ff;}
+.function-tag.louvor-category-technical {background:#064e3b;color:#a7f3d0;}
+.function-tag.louvor-category-ministry {background:#78350f;color:#fde68a;}
+.function-tag.louvor-category-other {background:#334155;color:#e2e8f0;}
+.louvor-nav-link:focus-visible,.app-shell .action:focus-visible,.app-shell .secondary-button:focus-visible {outline:2px solid #a5b4fc;outline-offset:3px;}
+@media(prefers-reduced-motion:reduce){[data-louvor-nav] .louvor-nav-link{transition:none;}}

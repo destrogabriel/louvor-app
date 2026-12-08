@@ -1,5 +1,5 @@
 from django.db import models
-
+from .branding import ChurchLogo
 
 class Church(models.Model):
     name = models.CharField("Nome", max_length=150)

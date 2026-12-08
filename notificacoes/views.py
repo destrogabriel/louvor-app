@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST, require_safe
 from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 
-from .models import AssignmentNoticeRead
+from .models import AssignmentNoticeRead, EventUpdateNotice
 
 
 def visible_assignments(user):
@@ -22,6 +22,21 @@ def visible_assignments(user):
         event__is_published=True,
         event__status=Event.Status.SCHEDULED,
         event__start_at__gt=timezone.now(),
+    )
+
+
+def visible_updates(user):
+    return EventUpdateNotice.objects.filter(
+        recipient=user,
+        event__team__in=teams_for(user),
+        event__is_published=True,
+    )
+
+
+def unread_total(user):
+    return (
+        visible_assignments(user).filter(notice_read__isnull=True).count()
+        + visible_updates(user).filter(read_at__isnull=True).count()
     )
 
 
@@ -46,9 +61,12 @@ def notification_list(request):
     ).order_by("notice_seen", "-created_at", "-pk")
 
     page_obj = Paginator(notices, 20).get_page(request.GET.get("page"))
+    updates = visible_updates(request.user).select_related("event__team")
+    update_page = Paginator(updates, 20).get_page(request.GET.get("updates_page"))
     return render(request, "painel/notifications.html", {
         "page_obj": page_obj,
-        "unread_count": stats["unread"],
+        "unread_count": stats["unread"] + updates.filter(read_at__isnull=True).count(),
+        "update_page": update_page,
         "pending_count": stats["pending"],
     })
 
@@ -62,4 +80,14 @@ def notification_read(request, pk):
         pk=pk,
     )
     AssignmentNoticeRead.objects.get_or_create(assignment=assignment)
+    return redirect("painel:notification_list")
+
+
+@login_required
+@require_POST
+def update_notice_read(request, pk):
+    notice = get_object_or_404(visible_updates(request.user), pk=pk)
+    visible_updates(request.user).filter(pk=notice.pk, read_at__isnull=True).update(
+        read_at=timezone.now()
+    )
     return redirect("painel:notification_list")

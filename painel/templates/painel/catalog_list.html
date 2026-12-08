@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}{{ catalog.title }} | Louvor App{% endblock %}
+{% block title %}{{ catalog.title }} | Louvor APP{% endblock %}
 
 {% block content %}
 <main class="container">
@@ -39,7 +39,7 @@
                     {% if record.email %}<p class="muted">E-mail: {{ record.email }}</p>{% endif %}
                 {% else %}
                     <div class="function-tags">
-                        <span class="function-tag">{{ record.get_category_display }}</span>
+                        <span class="function-tag louvor-category-{{ record.category|lower }}">{{ record.get_category_display }}</span>
                     </div>
                 {% endif %}
                 <div class="team-footer">
@@ -48,7 +48,10 @@
                     {% else %}
                         <span class="muted">● Inativa</span>
                     {% endif %}
-                    <a class="secondary-button" href="{% url catalog.edit_url record.pk %}">Editar</a>
+                    <div class="louvor-catalog-actions">
+                        {% if kind == "church" %}<a class="secondary-button" href="{% url 'painel:church_logo_manage' record.pk %}">Logo</a>{% endif %}
+                        <a class="secondary-button" href="{% url catalog.edit_url record.pk %}">Editar</a>
+                    </div>
                 </div>
             </article>
         {% empty %}

@@ -11,6 +11,8 @@ from django.views.decorators.http import require_POST
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import visible_events_for
+from notificacoes.models import EventUpdateNotice
+from notificacoes.services import notify_assigned, notify_removal
 
 from .agenda_forms import AssignmentForm, EventForm
 
@@ -37,6 +39,7 @@ def agenda_list(request):
 
 
 @login_required
+@transaction.atomic
 def event_form(request, pk=None):
     teams = teams_for(request.user, leaders_only=True)
 
@@ -46,8 +49,11 @@ def event_form(request, pk=None):
     event = None
 
     if pk is not None:
+        events = Event.objects.all()
+        if request.method == "POST":
+            events = events.select_for_update(of=("self",))
         event = get_object_or_404(
-            Event,
+            events,
             pk=pk,
             team__in=teams,
             status=Event.Status.SCHEDULED,
@@ -60,7 +66,16 @@ def event_form(request, pk=None):
     )
 
     if request.method == "POST" and form.is_valid():
+        editing = event is not None
+        changed = set(form.changed_data) & {
+            "title", "event_type", "start_at", "end_at", "location", "notes",
+        }
         event = form.save()
+        if editing and changed:
+            notify_assigned(
+                event, EventUpdateNotice.Kind.EVENT,
+                "A programação foi alterada. Confira os dados atualizados do evento.",
+            )
         return redirect("painel:event_detail", pk=event.pk)
 
     return render(request, "painel/event_form.html", {
@@ -70,11 +85,12 @@ def event_form(request, pk=None):
 
 
 @login_required
+@transaction.atomic
 def event_detail(request, pk):
-    event = get_object_or_404(
-        visible_events_for(request.user).select_related("team"),
-        pk=pk,
-    )
+    events = visible_events_for(request.user).select_related("team")
+    if request.method == "POST":
+        events = events.select_for_update(of=("self",))
+    event = get_object_or_404(events, pk=pk)
 
     can_manage = (
         can_manage_team(request.user, event.team)
@@ -110,15 +126,24 @@ def event_detail(request, pk):
 
 @login_required
 @require_POST
+@transaction.atomic
 def assignment_remove(request, pk):
-    assignment = get_object_or_404(
-        EventAssignment,
-        pk=pk,
-        event__team__in=teams_for(request.user, leaders_only=True),
-        event__status=Event.Status.SCHEDULED,
+    manageable = Event.objects.filter(
+        team__in=teams_for(request.user, leaders_only=True),
+        status=Event.Status.SCHEDULED,
     )
-
-    event_id = assignment.event_id
+    assignment = get_object_or_404(
+        EventAssignment.objects.filter(event__in=manageable), pk=pk,
+    )
+    # Lock event first, as in publication and repertoire changes.
+    event = get_object_or_404(manageable.select_for_update(of=("self",)), pk=assignment.event_id)
+    assignment = get_object_or_404(
+        EventAssignment.objects.filter(event=event).select_related(
+            "member__user", "function"
+        ).select_for_update(of=("self",)), pk=pk,
+    )
+    event_id = event.pk
+    notify_removal(event, assignment)
     assignment.delete()
 
     return redirect("painel:event_detail", pk=event_id)

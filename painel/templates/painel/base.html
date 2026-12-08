@@ -3,94 +3,90 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>{% block title %}Louvor App{% endblock %}</title>
+    <title>{% block title %}Louvor APP{% endblock %}</title>
 
-    <link rel="stylesheet"
-          href="{% static 'painel/style.css' %}">
-
+    <link rel="stylesheet" href="{% static 'painel/style.css' %}">
     <link rel="stylesheet" href="{% static 'painel/calendar.css' %}">
     <link rel="stylesheet" href="{% static 'painel/notifications.css' %}">
+    {% include "painel/louvor_shell_assets.html" %}
 </head>
-
 <body>
 
 <div class="{% if user.is_authenticated %}app-shell{% endif %}">
 
     {% if user.is_authenticated %}
-
-    
-
     <aside class="sidebar">
 
         <a class="brand" href="{% url 'painel:dashboard' %}">
-            Louvor<span>.</span>
+            {% include "painel/louvor_brand.html" %}
         </a>
 
-        <nav class="side-nav">
+        {% with current_page=request.resolver_match.url_name %}
+        <nav class="side-nav"
+             data-louvor-nav
+             data-unread="{{ louvor_unread_count|default:0 }}"
+             aria-label="Menu principal">
 
             <small class="side-heading">PRINCIPAL</small>
 
             <a href="{% url 'painel:dashboard' %}"
-               class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+               class="{% if current_page == 'dashboard' %}active{% endif %}">
                 Início
             </a>
 
             <a href="{% url 'painel:agenda_list' %}"
-            class="{% if request.resolver_match.url_name == 'agenda_list' or request.resolver_match.url_name == 'event_detail' or request.resolver_match.url_name == 'event_create' or request.resolver_match.url_name == 'event_edit' %}active{% endif %}">
+               class="{% if current_page == 'agenda_list' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
                 Agenda
             </a>
 
             <a href="{% url 'painel:my_assignments' %}"
-            class="{% if request.resolver_match.url_name == 'my_assignments' %}active{% endif %}">
+               class="{% if current_page == 'my_assignments' %}active{% endif %}">
                 Minhas escalas
             </a>
 
             <a href="{% url 'painel:notification_list' %}"
-            class="{% if request.resolver_match.url_name == 'notification_list' %}active{% endif %}">
+               class="{% if current_page == 'notification_list' %}active{% endif %}">
                 Notificações
             </a>
-            
+
             <a href="{% url 'painel:availability_list' %}"
-            class="{% if request.resolver_match.url_name == 'availability_list' %}active{% endif %}">
+               class="{% if current_page == 'availability_list' %}active{% endif %}">
                 Minha disponibilidade
             </a>
 
             <a href="{% url 'painel:account' %}"
-            class="{% if request.resolver_match.url_name == 'account' or request.resolver_match.url_name == 'password_change' %}active{% endif %}">
+               class="{% if current_page == 'account' or current_page == 'password_change' %}active{% endif %}">
                 Minha conta
             </a>
 
             <a href="{% url 'painel:song_list' %}"
-            class="{% if request.resolver_match.url_name == 'song_list' or request.resolver_match.url_name == 'song_create' or request.resolver_match.url_name == 'song_edit' %}active{% endif %}">
+               class="{% if current_page == 'song_list' or current_page == 'song_create' or current_page == 'song_edit' %}active{% endif %}">
                 Músicas
             </a>
 
             <small class="side-heading">GERENCIAMENTO</small>
 
             {% if user.is_superuser %}
-
                 <a href="{% url 'painel:church_list' %}"
-                class="{% if request.resolver_match.url_name == 'church_list' or request.resolver_match.url_name == 'church_create' or request.resolver_match.url_name == 'church_edit' %}active{% endif %}">
+                   class="{% if current_page == 'church_list' or current_page == 'church_create' or current_page == 'church_edit' or current_page == 'church_logo_manage' %}active{% endif %}">
                     Igrejas
                 </a>
 
                 <a href="{% url 'painel:function_list' %}"
-                class="{% if request.resolver_match.url_name == 'function_list' or request.resolver_match.url_name == 'function_create' or request.resolver_match.url_name == 'function_edit' %}active{% endif %}">
+                   class="{% if current_page == 'function_list' or current_page == 'function_create' or current_page == 'function_edit' %}active{% endif %}">
                     Funções
                 </a>
-
             {% endif %}
 
             <a href="{% url 'painel:team_list' %}"
-               class="{% if request.resolver_match.url_name == 'team_list' or request.resolver_match.url_name == 'team_create' or request.resolver_match.url_name == 'team_edit' %}active{% endif %}">
+               class="{% if current_page == 'team_list' or current_page == 'team_create' or current_page == 'team_edit' %}active{% endif %}">
                 Equipes
             </a>
 
             <a href="{% url 'painel:member_list' %}"
-            class="{% if request.resolver_match.url_name == 'member_list' or request.resolver_match.url_name == 'member_create' or request.resolver_match.url_name == 'member_edit' %}active{% endif %}">
+               class="{% if current_page == 'member_list' or current_page == 'member_create' or current_page == 'member_edit' %}active{% endif %}">
                 Integrantes
             </a>
 
@@ -101,28 +97,20 @@
             {% endif %}
 
         </nav>
+        {% endwith %}
 
         <div class="side-footer">
-
             <p class="muted">
                 {{ user.first_name|default:user.username }}
             </p>
 
-            <form method="post"
-                  action="{% url 'painel:logout' %}">
-
+            <form method="post" action="{% url 'painel:logout' %}">
                 {% csrf_token %}
-
-                <button class="logout" type="submit">
-                    Sair
-                </button>
-
+                <button class="logout" type="submit">Sair</button>
             </form>
-
         </div>
 
     </aside>
-
     {% endif %}
 
     <div class="app-content">

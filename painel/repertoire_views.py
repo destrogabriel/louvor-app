@@ -10,6 +10,7 @@ from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
 from escalas.publication import visible_events_for
 from musicas.models import EventSong
+from notificacoes.services import notify_repertoire
 
 from .repertoire_forms import RepertoireForm
 
@@ -55,6 +56,7 @@ def repertoire(request, event_pk):
                     item = form.save(commit=False)
                     item.position = next_position(event)
                     item.save()
+                    notify_repertoire(event)
                     messages.success(request, "Música adicionada ao repertório.")
                     return redirect("painel:repertoire", event_pk=event.pk)
         except IntegrityError:
@@ -88,7 +90,10 @@ def repertoire_edit(request, event_pk, pk):
             item = get_object_or_404(event_items(event), pk=pk)
             form = RepertoireForm(request.POST, instance=item, event=event)
             if form.is_valid():
+                changed = form.has_changed()
                 form.save()
+                if changed:
+                    notify_repertoire(event)
                 messages.success(request, "Música atualizada.")
                 return redirect("painel:repertoire", event_pk=event.pk)
     else:
@@ -125,6 +130,7 @@ def repertoire_move(request, event_pk, pk):
         EventSong.objects.filter(pk=item.pk).update(position=next_position(event))
         EventSong.objects.filter(pk=neighbor.pk).update(position=original)
         EventSong.objects.filter(pk=item.pk).update(position=target)
+        notify_repertoire(event)
 
     return redirect("painel:repertoire", event_pk=event.pk)
 
@@ -136,5 +142,6 @@ def repertoire_remove(request, event_pk, pk):
     event = get_event(request, event_pk, manage=True, lock=True)
     item = get_object_or_404(event_items(event), pk=pk)
     item.delete()
+    notify_repertoire(event)
     messages.success(request, "Música removida do repertório. A biblioteca foi preservada.")
     return redirect("painel:repertoire", event_pk=event.pk)

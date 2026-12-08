@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Convites | Louvor App{% endblock %}
+{% block title %}Convites | Louvor APP{% endblock %}
 
 {% block content %}
 
@@ -20,25 +20,54 @@
         </div>
     {% endfor %}
 
-    <h2 class="section-title">Novo convite</h2>
+    <div class="member-actions">
 
-    <form method="post" class="management-form">
+        <a class="{% if show_history %}secondary-button{% else %}action{% endif %}"
+           href="{% url 'painel:invitation_list' %}"
+           {% if not show_history %}aria-current="page"{% endif %}>
+            Convites pendentes
+        </a>
 
-        {% csrf_token %}
+        <a class="{% if show_history %}action{% else %}secondary-button{% endif %}"
+           href="{% url 'painel:invitation_list' %}?historico=1"
+           {% if show_history %}aria-current="page"{% endif %}>
+            Histórico de convites
+        </a>
 
-        {{ form.as_p }}
+    </div>
+
+    {% if not show_history %}
+
+        <h2 class="section-title">Novo convite</h2>
+
+        <form method="post" class="management-form"
+              action="{% url 'painel:invitation_list' %}">
+
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <p class="muted">
+                O convite terá validade de sete dias.
+            </p>
+
+            <button class="action" type="submit">
+                Enviar convite
+            </button>
+
+        </form>
+
+        <h2 class="section-title">Convites pendentes</h2>
+
+    {% else %}
+
+        <h2 class="section-title">Histórico de convites</h2>
 
         <p class="muted">
-            O convite terá validade de sete dias.
+            Convites aceitos, cancelados ou expirados.
         </p>
 
-        <button class="action" type="submit">
-            Enviar convite
-        </button>
-
-    </form>
-
-    <h2 class="section-title">Convites enviados</h2>
+    {% endif %}
 
     <section class="event-list">
 
@@ -64,11 +93,9 @@
                     <div class="function-tags">
 
                         {% for function in invitation.functions.all %}
-
                             <span class="function-tag">
                                 {{ function.name }}
                             </span>
-
                         {% endfor %}
 
                     </div>
@@ -79,24 +106,28 @@
                     {{ invitation.status }}
                 </span>
 
-                {% if invitation.is_pending %}
-                   
-                    <a class="secondary-button"
-                    href="{% url 'painel:invitation_share' invitation.pk %}">
-                        Compartilhar
-                    </a>
+                {% if not show_history and invitation.is_pending %}
 
-                    <form method="post"
-                          action="{% url 'painel:invitation_revoke' invitation.pk %}"
-                          onsubmit="return confirm('Cancelar este convite?');">
+                    <div class="member-actions">
 
-                        {% csrf_token %}
+                        <a class="secondary-button"
+                           href="{% url 'painel:invitation_share' invitation.pk %}">
+                            Compartilhar
+                        </a>
 
-                        <button class="danger-button" type="submit">
-                            Cancelar
-                        </button>
+                        <form method="post"
+                              action="{% url 'painel:invitation_revoke' invitation.pk %}"
+                              onsubmit="return confirm('Cancelar este convite? O link deixará de funcionar.');">
 
-                    </form>
+                            {% csrf_token %}
+
+                            <button class="danger-button" type="submit">
+                                Cancelar convite
+                            </button>
+
+                        </form>
+
+                    </div>
 
                 {% endif %}
 
@@ -105,7 +136,11 @@
         {% empty %}
 
             <p class="muted">
-                Nenhum convite enviado.
+                {% if show_history %}
+                    Nenhum convite no histórico.
+                {% else %}
+                    Nenhum convite pendente.
+                {% endif %}
             </p>
 
         {% endfor %}

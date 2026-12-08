@@ -14,6 +14,7 @@ from . import branding_views
 from . import publication_views
 from . import pwa_views
 from . import member_transfer_views
+from . import event_lifecycle_views
 from . import recurring_views
 from notificacoes import views as notification_views
 from django.conf import settings
@@ -294,6 +295,11 @@ urlpatterns = [
         "agenda/recorrentes/novo/",
         recurring_views.recurring_event_create,
         name="recurring_event_create"
+    ),
+    path(
+        "agenda/<int:pk>/excluir/",
+        event_lifecycle_views.event_remove,
+        name="event_remove"
     ),
 ]
 

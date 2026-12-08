@@ -1,0 +1,48 @@
+{% extends "painel/base.html" %}
+{% block title %}Vínculos | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-members-page">
+    <p class="eyebrow">GERENCIAMENTO / INTEGRANTES</p>
+    <h1>{{ person.get_full_name|default:person.username }}</h1>
+    <p class="muted">Gerencie os vínculos, funções e equipes deste integrante.</p>
+    <div class="member-actions">
+        <a class="secondary-button" href="{% url 'painel:member_list' %}">Voltar aos integrantes</a>
+    </div>
+    {% for message in messages %}
+        <p class="muted" role="status">{{ message }}</p>
+    {% endfor %}
+    <section class="team-grid louvor-members-grid">
+        {% for membership in memberships %}
+            <article class="team-card louvor-member-card">
+                <div class="louvor-member-team-header">
+                    <div class="louvor-member-team-info">
+                        <h2>{{ membership.team.name }}</h2>
+                        <p class="muted">{{ membership.team.church.name }} · {{ membership.get_access_level_display }}</p>
+                    </div>
+                    {% if membership.is_active %}
+                        <span class="louvor-member-state is-active">Ativo</span>
+                    {% else %}
+                        <span class="louvor-member-state is-inactive">Inativo</span>
+                    {% endif %}
+                </div>
+                <div class="function-tags louvor-member-tags">
+                    {% for function in membership.functions.all %}
+                        <span class="function-tag louvor-category-{{ function.category|lower }}">{{ function.name }}{% if not function.is_active %} (inativa){% endif %}</span>
+                    {% empty %}
+                        <span class="muted">Nenhuma função cadastrada.</span>
+                    {% endfor %}
+                </div>
+                <div class="member-actions" style="flex-wrap: wrap; gap: 8px;">
+                    {% if membership.can_edit %}
+                        <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}">Editar vínculo</a>
+                    {% endif %}
+                    {% if membership.can_change_team %}
+                        <a class="action" href="{% url 'painel:member_transfer' membership.pk %}">Transferir equipe</a>
+                        <a class="secondary-button" href="{% url 'painel:member_link' membership.pk %}">Vincular a outra equipe</a>
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

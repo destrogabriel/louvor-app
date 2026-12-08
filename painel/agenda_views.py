@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from equipe.models import TeamMember
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import visible_events_for
@@ -100,6 +101,15 @@ def event_detail(request, pk):
     form = None
 
     if can_manage:
+        if request.method == "POST":
+            # Lock the selected member before the form reads its active state.
+            try:
+                member_pk = int(request.POST.get("member", ""))
+            except (ValueError, TypeError):
+                member_pk = None
+            if member_pk is not None and 0 < member_pk <= 9223372036854775807:
+                list(TeamMember.objects.filter(pk=member_pk, team_id=event.team_id)
+                     .select_for_update(of=("self",)))
         form = AssignmentForm(
             request.POST if request.method == "POST" else None,
             event=event,
@@ -184,6 +194,12 @@ def assignment_response(request, pk):
     ]:
         return HttpResponseBadRequest("Status inválido.")
 
+    candidate = get_object_or_404(my_assignments_for(request.user), pk=pk)
+    # Match the event-first lock order used by publication. Re-read the
+    # assignment after acquiring the membership lock to reject transfers.
+    get_object_or_404(Event.objects.select_for_update(of=("self",)), pk=candidate.event_id)
+    get_object_or_404(TeamMember.objects.select_for_update(of=("self",)),
+                      pk=candidate.member_id, user=request.user)
     assignment = get_object_or_404(
         my_assignments_for(request.user).select_for_update(of=("self",)),
         pk=pk,

@@ -74,6 +74,9 @@
                         </section>
                     {% endfor %}
                 </div>
+                <div class="member-actions">
+                    <a class="secondary-button" href="{% url 'painel:member_manage' person.pk %}">Gerenciar vínculos</a>
+                </div>
             </article>
             {% endwith %}
         {% empty %}

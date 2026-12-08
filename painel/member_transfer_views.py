@@ -1,0 +1,159 @@
+"""Manage team memberships without rewriting historical assignments."""
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from equipe.models import Team, TeamMember
+from equipe.permissions import teams_for
+from escalas.models import Event, EventAssignment
+
+
+def manageable_sources(user):
+    # Leadership changes remain in the existing, restricted member editor.
+    return TeamMember.objects.filter(
+        team__in=teams_for(user, leaders_only=True),
+        access_level=TeamMember.AccessLevel.MEMBER,
+        is_active=True,
+        user__is_active=True,
+    ).select_related("user", "team__church")
+
+
+def destination_teams(actor, source, operation):
+    memberships = TeamMember.objects.filter(user_id=source.user_id)
+    excluded = memberships.exclude(access_level=TeamMember.AccessLevel.MEMBER)
+    if operation == "link":
+        excluded = memberships.filter(
+            Q(is_active=True) | ~Q(access_level=TeamMember.AccessLevel.MEMBER)
+        )
+    return (teams_for(actor, leaders_only=True)
+            .filter(church_id=source.team.church_id)
+            .exclude(pk=source.team_id)
+            .exclude(pk__in=excluded.values("team_id"))
+            .order_by("name", "pk"))
+
+
+def has_open_assignments(member):
+    # Include drafts, future events and events in progress. Declined and
+    # cancelled assignments remain untouched as historical records.
+    return EventAssignment.objects.filter(
+        member=member,
+        event__status=Event.Status.SCHEDULED,
+        event__end_at__gt=timezone.now(),
+    ).exclude(status=EventAssignment.Status.DECLINED).exists()
+
+
+class DestinationField(forms.ModelChoiceField):
+    def label_from_instance(self, team):
+        current = self.memberships.get(team.pk)
+        if current is not None:
+            suffix = "vínculo ativo" if current.is_active else "reativar vínculo"
+            return f"{team.name} ({suffix})"
+        return team.name
+
+
+class ChangeTeamForm(forms.Form):
+    destination = DestinationField(label="Equipe de destino", queryset=Team.objects.none())
+    confirm = forms.BooleanField(label="Confirmo esta alteração.")
+
+    def __init__(self, *args, actor, source, operation, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["destination"]
+        field.queryset = destination_teams(actor, source, operation)
+        field.memberships = {
+            item.team_id: item for item in TeamMember.objects.filter(
+                user_id=source.user_id, team__in=field.queryset
+            )
+        }
+
+
+@login_required
+@require_http_methods(["GET"])
+def member_manage(request, pk):
+    memberships = list(TeamMember.objects.filter(
+        user_id=pk, team__in=teams_for(request.user),
+    ).select_related("user", "team__church").prefetch_related("functions")
+        .order_by("team__church__name", "team__name", "pk"))
+    if not memberships:
+        raise Http404
+    managed_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
+    for membership in memberships:
+        membership.can_edit = (
+            membership.team_id in managed_ids and
+            (request.user.is_superuser or membership.access_level != TeamMember.AccessLevel.LEADER)
+        )
+        membership.can_change_team = (
+            membership.team_id in managed_ids and membership.is_active and
+            membership.user.is_active and membership.access_level == TeamMember.AccessLevel.MEMBER
+        )
+    return render(request, "painel/member_manage.html", {
+        "person": memberships[0].user,
+        "memberships": memberships,
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def member_change_team(request, pk, operation):
+    if operation not in ("transfer", "link"):
+        raise Http404
+    source = get_object_or_404(manageable_sources(request.user), pk=pk)
+    form = ChangeTeamForm(actor=request.user, source=source, operation=operation)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                # Consistent lock order serializes these operations for a person.
+                list(TeamMember.objects.filter(user_id=source.user_id)
+                     .order_by("pk").select_for_update(of=("self",)))
+                source = get_object_or_404(manageable_sources(request.user), pk=pk)
+                form = ChangeTeamForm(request.POST, actor=request.user,
+                                      source=source, operation=operation)
+                if form.is_valid():
+                    team = form.cleaned_data["destination"]
+                    destination = TeamMember.objects.filter(
+                        user_id=source.user_id, team_id=team.pk,
+                    ).first()
+                    if operation == "transfer" and has_open_assignments(source):
+                        form.add_error(None, "Existem escalações pendentes ou confirmadas em eventos futuros ou em andamento, incluindo rascunhos. Resolva essas escalações antes de transferir.")
+                    elif destination is not None and destination.access_level != TeamMember.AccessLevel.MEMBER:
+                        form.add_error("destination", "O vínculo de destino possui acesso de liderança. Use o gerenciamento administrativo.")
+                    elif operation == "link" and destination is not None and destination.is_active:
+                        form.add_error("destination", "O integrante já está vinculado a essa equipe.")
+                    elif destination is not None and not destination.is_active and has_open_assignments(destination):
+                        form.add_error("destination", "O vínculo de destino possui escalações em aberto. Revise-as antes de reativá-lo.")
+                    else:
+                        if destination is None:
+                            destination = TeamMember.objects.create(
+                                user_id=source.user_id, team=team,
+                                access_level=TeamMember.AccessLevel.MEMBER,
+                                is_active=True,
+                            )
+                            destination.functions.set(source.functions.filter(is_active=True))
+                        elif not destination.is_active:
+                            # Preserve the destination's own historical functions.
+                            destination.is_active = True
+                            destination.save(update_fields=["is_active"])
+                        if operation == "transfer":
+                            source.is_active = False
+                            source.save(update_fields=["is_active"])
+                        messages.success(request, "Integrante transferido com sucesso!" if operation == "transfer" else "Integrante vinculado com sucesso!")
+                        return redirect("painel:member_manage", pk=source.user_id)
+        except IntegrityError:
+            # Do not leave a partial transfer if a concurrent insert wins.
+            form = ChangeTeamForm(request.POST, actor=request.user, source=source, operation=operation)
+            form.is_valid()
+            form.add_error(None, "O cadastro foi alterado durante a operação. Atualize a página e tente novamente.")
+
+    return render(request, "painel/member_change_team.html", {
+        "source": source,
+        "form": form,
+        "is_transfer": operation == "transfer",
+        "has_destinations": form.fields["destination"].queryset.exists(),
+        "has_open_assignments": operation == "transfer" and has_open_assignments(source),
+    })

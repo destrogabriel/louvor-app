@@ -1,0 +1,42 @@
+{% extends "painel/base.html" %}
+{% block title %}{% if is_transfer %}Transferir integrante{% else %}Vincular integrante{% endif %} | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-members-page">
+    <p class="eyebrow">GERENCIAMENTO / VÍNCULOS</p>
+    <h1>{% if is_transfer %}Transferir integrante{% else %}Vincular a outra equipe{% endif %}</h1>
+    <p class="muted">{{ source.user.get_full_name|default:source.user.username }} · {{ source.team.church.name }}</p>
+    <article class="team-card louvor-member-card">
+        <div class="louvor-member-team">
+            <p class="muted">Equipe de origem</p>
+            <h2>{{ source.team.name }}</h2>
+        </div>
+        {% if is_transfer %}
+            <p>O vínculo de origem será desativado. As escalações e indisponibilidades registradas nele permanecerão no histórico.</p>
+        {% else %}
+            <p>O vínculo de origem continuará ativo.</p>
+        {% endif %}
+        <p class="muted">Novos vínculos recebem as funções ativas da origem, com acesso de integrante. Se já existir vínculo no destino, suas funções serão preservadas. Indisponibilidades não serão copiadas.</p>
+        {% if has_open_assignments %}
+            <div class="unavailability-warning" role="alert">Existem escalações em aberto na origem. Resolva-as antes da transferência.</div>
+        {% endif %}
+        {% if has_destinations %}
+            <form method="post" class="management-form">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {{ form.destination.label_tag }}
+                {{ form.destination }}
+                {{ form.destination.errors }}
+                <p>{{ form.confirm }} {{ form.confirm.label_tag }}</p>
+                {{ form.confirm.errors }}
+                <div class="form-actions">
+                    <button type="submit" class="action"{% if has_open_assignments %} disabled{% endif %}>{% if is_transfer %}Confirmar transferência{% else %}Confirmar vínculo{% endif %}</button>
+                    <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}">Cancelar</a>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">Não há outra equipe autorizada disponível nesta igreja.</p>
+            <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}">Voltar</a>
+        {% endif %}
+    </article>
+</main>
+{% endblock %}

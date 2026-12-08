@@ -13,6 +13,7 @@ from . import catalog_views
 from . import branding_views
 from . import publication_views
 from . import pwa_views
+from . import member_transfer_views
 from notificacoes import views as notification_views
 from django.conf import settings
 from django.urls import reverse_lazy
@@ -268,6 +269,25 @@ urlpatterns = [
         "service-worker.js",
         pwa_views.pwa_service_worker,
         name="pwa_service_worker"
+    ),
+    path(
+        "integrantes/usuario/<int:pk>/gerenciar/",
+        member_transfer_views.member_manage,
+        name="member_manage"
+    ),
+
+    path(
+        "integrantes/<int:pk>/transferir/",
+        member_transfer_views.member_change_team,
+        {"operation": "transfer"},
+        name="member_transfer"
+    ),
+
+    path(
+        "integrantes/<int:pk>/vincular/",
+        member_transfer_views.member_change_team,
+        {"operation": "link"},
+        name="member_link"
     ),
 ]
 

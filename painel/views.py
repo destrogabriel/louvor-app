@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
@@ -20,21 +20,40 @@ def dashboard(request):
         team__in=teams,
         start_at__gte=timezone.now(),
         status=Event.Status.SCHEDULED
-    ).select_related("team").order_by("start_at")
+    )
 
-    pending = EventAssignment.objects.filter(
-        event__in=events,
-        member__user=request.user,
-        member__is_active=True,
-        status=EventAssignment.Status.PENDING
-    ).count()
+    stats = events.aggregate(
+
+        total_events=Count(
+            "pk",
+            distinct=True
+        ),
+
+        pending=Count(
+            "assignments",
+            filter=Q(
+                assignments__member__user=request.user,
+                assignments__member__is_active=True,
+                assignments__status=EventAssignment.Status.PENDING
+            )
+        )
+    )
+
+    upcoming_events = list(
+        events.select_related("team")
+        .order_by("start_at", "pk")[:5]
+    )
 
     context = {
         "total_teams": teams.count(),
-        "total_events": events.count(),
-        "pending": pending,
-        "next_event": events.first(),
-        "upcoming_events": events[:5],
+        "total_events": stats["total_events"],
+        "pending": stats["pending"],
+        "next_event": (
+            upcoming_events[0]
+            if upcoming_events
+            else None
+        ),
+        "upcoming_events": upcoming_events,
     }
 
     return render(

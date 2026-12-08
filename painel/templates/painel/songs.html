@@ -3,138 +3,72 @@
 {% block title %}Músicas | Louvor APP{% endblock %}
 
 {% block content %}
-
-<main class="container">
-
+<main class="container louvor-songs-page">
     <p class="eyebrow">REPERTÓRIO</p>
-
     <h1>Biblioteca de músicas</h1>
-
-    <p class="muted">
-        Organize as músicas do seu ministério.
-    </p>
+    <p class="muted">Organize as músicas do seu ministério.</p>
 
     <div class="member-actions">
         {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:song_create" button_label="Nova música" only %}
     </div>
 
     <form method="get" class="search-form">
-
-        <input type="search"
-               name="q"
-               aria-label="Buscar música"
-               placeholder="Buscar música ou artista..."
-               value="{{ search }}">
-
-        <button class="action" type="submit">
-            Buscar
-        </button>
-
+        <input type="search" name="q" aria-label="Buscar música"
+               placeholder="Buscar música ou artista..." value="{{ search }}">
+        <button class="action" type="submit">Buscar</button>
     </form>
 
-    <section class="team-grid">
-
+    <section class="team-grid louvor-song-grid" aria-label="Biblioteca de músicas">
         {% for song in songs %}
+            <article class="team-card louvor-song-card">
+                <header class="louvor-song-header">
+                    <div class="team-avatar" aria-hidden="true">♫</div>
+                    <div class="louvor-song-identity">
+                        <h2>{{ song.title }}</h2>
+                        {% if song.artist %}<p class="muted">{{ song.artist }}</p>{% endif %}
+                        <small class="muted">{{ song.team.name }}</small>
+                    </div>
+                </header>
 
-        <article class="team-card">
+                <div class="function-tags">
+                    {% if song.original_key %}
+                        <span class="function-tag">Tom: {{ song.original_key }}</span>
+                    {% endif %}
+                    {% if song.bpm %}
+                        <span class="function-tag">{{ song.bpm }} BPM</span>
+                    {% endif %}
+                    {% if song.is_active %}
+                        <span class="louvor-song-state is-active">● Ativa</span>
+                    {% else %}
+                        <span class="louvor-song-state">● Arquivada</span>
+                    {% endif %}
+                </div>
 
-            <div class="team-avatar">♫</div>
-
-            <h2>{{ song.title }}</h2>
-
-            <p class="muted">{{ song.artist }}</p>
-
-            <small class="muted">{{ song.team.name }}</small>
-
-            <div class="function-tags">
-
-                {% if song.original_key %}
-
-                    <span class="function-tag">
-                        Tom: {{ song.original_key }}
-                    </span>
-
+                {% if song.notes %}
+                    <p class="muted louvor-song-notes">{{ song.notes|linebreaksbr }}</p>
                 {% endif %}
 
-                {% if song.bpm %}
-
-                    <span class="function-tag">
-                        {{ song.bpm }} BPM
-                    </span>
-
+                {% if song.youtube_url or song.chord_url or song.team_id in managed_ids %}
+                    <div class="team-footer louvor-song-footer">
+                        {% if song.youtube_url or song.chord_url %}
+                            <div class="song-links">
+                                {% if song.youtube_url %}
+                                    <a class="youtube-link" href="{{ song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
+                                {% endif %}
+                                {% if song.chord_url %}
+                                    <a class="secondary-button" href="{{ song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                        {% if song.team_id in managed_ids %}
+                            <a class="secondary-button louvor-song-edit" href="{% url 'painel:song_edit' song.pk %}">Editar</a>
+                        {% endif %}
+                    </div>
                 {% endif %}
-
-            </div>
-
-            <div class="song-links">
-
-                {% if song.youtube_url %}
-
-                    <a class="youtube-link"
-                       href="{{ song.youtube_url }}"
-                       target="_blank"
-                       rel="noopener noreferrer">
-                        ▶ YouTube
-                    </a>
-
-                {% endif %}
-
-                {% if song.chord_url %}
-
-                    <a class="secondary-button"
-                       href="{{ song.chord_url }}"
-                       target="_blank"
-                       rel="noopener noreferrer">
-                        Ver cifra
-                    </a>
-
-                {% endif %}
-
-            </div>
-
-            {% if song.notes %}
-                <p class="muted">{{ song.notes|linebreaksbr }}</p>
-            {% endif %}
-
-            <div class="team-footer">
-
-                {% if song.is_active %}
-
-                    <span class="status-active">
-                        ● Ativa
-                    </span>
-
-                {% else %}
-
-                    <span class="muted">
-                        ● Arquivada
-                    </span>
-
-                {% endif %}
-
-                {% if song.team_id in managed_ids %}
-
-                    <a class="secondary-button"
-                       href="{% url 'painel:song_edit' song.pk %}">
-                        Editar
-                    </a>
-
-                {% endif %}
-
-            </div>
-
-        </article>
-
+            </article>
         {% empty %}
-
-            <p class="muted">
-                Nenhuma música encontrada.
-            </p>
-
+            <p class="muted">Nenhuma música encontrada.</p>
         {% endfor %}
-
     </section>
-
 </main>
-
 {% endblock %}

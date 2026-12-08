@@ -1,0 +1,252 @@
+/* Louvor APP: layout compacto. Carregar depois de todos os outros CSS.
+   Nao modifica o menu lateral, PWA, controles de tema ou permissoes. */
+.app-shell .app-content > .container {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 1120px;
+    margin-inline: auto;
+}
+.app-shell .app-content .container > .page-header {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.app-shell .app-content .container > :is(.member-actions, .search-form) {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.app-shell .app-content .container > .search-form {
+    max-width: 880px;
+}
+.app-shell .app-content .container > .search-form input[type="search"] {
+    min-width: 0;
+    flex: 1 1 180px;
+}
+
+/* Auto-fill mantem colunas vazias: um unico cartao nao ocupa a linha toda. */
+.app-shell .app-content .team-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    align-items: start;
+    gap: 16px;
+    min-width: 0;
+}
+.app-shell .app-content .team-grid > .team-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 440px;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    padding: 18px;
+    align-self: start;
+    overflow-wrap: anywhere;
+}
+.app-shell .app-content .team-grid > .team-card > :is(h2, h3) {
+    margin-block: 8px 5px;
+    font-size: 1.06rem;
+    line-height: 1.4;
+}
+.app-shell .app-content .team-grid > .team-card > p {
+    margin-block: 5px;
+    line-height: 1.45;
+}
+.app-shell .app-content .team-grid > .team-card > .team-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+}
+.app-shell .app-content .team-grid > p.muted { grid-column: 1 / -1; }
+
+/* Cartoes com multiplos vinculos precisam de um pouco mais de largura. */
+.app-shell .app-content .louvor-members-page .louvor-members-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
+    gap: 16px;
+}
+.app-shell .app-content .louvor-members-page .louvor-member-card {
+    max-width: 520px;
+    padding: 16px;
+    gap: 12px;
+}
+.app-shell .app-content .louvor-members-page .louvor-member-team { padding: 10px; }
+.app-shell .app-content .louvor-members-page .louvor-member-tags { margin-top: 8px; }
+.app-shell .app-content .louvor-members-page .louvor-member-team-actions { margin-top: 8px; }
+.app-shell .app-content .louvor-members-page .louvor-member-card > .member-actions {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Biblioteca: cabecalho horizontal e acoes agrupadas. */
+.app-shell .app-content .louvor-song-grid > .louvor-song-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+}
+.louvor-song-card .louvor-song-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+.app-shell .app-content .louvor-song-card .louvor-song-header .team-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+.louvor-song-identity { flex: 1; min-width: 0; }
+.louvor-song-identity h2 {
+    font-size: 1.05rem;
+    line-height: 1.35;
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+.louvor-song-identity p,
+.louvor-song-identity small { display: block; margin: 3px 0; line-height: 1.4; font-size: .82rem; }
+.louvor-song-card .function-tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+}
+.louvor-song-card .louvor-song-notes {
+    font-size: .85rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.app-shell .app-content .team-grid > .louvor-song-card > .louvor-song-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding-top: 10px;
+}
+.app-shell .app-content .louvor-song-card .song-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+.app-shell .app-content .louvor-song-card .louvor-song-edit { margin-inline-start: auto; }
+
+/* Corrige o contraste da biblioteca E do repertorio, mesmo se o tema antigo
+   ainda estiver presente. As regras de fundo e texto ficam juntas. */
+.app-shell .app-content .song-links > a,
+.app-shell .app-content .louvor-song-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 8px 11px;
+    font-size: .83rem;
+    font-weight: 600;
+    line-height: 1.4;
+    border: 1px solid var(--border, #334155);
+    border-radius: 9px;
+    text-decoration: none;
+    white-space: normal;
+}
+.app-shell .app-content .song-links .youtube-link { background: #450a0a; color: #fecaca; border-color: #b91c1c; }
+.app-shell .app-content .song-links .youtube-link:hover { background: #7f1d1d; color: #fff; }
+.app-shell .app-content .song-links .secondary-button { background: #312e81; color: #e0e7ff; border-color: #818cf8; }
+.app-shell .app-content .song-links .secondary-button:hover { background: #3730a3; color: #fff; }
+html[data-louvor-theme="light"] .app-shell .app-content .song-links .youtube-link { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+html[data-louvor-theme="light"] .app-shell .app-content .song-links .youtube-link:hover { background: #fecaca; color: #7f1d1d; }
+html[data-louvor-theme="light"] .app-shell .app-content .song-links .secondary-button { background: #eef2ff; color: #3730a3; border-color: #a5b4fc; }
+html[data-louvor-theme="light"] .app-shell .app-content .song-links .secondary-button:hover { background: #e0e7ff; color: #312e81; }
+.app-shell .app-content .louvor-song-state {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 999px;
+    background: #334155;
+    color: #e2e8f0;
+    font-size: .74rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.app-shell .app-content .louvor-song-state.is-active { background: #064e3b; color: #a7f3d0; }
+html[data-louvor-theme="light"] .app-shell .app-content .louvor-song-state { background: #e2e8f0; color: #334155; }
+html[data-louvor-theme="light"] .app-shell .app-content .louvor-song-state.is-active { background: #dcfce7; color: #166534; }
+
+/* Dashboard, agenda e escalas: largura de leitura e altura natural. */
+.app-shell .app-content .container > :is(.featured, .event-list, .assignment-list) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 900px;
+    min-width: 0;
+}
+.app-shell .app-content .container > .featured { padding: 22px; height: auto; min-height: 0; }
+.app-shell .app-content .featured :is(h2,h3,p) { margin-block: 6px; }
+.app-shell .app-content .featured .eyebrow { margin-bottom: 8px; }
+.app-shell .app-content .event-list > :is(.event-card, .assignment-card),
+.app-shell .app-content .assignment-list > .assignment-card {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    padding: 14px 16px;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+.app-shell .app-content :is(.event-card,.assignment-card) :is(h2,h3,p) { margin-block: 4px; }
+.app-shell .app-content .event-date { flex-shrink: 0; }
+.app-shell .app-content :is(.event-info,.assignment-info) { min-width: 0; }
+.app-shell .app-content .container > :is(.stats-grid,.dashboard-stats,.stats) {
+    max-width: 900px;
+    min-width: 0;
+    gap: 12px;
+}
+.app-shell .app-content :is(.stat-card,.dashboard-card,.summary-card) { padding: 16px; min-height: 0; height: auto; }
+.app-shell .app-content .container > :is(.empty-state,.empty-card) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 720px;
+    min-height: 0;
+    height: auto;
+    padding: 20px;
+}
+
+/* Conta: usa o link de alteracao de senha ja existente como escopo.
+   A classe louvor-account-page e uma alternativa explicita para o template. */
+.app-shell .app-content > .container:is(.louvor-account-page, :has(a[href$="/minha-conta/senha/"])) { max-width: 840px; }
+.app-shell .app-content .container:is(.louvor-account-page, :has(a[href$="/minha-conta/senha/"])) > :is(.team-card,.management-form,.card,.panel) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    height: auto;
+    padding: 20px;
+}
+
+@media (max-width: 767px) {
+    .app-shell .app-content > .container { max-width: 100%; }
+    .app-shell .app-content .team-grid,
+    .app-shell .app-content .louvor-members-page .louvor-members-grid {
+        grid-template-columns: minmax(0,1fr);
+        gap: 12px;
+    }
+    .app-shell .app-content .team-grid > .team-card,
+    .app-shell .app-content .louvor-members-page .louvor-member-card { max-width: 100%; padding: 14px; }
+    .app-shell .app-content .container > .featured { padding: 18px; }
+    .app-shell .app-content .event-list > :is(.event-card,.assignment-card) { padding: 12px; flex-wrap: wrap; }
+    .app-shell .app-content .song-links > a,
+    .app-shell .app-content .louvor-song-edit { min-height: 44px; }
+    .app-shell .app-content .louvor-song-card .louvor-song-edit { margin-inline-start: 0; }
+}

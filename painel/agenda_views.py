@@ -33,6 +33,9 @@ def agenda_list(request):
         .order_by("start_at")
     )
 
+    events = events.exclude(
+        status=Event.Status.CANCELLED
+    )
     return render(request, "painel/agenda.html", {
         "events": events,
         "can_create": teams_for(request.user, leaders_only=True).exists(),

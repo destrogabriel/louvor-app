@@ -164,3 +164,163 @@ html[data-louvor-theme="light"] .event-date :is(strong, span, small, b) {
         margin: 8px 0;
     }
 }
+
+/* Etapa 32.1 / 32.2 - contraste e biblioteca compacta.
+   Mantem as regras existentes de temas, dashboard e navegacao. */
+.song-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+    min-width: 0;
+}
+.song-links > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 9px 13px;
+    border: 1px solid var(--border, #334155);
+    border-radius: 10px;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.song-links .youtube-link {
+    background: #450a0a;
+    color: #fecaca;
+    border-color: #b91c1c;
+}
+.song-links .youtube-link:hover {
+    background: #7f1d1d;
+    color: #fff;
+    border-color: #f87171;
+}
+.song-links .secondary-button {
+    background: #312e81;
+    color: #e0e7ff;
+    border-color: #818cf8;
+}
+.song-links .secondary-button:hover {
+    background: #3730a3;
+    color: #fff;
+}
+html[data-louvor-theme="light"] .song-links .youtube-link {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+}
+html[data-louvor-theme="light"] .song-links .youtube-link:hover {
+    background: #fecaca;
+    color: #7f1d1d;
+    border-color: #ef4444;
+}
+html[data-louvor-theme="light"] .song-links .secondary-button {
+    background: #eef2ff;
+    color: #3730a3;
+    border-color: #a5b4fc;
+}
+html[data-louvor-theme="light"] .song-links .secondary-button:hover {
+    background: #e0e7ff;
+    color: #312e81;
+}
+.song-links > a:focus-visible {
+    outline: 2px solid var(--primary, #818cf8);
+    outline-offset: 3px;
+}
+
+/* Etiquetas de status com area de cor uniforme, inclusive nos outros cadastros. */
+:is(.status-active, .status-inactive, .status-pending, .status-confirmed, .status-declined, .assignment-status) {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px 9px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    font-size: .8125rem;
+    line-height: 1.4;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* Somente cartoes com links de musica: nao altera os cartoes de integrantes. */
+.team-grid > .team-card:has(.song-links) {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    box-sizing: border-box;
+    padding: 18px;
+    overflow-wrap: anywhere;
+}
+.team-grid > .team-card:has(.song-links) > .team-avatar {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    margin: 0 0 10px;
+    font-size: 1.1rem;
+}
+.team-grid > .team-card:has(.song-links) > :is(h2, h3) {
+    font-size: clamp(1rem, 2vw, 1.18rem);
+    line-height: 1.35;
+    margin: 0 0 6px;
+    overflow-wrap: anywhere;
+}
+.team-grid > .team-card:has(.song-links) > p {
+    margin: 4px 0;
+    line-height: 1.5;
+}
+.team-grid > .team-card:has(.song-links) .function-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+.team-grid > .team-card:has(.song-links) .team-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+}
+.team-grid > .team-card:has(.song-links) .song-links {
+    margin: 10px 0;
+}
+/* No repertorio, permite que links e acoes quebrem de linha no celular. */
+.assignment-card:has(.song-links) .assignment-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.assignment-card:has(.song-links) .member-actions,
+.assignment-card:has(.song-links) .member-actions form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+.assignment-card:has(.song-links) .member-actions form {
+    margin: 0;
+}
+@media (max-width: 767px) {
+    .team-grid:has(> .team-card .song-links) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .team-grid > .team-card:has(.song-links) {
+        padding: 14px;
+    }
+    .assignment-card:has(.song-links) {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+}

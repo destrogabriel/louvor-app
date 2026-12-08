@@ -1,0 +1,81 @@
+/* Load after all previous Louvor APP styles. Dark keeps the original palette. */
+html[data-louvor-theme="dark"] { color-scheme: dark; }
+.louvor-theme-control[hidden] { display:none !important; }
+.louvor-theme-control { box-sizing:border-box; display:grid; gap:7px; margin:12px 0; width:100%; min-width:0; }
+.louvor-theme-control label { display:flex; align-items:center; gap:8px; color:var(--text,#f8fafc); font-size:.82rem; font-weight:600; }
+.louvor-theme-control label svg { width:19px; height:19px; flex:none; color:var(--primary,#818cf8); }
+.louvor-theme-control select { width:100%; box-sizing:border-box; min-width:0; min-height:42px; border:1px solid var(--border,#334155); border-radius:9px; background:var(--surface,#1e293b); color:var(--text,#f8fafc); padding:8px; font:inherit; font-size:.82rem; }
+.louvor-theme-control select:focus-visible { outline:2px solid var(--primary,#818cf8); outline-offset:2px; }
+
+html[data-louvor-theme="light"] {
+    color-scheme:light;
+    --background:#f1f5f9;
+    --surface:#ffffff;
+    --primary:#4338ca;
+    --accent:#4f46e5;
+    --text:#0f172a;
+    --muted:#475569;
+    --border:#cbd5e1;
+    --louvor-soft:#eef2ff;
+    --louvor-focus:#4338ca;
+    background:var(--background);
+    color:var(--text);
+}
+html[data-louvor-theme="light"] body,
+html[data-louvor-theme="light"] .app-shell,
+html[data-louvor-theme="light"] .app-content,
+html[data-louvor-theme="light"] .login-page { background-color:var(--background); color:var(--text); }
+html[data-louvor-theme="light"] .sidebar,
+html[data-louvor-theme="light"] .louvor-mobile-header,
+html[data-louvor-theme="light"] .louvor-mobile-nav,
+html[data-louvor-theme="light"] .louvor-mobile-drawer,
+html[data-louvor-theme="light"] :is(.team-card,.event-card,.assignment-card,.notice-card,.calendar-panel,.calendar-event,.login-card,.auth-card,.management-form,.stat-card,.dashboard-card,.summary-card,.panel,.card) { background-color:var(--surface); color:var(--text); border-color:var(--border); }
+html[data-louvor-theme="light"] .louvor-mobile-drawer .sidebar { background:transparent; }
+html[data-louvor-theme="light"] :is(.brand,.side-nav a,.louvor-brand-text strong,.louvor-mobile-nav > a,.louvor-mobile-nav > button,.louvor-drawer-close) { color:var(--text); }
+html[data-louvor-theme="light"] :is(.muted,.side-heading,.louvor-brand-text small,.calendar-count,.calendar-weekday,.calendar-legend,.calendar-chevron) { color:var(--muted); }
+html[data-louvor-theme="light"] :is(.eyebrow,.louvor-brand-text strong span,.notice-stat strong,.notice-new) { color:var(--primary); }
+html[data-louvor-theme="light"] .side-nav a:hover { background:#f1f5f9; color:var(--primary); }
+html[data-louvor-theme="light"] :is(.side-nav a.active,.louvor-mobile-nav > [aria-current="page"],.louvor-mobile-nav > .is-selected) { background:#e0e7ff; color:#3730a3; }
+html[data-louvor-theme="light"] .louvor-icon-violet { color:#6d28d9; }
+html[data-louvor-theme="light"] .louvor-icon-blue { color:#1d4ed8; }
+html[data-louvor-theme="light"] .louvor-icon-green { color:#047857; }
+html[data-louvor-theme="light"] .louvor-icon-amber { color:#92400e; }
+html[data-louvor-theme="light"] .louvor-icon-pink { color:#be185d; }
+html[data-louvor-theme="light"] .louvor-icon-cyan { color:#0e7490; }
+html[data-louvor-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),select,textarea) { background:#fff; color:#0f172a; border-color:#94a3b8; }
+html[data-louvor-theme="light"] :is(input,textarea)::placeholder { color:#64748b; opacity:1; }
+html[data-louvor-theme="light"] :is(input,select,textarea):disabled { background:#e2e8f0; color:#475569; }
+html[data-louvor-theme="light"] :is(.secondary-button,.logout,.password-toggle,.louvor-drawer-close) { background:#fff; color:#3730a3; border-color:#94a3b8; }
+html[data-louvor-theme="light"] :is(.secondary-button,.logout,.password-toggle,.louvor-drawer-close):hover { background:#e0e7ff; color:#312e81; }
+html[data-louvor-theme="light"] :is(.action,.primary-button,.team-avatar,.louvor-brand-mark) { background:linear-gradient(135deg,#6d28d9,#4338ca); color:#fff; border-color:#4338ca; }
+html[data-louvor-theme="light"] .danger-button { background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
+html[data-louvor-theme="light"] :is(.assignment-status.pending,.status-pending) { background:#fef3c7; color:#92400e; }
+html[data-louvor-theme="light"] :is(.assignment-status.confirmed,.status-active,.status-confirmed) { background:#dcfce7; color:#166534; }
+html[data-louvor-theme="light"] :is(.assignment-status.declined,.status-inactive,.status-declined) { background:#fee2e2; color:#991b1b; }
+html[data-louvor-theme="light"] .function-tag { background:#e0e7ff; color:#3730a3; }
+html[data-louvor-theme="light"] .function-tag.louvor-category-instrument { background:#cffafe; color:#155e75; }
+html[data-louvor-theme="light"] .function-tag.louvor-category-vocal { background:#ede9fe; color:#5b21b6; }
+html[data-louvor-theme="light"] .function-tag.louvor-category-technical { background:#d1fae5; color:#065f46; }
+html[data-louvor-theme="light"] .function-tag.louvor-category-ministry { background:#fef3c7; color:#92400e; }
+html[data-louvor-theme="light"] .function-tag.louvor-category-other { background:#e2e8f0; color:#334155; }
+html[data-louvor-theme="light"] .flash-message { background:#e0e7ff; color:#3730a3; border-color:#a5b4fc; }
+html[data-louvor-theme="light"] .flash-message.success { background:#dcfce7; color:#166534; border-color:#86efac; }
+html[data-louvor-theme="light"] :is(.flash-message.error,.errorlist,.unavailability-warning) { background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
+html[data-louvor-theme="light"] .flash-message.warning { background:#fef3c7; color:#92400e; border-color:#fcd34d; }
+html[data-louvor-theme="light"] .calendar-day { background:#fff; color:var(--text); border-color:var(--border); }
+html[data-louvor-theme="light"] .calendar-day.is-empty { background:transparent; border-color:transparent; }
+html[data-louvor-theme="light"] .calendar-day.is-today { border-color:var(--primary); }
+html[data-louvor-theme="light"] .calendar-day.is-selected { background:#4338ca; color:#fff; border-color:#4338ca; }
+html[data-louvor-theme="light"] .calendar-day.is-selected .calendar-count { color:#fff; }
+html[data-louvor-theme="light"] :is(.calendar-dot,.calendar-event-bar).service { background:#6d28d9; }
+html[data-louvor-theme="light"] :is(.calendar-dot,.calendar-event-bar).rehearsal { background:#b45309; }
+html[data-louvor-theme="light"] :is(.calendar-dot,.calendar-event-bar).special { background:#047857; }
+html[data-louvor-theme="light"] :is(.calendar-dot,.calendar-event-bar).other { background:#0e7490; }
+html[data-louvor-theme="light"] :is(.calendar-dot,.calendar-event-bar).cancelled { background:#64748b; }
+html[data-louvor-theme="light"] .calendar-day.is-selected .calendar-dot { background:#fff; }
+html[data-louvor-theme="light"] .notice-card.notice-unread { border-left-color:var(--primary); }
+html[data-louvor-theme="light"] :is(.song-links a,.auth-footer a) { color:var(--primary); }
+html[data-louvor-theme="light"] .song-links .youtube-link { color:#b91c1c; }
+html[data-louvor-theme="light"] :is(a,button,select,input,textarea):focus-visible { outline:2px solid var(--louvor-focus); outline-offset:2px; }
+html[data-louvor-theme="light"] .louvor-mobile-nav { box-shadow:0 -6px 24px #0f172a14; }
+html[data-louvor-theme="light"] .louvor-mobile-drawer::backdrop { background:#0f172a88; }

@@ -3,7 +3,7 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
     <title>{% block title %}Louvor APP{% endblock %}</title>
 
@@ -11,12 +11,20 @@
     <link rel="stylesheet" href="{% static 'painel/calendar.css' %}">
     <link rel="stylesheet" href="{% static 'painel/notifications.css' %}">
     {% include "painel/louvor_shell_assets.html" %}
+    <link rel="stylesheet" href="{% static 'painel/louvor_mobile.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_theme.css' %}">
+    <script src="{% static 'painel/louvor_theme.js' %}"></script>
 </head>
 <body>
 
 <div class="{% if user.is_authenticated %}app-shell{% endif %}">
 
     {% if user.is_authenticated %}
+    <header class="louvor-mobile-header" id="louvor-mobile-header" hidden>
+        <a href="{% url 'painel:dashboard' %}">
+            {% include "painel/louvor_brand.html" %}
+        </a>
+    </header>
     <aside class="sidebar">
 
         <a class="brand" href="{% url 'painel:dashboard' %}">
@@ -100,6 +108,7 @@
         {% endwith %}
 
         <div class="side-footer">
+            {% include "painel/louvor_theme_control.html" %}
             <p class="muted">
                 {{ user.first_name|default:user.username }}
             </p>
@@ -111,6 +120,13 @@
         </div>
 
     </aside>
+    {% include "painel/louvor_mobile_nav.html" %}
+    <dialog class="louvor-mobile-drawer" id="louvor-mobile-menu" aria-labelledby="louvor-mobile-menu-title">
+        <div class="louvor-drawer-header">
+            <h2 id="louvor-mobile-menu-title">Mais opções</h2>
+            <button type="button" class="louvor-drawer-close" id="louvor-mobile-close" aria-label="Fechar menu" autofocus>Fechar</button>
+        </div>
+    </dialog>
     {% endif %}
 
     <div class="app-content">
@@ -120,5 +136,8 @@
 
 </div>
 <script src="{% static 'painel/password.js' %}" defer></script>
+{% if user.is_authenticated %}
+<script src="{% static 'painel/louvor_mobile.js' %}" defer></script>
+{% endif %}
 </body>
 </html>

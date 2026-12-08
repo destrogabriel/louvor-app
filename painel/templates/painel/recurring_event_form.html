@@ -1,0 +1,42 @@
+{% extends "painel/base.html" %}
+{% load tz %}
+
+{% block title %}Eventos recorrentes | Louvor APP{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">PROGRAMAÇÃO / AGENDA</p>
+    <div class="page-header">
+        <div>
+            <h1>Eventos recorrentes</h1>
+            <p class="muted">Cadastre várias programações com os mesmos dados e horários.</p>
+        </div>
+        <a class="secondary-button" href="{% url 'painel:agenda_list' %}">Voltar à agenda</a>
+    </div>
+
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        <p class="muted">Preencha os dados do primeiro evento, escolha a frequência e confira a prévia antes de criar.</p>
+        {{ form.as_p }}
+        <div class="form-actions">
+            <button type="submit" name="action" value="preview" class="action">Pré-visualizar datas</button>
+        </div>
+        {% if schedule %}
+            <h2 class="section-title">Prévia: {{ schedule|length }} eventos</h2>
+            <ol>
+                {% for start, end in schedule %}
+                    <li style="padding: 0.5rem 0; overflow-wrap: anywhere;">
+                        <strong>{{ start|localtime|date:"d/m/Y · H:i" }}</strong>
+                        até {{ end|localtime|date:"d/m/Y · H:i" }}
+                        <span class="muted">· Rascunho</span>
+                    </li>
+                {% endfor %}
+            </ol>
+            <p class="muted">Todos serão rascunhos, sem escalas ou repertórios copiados. As datas serão revalidadas ao salvar. Se alterar algum campo, atualize a prévia.</p>
+            <div class="form-actions">
+                <button type="submit" name="action" value="create" class="action">Criar {{ schedule|length }} eventos</button>
+            </div>
+        {% endif %}
+    </form>
+</main>
+{% endblock %}

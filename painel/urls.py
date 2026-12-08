@@ -14,6 +14,7 @@ from . import branding_views
 from . import publication_views
 from . import pwa_views
 from . import member_transfer_views
+from . import recurring_views
 from notificacoes import views as notification_views
 from django.conf import settings
 from django.urls import reverse_lazy
@@ -288,6 +289,11 @@ urlpatterns = [
         member_transfer_views.member_change_team,
         {"operation": "link"},
         name="member_link"
+    ),
+    path(
+        "agenda/recorrentes/novo/",
+        recurring_views.recurring_event_create,
+        name="recurring_event_create"
     ),
 ]
 

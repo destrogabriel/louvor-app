@@ -1,143 +1,84 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Integrantes | Louvor App{% endblock %}
+{% block title %}Integrantes | Louvor APP{% endblock %}
 
 {% block content %}
-
-<main class="container">
-
+<main class="container louvor-members-page">
     <p class="eyebrow">GERENCIAMENTO</p>
-
     <h1>Integrantes</h1>
+    <p class="muted">Conheça e gerencie os integrantes das equipes.</p>
 
-    {% url 'painel:invitation_list' as invitation_url %}
-
-    {% if managed_teams and invitation_url %}
-
-        <div class="member-actions">
-
-            <a class="action" href="{{ invitation_url }}">
-                Gerenciar convites
-            </a>
-
-        </div>
-
-    {% endif %}
-
-    <p class="muted">
-        Conheça e gerencie os integrantes das equipes.
-    </p>
-
-    <div class="member-actions">
-
+    <div class="member-actions louvor-members-actions">
         {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:member_create" button_label="Novo integrante" only %}
-
-        {% for team in managed_teams %}
-
-            <a class="action"
-               href="{% url 'painel:member_create' team.pk %}">
-                + Integrante — {{ team.name }}
-            </a>
-
-        {% endfor %}
-
+        {% url 'painel:invitation_list' as invitation_url %}
+        {% if managed_teams and invitation_url %}
+            <a class="secondary-button" href="{{ invitation_url }}">Gerenciar convites</a>
+        {% endif %}
     </div>
 
     <form method="get" class="search-form">
-
-        <input type="search"
-               name="q"
-               aria-label="Buscar integrante"
-               placeholder="Buscar integrante ou equipe..."
-               value="{{ search }}">
-
-        <button class="action" type="submit">
-            Buscar
-        </button>
-
+        <input type="search" name="q" aria-label="Buscar integrante ou equipe"
+               placeholder="Buscar integrante ou equipe..." value="{{ search }}">
+        <button class="action" type="submit">Buscar</button>
+        {% if search %}
+            <a class="secondary-button" href="{% url 'painel:member_list' %}">Limpar</a>
+        {% endif %}
     </form>
 
-    <section class="team-grid">
+    {# Group only memberships already authorized by member_list. #}
+    {% regroup members|dictsort:"user.username" by user_id as member_groups %}
+    <p class="muted louvor-members-summary" aria-live="polite">
+        {{ member_groups|length }} integrante{{ member_groups|length|pluralize }} encontrado{{ member_groups|length|pluralize }}
+    </p>
 
-        {% for member in members %}
+    <section class="team-grid louvor-members-grid" aria-label="Lista de integrantes">
+        {% for group in member_groups %}
+            {% with person=group.list.0.user %}
+            <article class="team-card louvor-member-card">
+                <header class="louvor-member-header">
+                    <div class="team-avatar" aria-hidden="true">{{ person.get_full_name|default:person.username|first|upper }}</div>
+                    <div class="louvor-member-identity">
+                        <h2>{{ person.get_full_name|default:person.username }}</h2>
+                        <p class="muted">{{ group.list|length }} equipe{{ group.list|length|pluralize }} nesta lista</p>
+                    </div>
+                </header>
 
-        <article class="team-card">
-
-            <div class="team-avatar">
-                {{ member.user.username|first|upper }}
-            </div>
-
-            <h2>
-                {{ member.user.get_full_name|default:member.user.username }}
-            </h2>
-
-            <p class="muted">{{ member.team.name }}</p>
-
-            <p class="member-role">
-                {{ member.get_access_level_display }}
-            </p>
-
-            <div class="function-tags">
-
-                {% for function in member.functions.all %}
-
-                    <span class="function-tag">
-                        {{ function.name }}
-                    </span>
-
-                {% empty %}
-
-                    <small class="muted">
-                        Nenhuma função definida.
-                    </small>
-
-                {% endfor %}
-
-            </div>
-
-            <div class="team-footer">
-
-                {% if member.is_active and member.user.is_active %}
-
-                    <span class="status-active">
-                        ● Ativo
-                    </span>
-
-                {% else %}
-
-                    <span class="muted">
-                        ● Inativo
-                    </span>
-
-                {% endif %}
-
-                {% if member.team_id in managed_ids %}
-
-                    {% if user.is_superuser or member.access_level == "MEMBER" %}
-
-                        <a class="secondary-button"
-                           href="{% url 'painel:member_edit' member.pk %}">
-                            Editar
-                        </a>
-
-                    {% endif %}
-
-                {% endif %}
-
-            </div>
-
-        </article>
-
+                <div class="louvor-member-teams">
+                    {% for membership in group.list %}
+                        <section class="louvor-member-team">
+                            <div class="louvor-member-team-header">
+                                <div class="louvor-member-team-info">
+                                    <h3>{{ membership.team.name }}</h3>
+                                    <p class="muted">{{ membership.get_access_level_display }}</p>
+                                </div>
+                                {% if membership.is_active %}
+                                    <span class="louvor-member-state is-active">Ativo</span>
+                                {% else %}
+                                    <span class="louvor-member-state is-inactive">Inativo</span>
+                                {% endif %}
+                            </div>
+                            <div class="function-tags louvor-member-tags">
+                                {% for function in membership.functions.all %}
+                                    <span class="function-tag louvor-category-{{ function.category|lower }}">{{ function.name }}</span>
+                                {% empty %}
+                                    <span class="muted">Nenhuma função cadastrada.</span>
+                                {% endfor %}
+                            </div>
+                            {% if membership.team_id in managed_ids %}
+                                {% if user.is_superuser or membership.access_level != 'LEADER' %}
+                                    <div class="louvor-member-team-actions">
+                                        <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}">Editar vínculo</a>
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+                        </section>
+                    {% endfor %}
+                </div>
+            </article>
+            {% endwith %}
         {% empty %}
-
-            <p class="muted">
-                Nenhum integrante encontrado.
-            </p>
-
+            <p class="muted">Nenhum integrante encontrado.</p>
         {% endfor %}
-
     </section>
-
 </main>
-
 {% endblock %}

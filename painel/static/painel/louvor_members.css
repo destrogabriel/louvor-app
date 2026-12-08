@@ -1,0 +1,125 @@
+/* Louvor APP - agrupamento visual de integrantes por conta. */
+.louvor-members-page .louvor-members-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.louvor-members-page .louvor-members-summary {
+    margin: 12px 0;
+    font-size: .85rem;
+}
+.louvor-members-page .louvor-members-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    align-items: start;
+    gap: 18px;
+}
+.louvor-members-page .louvor-member-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 20px;
+    box-sizing: border-box;
+}
+.louvor-members-page .louvor-member-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.louvor-members-page .louvor-member-header .team-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    margin: 0;
+    border-radius: 12px;
+    font-weight: 700;
+}
+.louvor-members-page .louvor-member-identity {
+    min-width: 0;
+}
+.louvor-members-page .louvor-member-header h2 {
+    font-size: 1.12rem;
+    line-height: 1.35;
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+.louvor-members-page .louvor-member-header p,
+.louvor-members-page .louvor-member-team-info p {
+    margin: 0;
+    font-size: .82rem;
+}
+.louvor-members-page .louvor-member-teams {
+    display: grid;
+    gap: 10px;
+}
+.louvor-members-page .louvor-member-team {
+    background: rgba(129, 140, 248, .07);
+    border: 1px solid var(--border, #334155);
+    border-radius: 12px;
+    padding: 12px;
+    min-width: 0;
+}
+.louvor-members-page .louvor-member-team-header {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+}
+.louvor-members-page .louvor-member-team-info {
+    flex: 1 1 130px;
+    min-width: 0;
+}
+.louvor-members-page .louvor-member-team-info h3 {
+    font-size: .98rem;
+    line-height: 1.4;
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+.louvor-members-page .louvor-member-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: .73rem;
+    line-height: 1.4;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.louvor-members-page .louvor-member-state::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.louvor-members-page .louvor-member-state.is-active { background: #064e3b; color: #a7f3d0; }
+.louvor-members-page .louvor-member-state.is-inactive { background: #450a0a; color: #fecaca; }
+html[data-louvor-theme="light"] .louvor-members-page .louvor-member-state.is-active { background: #dcfce7; color: #166534; }
+html[data-louvor-theme="light"] .louvor-members-page .louvor-member-state.is-inactive { background: #fee2e2; color: #991b1b; }
+.louvor-members-page .louvor-member-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 0;
+}
+.louvor-members-page .louvor-member-team-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12px 0 0;
+}
+.louvor-members-page .louvor-member-team-actions .secondary-button {
+    font-size: .8rem;
+    padding: 8px 12px;
+}
+@media (max-width: 480px) {
+    .louvor-members-page .louvor-member-card { padding: 14px; }
+    .louvor-members-page .louvor-members-grid { grid-template-columns: minmax(0, 1fr); }
+    .louvor-members-page .louvor-member-team { padding: 10px; }
+}

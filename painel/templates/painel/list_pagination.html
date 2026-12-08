@@ -1,0 +1,14 @@
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="louvor-list-pagination" aria-label="Paginação dos resultados">
+    {% if page_obj.has_previous %}
+        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page=1" aria-label="Primeira página">«</a>
+        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">‹ Anterior</a>
+    {% endif %}
+    <span class="louvor-page-number" aria-current="page">{{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Próxima ›</a>
+        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}" aria-label="Última página">»</a>
+    {% endif %}
+</nav>
+<p class="muted louvor-result-summary">Exibindo {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }} resultados.</p>
+{% endif %}

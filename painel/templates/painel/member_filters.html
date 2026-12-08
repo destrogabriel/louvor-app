@@ -1,0 +1,27 @@
+<form method="get" action="{% url 'painel:member_list' %}" class="louvor-filter-panel" aria-label="Filtros de integrantes">
+    <div class="louvor-filter-search">
+        <label for="member-search">Buscar integrante</label>
+        <input id="member-search" type="search" name="q" placeholder="Nome, usuário ou equipe..." value="{{ search }}">
+    </div>
+    <div class="louvor-filter-grid">
+        {% for field in member_filters %}
+            <div class="louvor-filter-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.errors %}
+                    <div class="louvor-filter-error" role="alert">{{ field.errors }}</div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+    {% if member_filters.non_field_errors %}
+        <div class="louvor-filter-error" role="alert">{{ member_filters.non_field_errors }}</div>
+    {% endif %}
+    <div class="louvor-filter-actions">
+        <button class="action" type="submit">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6 7v7l-4 2v-9z"/></svg>
+            Filtrar
+        </button>
+        <a class="secondary-button" href="{% url 'painel:member_list' %}">Limpar filtros</a>
+    </div>
+</form>

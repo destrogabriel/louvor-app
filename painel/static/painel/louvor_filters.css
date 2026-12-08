@@ -1,0 +1,53 @@
+/* Louvor APP: compact, accessible, server-side directory filters. */
+.louvor-members-page .louvor-filter-panel {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    max-width: 880px;
+    box-sizing: border-box;
+    padding: 15px;
+    margin: 16px 0;
+    border: 1px solid var(--border, #334155);
+    border-radius: 14px;
+    background: var(--surface, #1e293b);
+    color: var(--text, #f8fafc);
+}
+.louvor-filter-search,
+.louvor-filter-field { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.louvor-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    align-items: start;
+    gap: 10px;
+}
+.louvor-filter-panel label { font-size: .82rem; font-weight: 600; margin: 0; }
+.louvor-filter-panel :is(input[type="search"], select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border, #475569);
+    background: var(--background, #0f172a);
+    color: var(--text, #f8fafc);
+    font: inherit;
+    font-size: .9rem;
+}
+.louvor-filter-panel :is(input, select, button, a):focus-visible {
+    outline: 2px solid var(--primary, #818cf8);
+    outline-offset: 2px;
+}
+.louvor-filter-panel .louvor-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.louvor-filter-actions :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; box-sizing: border-box; }
+.louvor-filter-actions svg { width: 16px; height: 16px; }
+.louvor-filter-error { color: #fca5a5; font-size: .8rem; }
+.louvor-filter-error ul { margin: 0; padding-inline-start: 18px; }
+html[data-louvor-theme="light"] .louvor-members-page .louvor-filter-panel { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+html[data-louvor-theme="light"] .louvor-filter-panel :is(input[type="search"], select) { background: #fff; color: #0f172a; border-color: #94a3b8; }
+html[data-louvor-theme="light"] .louvor-filter-error { color: #991b1b; }
+@media (max-width: 480px) {
+    .louvor-members-page .louvor-filter-panel { padding: 12px; }
+    .louvor-filter-grid { grid-template-columns: minmax(0, 1fr); }
+    .louvor-filter-actions > * { flex: 1 1 120px; }
+}

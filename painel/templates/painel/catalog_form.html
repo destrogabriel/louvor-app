@@ -1,0 +1,20 @@
+{% extends "painel/base.html" %}
+
+{% block title %}{{ page_title }} | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">GERENCIAMENTO / {{ catalog.title|upper }}</p>
+    <h1>{{ page_title }}</h1>
+    <p class="muted">{{ catalog.description }}</p>
+
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url catalog.list_url %}">Cancelar</a>
+            <button class="action" type="submit">Salvar</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

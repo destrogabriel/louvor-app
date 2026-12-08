@@ -62,6 +62,20 @@
 
             <small class="side-heading">GERENCIAMENTO</small>
 
+            {% if user.is_superuser %}
+
+                <a href="{% url 'painel:church_list' %}"
+                class="{% if request.resolver_match.url_name == 'church_list' or request.resolver_match.url_name == 'church_create' or request.resolver_match.url_name == 'church_edit' %}active{% endif %}">
+                    Igrejas
+                </a>
+
+                <a href="{% url 'painel:function_list' %}"
+                class="{% if request.resolver_match.url_name == 'function_list' or request.resolver_match.url_name == 'function_create' or request.resolver_match.url_name == 'function_edit' %}active{% endif %}">
+                    Funções
+                </a>
+
+            {% endif %}
+
             <a href="{% url 'painel:team_list' %}"
                class="{% if request.resolver_match.url_name == 'team_list' or request.resolver_match.url_name == 'team_create' or request.resolver_match.url_name == 'team_edit' %}active{% endif %}">
                 Equipes

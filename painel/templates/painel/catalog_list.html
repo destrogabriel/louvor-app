@@ -1,0 +1,59 @@
+{% extends "painel/base.html" %}
+
+{% block title %}{{ catalog.title }} | Louvor App{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">GERENCIAMENTO</p>
+    <div class="page-header">
+        <div>
+            <h1>{{ catalog.title }}</h1>
+            <p class="muted">{{ catalog.description }}</p>
+        </div>
+        <a class="action" href="{% url catalog.create_url %}">
+            + {{ catalog.create_title }}
+        </a>
+    </div>
+
+    {% for message in messages %}
+        <div class="flash-message {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    <form method="get" class="search-form">
+        <input type="search" name="q" value="{{ search }}"
+               aria-label="Buscar cadastro"
+               placeholder="{% if kind == 'church' %}Buscar igreja ou cidade...{% else %}Buscar função...{% endif %}">
+        <button class="action" type="submit">Buscar</button>
+    </form>
+
+    <section class="team-grid">
+        {% for record in records %}
+            <article class="team-card">
+                <div class="team-avatar">{{ record.name|first|upper }}</div>
+                <h2>{{ record.name }}</h2>
+                {% if kind == "church" %}
+                    {% if record.city %}<p class="muted">{{ record.city }}</p>{% endif %}
+                    {% if record.address %}<p class="muted">{{ record.address }}</p>{% endif %}
+                    {% if record.description %}<p>{{ record.description|linebreaksbr }}</p>{% endif %}
+                    {% if record.phone %}<p class="muted">Telefone: {{ record.phone }}</p>{% endif %}
+                    {% if record.email %}<p class="muted">E-mail: {{ record.email }}</p>{% endif %}
+                {% else %}
+                    <div class="function-tags">
+                        <span class="function-tag">{{ record.get_category_display }}</span>
+                    </div>
+                {% endif %}
+                <div class="team-footer">
+                    {% if record.is_active %}
+                        <span class="status-active">● Ativa</span>
+                    {% else %}
+                        <span class="muted">● Inativa</span>
+                    {% endif %}
+                    <a class="secondary-button" href="{% url catalog.edit_url record.pk %}">Editar</a>
+                </div>
+            </article>
+        {% empty %}
+            <p class="muted">Nenhum cadastro encontrado.</p>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

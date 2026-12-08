@@ -8,6 +8,7 @@ from . import account_views
 from . import invitation_views
 from . import availability_views
 from . import repertoire_views
+from . import catalog_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -178,6 +179,43 @@ urlpatterns = [
         repertoire_views.repertoire_remove,
         name="repertoire_remove"
     ),
+
+    path(
+        "igrejas/",
+        catalog_views.church_list,
+        name="church_list"
+    ),
+
+    path(
+        "igrejas/nova/",
+        catalog_views.church_form,
+        name="church_create"
+    ),
+
+    path(
+        "igrejas/<int:pk>/editar/",
+        catalog_views.church_form,
+        name="church_edit"
+    ),
+
+    path(
+        "funcoes/",
+        catalog_views.function_list,
+        name="function_list"
+    ),
+
+    path(
+        "funcoes/nova/",
+        catalog_views.function_form,
+        name="function_create"
+    ),
+
+    path(
+        "funcoes/<int:pk>/editar/",
+        catalog_views.function_form,
+        name="function_edit"
+    ),
+
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

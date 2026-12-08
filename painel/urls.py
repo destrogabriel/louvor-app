@@ -10,6 +10,7 @@ from . import calendar_views
 from . import availability_views
 from . import repertoire_views
 from . import catalog_views
+from . import publication_views
 from notificacoes import views as notification_views
 from django.conf import settings
 from django.urls import reverse_lazy
@@ -232,6 +233,11 @@ urlpatterns = [
         "notificacoes/<int:pk>/ler/",
         notification_views.notification_read,
         name="notification_read"
+    ),
+    path(
+        "agenda/<int:pk>/publicar/",
+        publication_views.event_publish,
+        name="event_publish"
     ),
 ]
 

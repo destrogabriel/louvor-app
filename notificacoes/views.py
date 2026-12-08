@@ -19,6 +19,7 @@ def visible_assignments(user):
         member__is_active=True,
         member__team_id=F("event__team_id"),
         event__team__in=teams_for(user),
+        event__is_published=True,
         event__status=Event.Status.SCHEDULED,
         event__start_at__gt=timezone.now(),
     )

@@ -8,17 +8,19 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
+from escalas.publication import visible_events_for
 from musicas.models import EventSong
 
 from .repertoire_forms import RepertoireForm
 
 
 def get_event(request, event_pk, *, manage=False, lock=False):
-    events = Event.objects.filter(
-        team__in=teams_for(request.user, leaders_only=manage)
-    ).select_related("team")
+    events = visible_events_for(request.user).select_related("team")
     if manage:
-        events = events.filter(status=Event.Status.SCHEDULED)
+        events = events.filter(
+            team__in=teams_for(request.user, leaders_only=True),
+            status=Event.Status.SCHEDULED,
+        )
     if lock:
         # Serializa as alterações do repertório de um mesmo evento.
         events = events.select_for_update(of=("self",))

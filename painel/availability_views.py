@@ -41,6 +41,7 @@ def availability_list(request):
             ).exists()
             assignments = EventAssignment.objects.filter(
                 member=member,
+                event__is_published=True,
                 event__status=Event.Status.SCHEDULED,
                 event__start_at__gt=timezone.now(),
                 event__start_at__date__lte=end,

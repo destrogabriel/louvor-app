@@ -1,0 +1,15 @@
+<section class="team-card" aria-label="Publicação da programação" style="margin: 16px 0;">
+    {% if event.is_published %}
+        <strong>Programação publicada</strong>
+        <p class="muted">A escala e o repertório estão disponíveis aos integrantes da equipe.</p>
+    {% else %}
+        <strong>Rascunho — ainda não publicado</strong>
+        <p class="muted">Somente os administradores e líderes autorizados podem consultar esta programação.</p>
+        {% if can_manage and event.status == 'SCHEDULED' %}
+            <form method="post" action="{% url 'painel:event_publish' event.pk %}">
+                {% csrf_token %}
+                <button class="action" type="submit">Publicar programação</button>
+            </form>
+        {% endif %}
+    {% endif %}
+</section>

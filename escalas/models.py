@@ -8,6 +8,11 @@ from equipe.models import Team, TeamMember, MinistryFunction
 
 class Event(models.Model):
 
+    is_published = models.BooleanField(
+        "Publicado",
+        default=False
+    )
+
     class EventType(models.TextChoices):
         SERVICE = "SERVICE", "Culto"
         REHEARSAL = "REHEARSAL", "Ensaio"

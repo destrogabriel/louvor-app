@@ -86,7 +86,7 @@
                 <a class="calendar-event" href="{% url 'painel:event_detail' event.pk %}">
                     <span class="calendar-event-bar {{ event.calendar_kind }}" aria-hidden="true"></span>
                     <div class="calendar-event-info">
-                        <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}</small>
+                        <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}{% if not event.is_published %} · Rascunho{% endif %}</small>
                         <h3>{{ event.title }}</h3>
                         <p>{{ event.team.name }}</p>
                         <p class="muted">{{ event.start_at|date:'d/m H:i' }} — {{ event.end_at|date:'d/m H:i' }}</p>

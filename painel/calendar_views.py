@@ -9,6 +9,7 @@ from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
 from escalas.models import Event
+from escalas.publication import visible_events_for
 
 
 MONTH_NAMES = (
@@ -83,8 +84,7 @@ def calendar_view(request):
 
     # Consulta apenas eventos das equipes acessíveis ao usuário.
     # A condição de sobreposição também inclui eventos iniciados antes do mês.
-    events = Event.objects.filter(
-        team__in=teams_for(request.user),
+    events = visible_events_for(request.user).filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
     ).select_related("team").order_by("start_at", "pk")

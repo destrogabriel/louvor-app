@@ -1,12 +1,13 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.db.models import Q, Count
+from django.db.models import Q, Count, F
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
 from equipe.permissions import teams_for, can_manage_team
 from escalas.models import Event, EventAssignment
+from escalas.publication import visible_events_for
 
 from .forms import TeamForm
 
@@ -15,27 +16,29 @@ from .forms import TeamForm
 def dashboard(request):
 
     teams = teams_for(request.user)
+    now = timezone.now()
 
-    events = Event.objects.filter(
-        team__in=teams,
-        start_at__gte=timezone.now(),
+    events = visible_events_for(request.user).filter(
+        start_at__gte=now,
         status=Event.Status.SCHEDULED
     )
 
     stats = events.aggregate(
-
         total_events=Count(
             "pk",
             distinct=True
         ),
-
         pending=Count(
             "assignments",
             filter=Q(
+                is_published=True,
+                start_at__gt=now,
                 assignments__member__user=request.user,
                 assignments__member__is_active=True,
+                assignments__member__team_id=F("team_id"),
                 assignments__status=EventAssignment.Status.PENDING
-            )
+            ),
+            distinct=True
         )
     )
 
@@ -61,6 +64,7 @@ def dashboard(request):
         "painel/dashboard.html",
         context
     )
+
 
 @login_required
 def team_list(request):

@@ -46,9 +46,9 @@ class EventSong(models.Model):
         super().clean()
         if not self.event_id or not self.song_id:
             return
-        if self.event.team_id != self.song.team_id:
+        if self.event.team.church_id != self.song.team.church_id:
             raise ValidationError({
-                "song": "Selecione uma música da equipe do evento."
+                "song": "Selecione uma música da mesma igreja do evento."
             })
         if self.event.status != Event.Status.SCHEDULED:
             raise ValidationError("Este evento não pode ser alterado.")

@@ -3,16 +3,17 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.http import HttpResponseBadRequest
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
 from escalas.publication import visible_events_for
-from musicas.models import EventSong
+from musicas.models import EventSong, Song
 from notificacoes.services import notify_repertoire
 
-from .repertoire_forms import RepertoireForm
+from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
 
 
 def get_event(request, event_pk, *, manage=False, lock=False):
@@ -29,11 +30,11 @@ def get_event(request, event_pk, *, manage=False, lock=False):
 
 
 def event_items(event):
-    # O filtro também impede leitura de uma música de outra equipe se
-    # algum registro inválido tiver sido criado fora desta interface.
+    # Repertorio compartilhado dentro da mesma igreja. Nunca expose
+    # uma musica vinculada indevidamente de outra igreja.
     return EventSong.objects.filter(
-        event=event, song__team_id=event.team_id
-    ).select_related("song").order_by("position", "pk")
+        event=event, song__team__church_id=event.team.church_id
+    ).select_related("song__team").order_by("position", "pk")
 
 
 def next_position(event):
@@ -51,7 +52,7 @@ def repertoire(request, event_pk):
         try:
             with transaction.atomic():
                 event = get_event(request, event_pk, manage=True, lock=True)
-                form = RepertoireForm(request.POST, event=event)
+                form = RepertoireForm(request.POST, event=event, user=request.user)
                 if form.is_valid():
                     item = form.save(commit=False)
                     item.position = next_position(event)
@@ -71,13 +72,16 @@ def repertoire(request, event_pk):
             and can_manage_team(request.user, event.team)
         )
         if can_manage:
-            form = RepertoireForm(event=event)
+            form = RepertoireForm(event=event, user=request.user)
 
     return render(request, "painel/repertoire.html", {
         "event": event,
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
+        "available_songs": (
+            form.fields["song"].queryset.exists() if form is not None else False
+        ),
     })
 
 
@@ -88,7 +92,7 @@ def repertoire_edit(request, event_pk, pk):
         with transaction.atomic():
             event = get_event(request, event_pk, manage=True, lock=True)
             item = get_object_or_404(event_items(event), pk=pk)
-            form = RepertoireForm(request.POST, instance=item, event=event)
+            form = RepertoireForm(request.POST, instance=item, event=event, user=request.user)
             if form.is_valid():
                 changed = form.has_changed()
                 form.save()
@@ -99,7 +103,7 @@ def repertoire_edit(request, event_pk, pk):
     else:
         event = get_event(request, event_pk, manage=True)
         item = get_object_or_404(event_items(event), pk=pk)
-        form = RepertoireForm(instance=item, event=event)
+        form = RepertoireForm(instance=item, event=event, user=request.user)
 
     return render(request, "painel/repertoire_edit.html", {
         "event": event,
@@ -145,3 +149,59 @@ def repertoire_remove(request, event_pk, pk):
     notify_repertoire(event)
     messages.success(request, "Música removida do repertório. A biblioteca foi preservada.")
     return redirect("painel:repertoire", event_pk=event.pk)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def repertoire_add_from_library(request, pk):
+    # A origem deve ser visivel ao usuario. So o lider autorizado no
+    # evento de destino pode compartilhar a musica com os participantes.
+    source_songs = Song.objects.filter(
+        team__in=teams_for(request.user), is_active=True,
+    ).select_related("team")
+    song = get_object_or_404(source_songs, pk=pk)
+    form = LibraryRepertoireForm(
+        request.POST if request.method == "POST" else None,
+        user=request.user, song=song,
+    )
+
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                # Serializa contra publicacao, cancelamento, edicao e
+                # reordenacao do mesmo evento. Revalida o escopo no POST.
+                event = get_event(
+                    request, form.cleaned_data["event"].pk,
+                    manage=True, lock=True,
+                )
+                song = get_object_or_404(
+                    source_songs.select_for_update(of=("self",)), pk=pk,
+                )
+                if event.team.church_id != song.team.church_id:
+                    form.add_error("event", "Selecione um evento da mesma igreja.")
+                elif event.end_at <= timezone.now():
+                    form.add_error("event", "Este evento já foi encerrado.")
+                else:
+                    entry = RepertoireForm({
+                        "song": song.pk,
+                        "execution_key": form.cleaned_data["execution_key"],
+                        "notes": form.cleaned_data["notes"],
+                    }, event=event, user=request.user)
+                    if entry.is_valid():
+                        item = entry.save(commit=False)
+                        item.position = next_position(event)
+                        item.save()
+                        notify_repertoire(event)
+                        messages.success(request, "Música adicionada ao repertório.")
+                        return redirect("painel:repertoire", event_pk=event.pk)
+                    for errors in entry.errors.values():
+                        for error in errors:
+                            form.add_error(None, error)
+        except IntegrityError:
+            form.add_error(None, "Não foi possível adicionar a música. Confira se já está no repertório.")
+
+    return render(request, "painel/repertoire_library_add.html", {
+        "song": song,
+        "form": form,
+        "available_events": form.fields["event"].queryset.exists(),
+    })

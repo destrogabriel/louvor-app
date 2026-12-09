@@ -51,6 +51,11 @@ class EventForm(forms.ModelForm):
             if self.instance.assignments.exists():
                 self.fields["start_at"].disabled = True
                 self.fields["end_at"].disabled = True
+        if (
+            self.instance.pk
+            and self.instance.repertoire_items.exists()
+        ):
+            self.fields["team"].disabled = True
 
 
 class AssignmentForm(forms.ModelForm):

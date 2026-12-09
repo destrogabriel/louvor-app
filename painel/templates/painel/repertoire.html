@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Repertório | Louvor App{% endblock %}
+{% block title %}Repertório | Louvor APP{% endblock %}
 
 {% block content %}
 <main class="container">
@@ -26,6 +26,7 @@
                 <div class="assignment-info">
                     <h3>{{ item.song.title }}</h3>
                     {% if item.song.artist %}<p class="muted">{{ item.song.artist }}</p>{% endif %}
+                    <p class="muted">Biblioteca: {{ item.song.team.name }}</p>
                     <p class="muted">Tom original: {{ item.song.original_key|default:"Não informado" }}{% if item.song.bpm %} · {{ item.song.bpm }} BPM{% endif %}</p>
                     <div class="function-tags">
                         <span class="function-tag">Executar em: <strong>{{ item.execution_key|default:"A definir" }}</strong></span>
@@ -54,9 +55,9 @@
                                 </form>
                             {% endif %}
                             <a class="secondary-button" href="{% url 'painel:repertoire_edit' event.pk item.pk %}">Editar</a>
-                            <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música do repertório?');">
+                            <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música deste culto? A biblioteca será preservada.');">
                                 {% csrf_token %}
-                                <button class="danger-button" type="submit">Remover</button>
+                                <button class="danger-button" type="submit">Remover do repertório</button>
                             </form>
                         </div>
                     {% endif %}
@@ -69,12 +70,15 @@
 
     {% if can_manage %}
         <h2 class="section-title">Adicionar música</h2>
+        {% if not available_songs %}
+            <p class="muted">Nenhuma música ativa disponível para adicionar. Confira a igreja, a equipe de origem, suas permissões e as músicas já incluídas no evento.</p>
+        {% endif %}
         <form method="post" class="management-form">
             {% csrf_token %}
             {{ form.as_p }}
             <div class="form-actions">
                 <a class="secondary-button" href="{% url 'painel:song_list' %}">Biblioteca de músicas</a>
-                <button class="action" type="submit">+ Adicionar música</button>
+                <button class="action" type="submit"{% if not available_songs %} disabled{% endif %}>+ Adicionar música</button>
             </div>
         </form>
     {% endif %}

@@ -1,0 +1,40 @@
+{% extends "painel/base.html" %}
+
+{% block title %}Adicionar ao repertório | Louvor APP{% endblock %}
+
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MÚSICAS / REPERTÓRIO</p>
+    <div class="page-header">
+        <div>
+            <h1>Adicionar ao repertório</h1>
+            <p class="muted">Escolha o culto ou ensaio em que a música será utilizada.</p>
+        </div>
+        <a class="secondary-button" href="{% url 'painel:song_list' %}">Voltar à biblioteca</a>
+    </div>
+    <section class="event-list">
+        <article class="assignment-card">
+            <div class="team-avatar" aria-hidden="true">♫</div>
+            <div class="assignment-info">
+                <h3>{{ song.title }}</h3>
+                {% if song.artist %}<p class="muted">{{ song.artist }}</p>{% endif %}
+                <p class="muted">{{ song.team.name }} · Tom original: {{ song.original_key|default:"Não informado" }}</p>
+            </div>
+        </article>
+    </section>
+    {% if not available_events %}
+        <p class="muted">Nenhum evento disponível. Selecione uma música de uma igreja em que você gerencia eventos ainda não encerrados, ou confira se a música já faz parte do repertório.</p>
+    {% endif %}
+    {% if available_events or form.is_bound %}
+        <form method="post" class="management-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <p class="muted">Somente eventos da mesma igreja que você tem permissão para gerenciar são exibidos. Ao adicionar a música, ela fará parte do repertório visível aos participantes quando publicado.</p>
+            <div class="form-actions">
+                <a class="secondary-button" href="{% url 'painel:song_list' %}">Cancelar</a>
+                <button class="action" type="submit"{% if not available_events %} disabled{% endif %}>Adicionar música</button>
+            </div>
+        </form>
+    {% endif %}
+</main>
+{% endblock %}

@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.db.models import Q, Count, F
+from django.db.models import Q, Count, F, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
@@ -18,10 +18,24 @@ def dashboard(request):
     teams = teams_for(request.user)
     now = timezone.now()
 
-    events = visible_events_for(request.user).filter(
-        start_at__gte=now,
-        status=Event.Status.SCHEDULED
+    # A agenda geral continua independente dos compromissos pessoais.
+    own_assignments = EventAssignment.objects.filter(
+        event_id=OuterRef("pk"),
+        member__user=request.user,
+        member__is_active=True,
+        member__team_id=OuterRef("team_id"),
+        status__in=(
+            EventAssignment.Status.PENDING,
+            EventAssignment.Status.CONFIRMED,
+        ),
     )
+
+    # EXISTS evita repetir um evento quando o integrante tem varias funcoes.
+    events = visible_events_for(request.user).filter(
+        start_at__gt=now,
+        status=Event.Status.SCHEDULED,
+        is_published=True,
+    ).filter(Exists(own_assignments))
 
     stats = events.aggregate(
         total_events=Count(

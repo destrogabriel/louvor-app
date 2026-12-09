@@ -306,6 +306,11 @@ urlpatterns = [
         event_lifecycle_views.event_remove,
         name="event_remove"
     ),
+    path(
+        "musicas/<int:pk>/adicionar-repertorio/",
+        repertoire_views.repertoire_add_from_library,
+        name="repertoire_add_from_library"
+    ),
 ]
 
 if settings.PASSWORD_RESET_ENABLED:

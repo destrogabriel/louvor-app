@@ -18,6 +18,9 @@
         <button class="action" type="submit">Buscar</button>
     </form>
 
+    <p class="muted louvor-result-summary">
+        {{ page_obj.paginator.count }} música{{ page_obj.paginator.count|pluralize }} encontrada{{ page_obj.paginator.count|pluralize }}
+    </p>
     <section class="team-grid louvor-song-grid" aria-label="Biblioteca de músicas">
         {% for song in songs %}
             <article class="team-card louvor-song-card">
@@ -65,10 +68,18 @@
                         {% endif %}
                     </div>
                 {% endif %}
+                {% if song.is_active and managed_teams %}
+                    <div class="member-actions">
+                        <a class="action" href="{% url 'painel:repertoire_add_from_library' song.pk %}">
+                            + Adicionar ao repertório
+                        </a>
+                    </div>
+                {% endif %}
             </article>
         {% empty %}
             <p class="muted">Nenhuma música encontrada.</p>
         {% endfor %}
     </section>
+    {% include "painel/list_pagination.html" %}
 </main>
 {% endblock %}

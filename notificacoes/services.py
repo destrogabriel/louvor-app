@@ -2,6 +2,7 @@
 from django.utils import timezone
 
 from escalas.models import Event, EventAssignment
+from escalas.publication import valid_assignments
 from .models import EventUpdateNotice
 
 
@@ -16,12 +17,12 @@ def can_notify(event):
 def notify_assigned(event, kind, message):
     if not can_notify(event):
         return
-    recipients = EventAssignment.objects.filter(
+    recipients = valid_assignments(EventAssignment.objects.filter(
         event=event,
-        member__team_id=event.team_id,
+        member__team__is_active=True,
         member__is_active=True,
         member__user__is_active=True,
-    ).exclude(status=EventAssignment.Status.DECLINED).order_by().values_list(
+    )).exclude(status=EventAssignment.Status.DECLINED).order_by().values_list(
         "member__user_id", flat=True
     ).distinct()
     EventUpdateNotice.objects.bulk_create([
@@ -33,7 +34,8 @@ def notify_assigned(event, kind, message):
 def notify_removal(event, assignment):
     if (
         can_notify(event)
-        and assignment.member.team_id == event.team_id
+        and event.includes_team(assignment.member.team_id)
+        and assignment.member.team.is_active
         and assignment.member.is_active
         and assignment.member.user.is_active
     ):

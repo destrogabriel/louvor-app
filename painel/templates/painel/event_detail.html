@@ -1,4 +1,5 @@
 {% extends "painel/base.html" %}
+{% load static %}
 
 {% block title %}{{ event.title }} | Louvor App{% endblock %}
 
@@ -12,7 +13,8 @@
 
         <div>
             <h1>{{ event.title }}</h1>
-            <p class="muted">{{ event.team.name }}</p>
+            <p class="muted">{{ event.team.church.name }} · {{ event.team_names }}</p>
+            <small class="muted">Coordenação: {{ event.team.name }}</small>
         </div>
 
         {% if can_manage %}
@@ -66,7 +68,7 @@
                 {% for member in form.unavailable_members %}
 
                     <li>
-                        {{ member.user.get_full_name|default:member.user.username }}
+                        {{ member.team.name }} — {{ member.user.get_full_name|default:member.user.username }}
                     </li>
 
                 {% endfor %}
@@ -76,9 +78,11 @@
 
     {% endif %}
 
-    <section class="event-list">
+    {% for group in groups %}
+    <h3 class="section-title">{{ group.team.name }}</h3>
+    <section class="event-list" aria-label="Escala de {{ group.team.name }}">
 
-        {% for assignment in assignments %}
+        {% for assignment in group.assignments %}
 
         <article class="assignment-card">
 
@@ -100,7 +104,7 @@
                 {{ assignment.get_status_display }}
             </span>
 
-            {% if can_manage %}
+            {% if group.can_manage %}
 
                 <form method="post"
                       action="{% url 'painel:assignment_remove' assignment.pk %}"
@@ -127,24 +131,29 @@
         {% endfor %}
 
     </section>
+    {% endfor %}
 
-    {% if can_manage %}
+    {% if can_manage_assignments %}
 
         <h2 class="section-title">
             Adicionar integrante
         </h2>
 
-        <form method="post" class="management-form">
+        <form method="post" class="management-form" id="louvor-assignment-form">
 
             {% csrf_token %}
 
+            <p class="muted">Escolha um integrante das equipes que você lidera. A equipe aparece antes do nome.</p>
             {{ form.as_p }}
+            <noscript><p class="muted">Ative o JavaScript para atualizar as funções ao selecionar um integrante.</p></noscript>
 
             <button class="action" type="submit">
                 + Adicionar à escala
             </button>
 
         </form>
+        {{ form.member_functions|json_script:"louvor-member-functions" }}
+        <script src="{% static 'painel/louvor_assignment_functions.js' %}" defer></script>
 
     {% endif %}
 

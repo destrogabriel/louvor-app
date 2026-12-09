@@ -29,7 +29,7 @@ class EventAssignmentInline(admin.TabularInline):
             formset.form.base_fields[
                 "member"
             ].queryset = TeamMember.objects.filter(
-                team=obj.team
+                team__in=[team.pk for team in obj.participating_teams]
             )
 
         return formset
@@ -71,6 +71,8 @@ class EventAdmin(admin.ModelAdmin):
         return self.inlines
 
     def get_readonly_fields(self, request, obj=None):
-        if obj and obj.assignments.exists():
-            return ("team", "start_at", "end_at")
-        return ()
+        if obj:
+            if obj.assignments.exists() or obj.is_published:
+                return ("team", "additional_teams", "start_at", "end_at")
+            return ("team", "additional_teams")
+        return ("additional_teams",)

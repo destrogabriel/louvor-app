@@ -35,9 +35,10 @@ class SongForm(forms.ModelForm):
         title = data.get("title")
         artist = data.get("artist", "")
 
-        if title:
+        if title and (not self.instance.pk or {"title", "artist"} & set(self.changed_data)):
+            # Existing duplicates are preserved, not silently merged.
             exists = Song.objects.filter(
-                team=self.instance.team,
+                team__church_id=self.instance.team.church_id,
                 title__iexact=title,
                 artist__iexact=artist
             ).exclude(pk=self.instance.pk).exists()
@@ -45,7 +46,7 @@ class SongForm(forms.ModelForm):
             if exists:
                 self.add_error(
                     "title",
-                    "Esta música já está cadastrada na equipe."
+                    "Esta música já está cadastrada na biblioteca desta igreja."
                 )
 
         return data

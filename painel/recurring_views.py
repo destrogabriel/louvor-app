@@ -10,21 +10,21 @@ from django.views.decorators.http import require_http_methods
 from equipe.models import Team
 from equipe.permissions import teams_for
 from escalas.models import Event
+from escalas.publication import events_for_teams
 
 from .recurring_forms import RecurringEventForm
 
 
-def duplicates(team, title, schedule):
-    return Event.objects.filter(
-        team=team,
+def duplicates(teams, title, schedule):
+    return events_for_teams(teams).filter(
         title__iexact=title,
         start_at__in=[start for start, _ in schedule],
         status=Event.Status.SCHEDULED,
     ).order_by("start_at")
 
 
-def ensure_no_duplicates(team, title, schedule):
-    existing = list(duplicates(team, title, schedule).values_list("start_at", flat=True))
+def ensure_no_duplicates(teams, title, schedule):
+    existing = list(duplicates(teams, title, schedule).values_list("start_at", flat=True))
     if existing:
         dates = ", ".join(timezone.localtime(dt).strftime("%d/%m/%Y %H:%M") for dt in existing)
         raise ValidationError("Já existe programação com esse título nestes horários: " + dates + ". Nenhum evento foi criado.")
@@ -49,22 +49,27 @@ def recurring_event_create(request):
         if form.is_valid():
             prototype = form.save(commit=False)
             schedule = form.schedule
+            extra_ids = list(form.cleaned_data["additional_teams"].values_list("pk", flat=True))
+            participating = Team.objects.filter(pk__in=[prototype.team_id, *extra_ids])
             try:
                 if action == "preview":
-                    ensure_no_duplicates(prototype.team, prototype.title, schedule)
+                    ensure_no_duplicates(participating, prototype.title, schedule)
                 else:
                     with transaction.atomic():
-                        # Serialize recurring creations for the same team.
-                        team = Team.objects.select_for_update().filter(
-                            pk=prototype.team_id
-                        ).first()
+                        # Stable order prevents deadlocks among recurring creations.
+                        locked = list(participating.select_for_update().order_by("pk"))
+                        team = next((t for t in locked if t.pk == prototype.team_id), None)
+                        if len(locked) != 1 + len(extra_ids) or any(
+                            not t.is_active or t.church_id != prototype.team.church_id for t in locked
+                        ):
+                            raise ValidationError("Uma das equipes selecionadas não está disponível.")
                         if team is None or not teams_for(
                             request.user, leaders_only=True
                         ).filter(pk=team.pk).exists():
                             raise PermissionDenied
                         if schedule[0][0] <= timezone.now():
                             raise ValidationError("O primeiro evento deve ocorrer no futuro.")
-                        ensure_no_duplicates(team, prototype.title, schedule)
+                        ensure_no_duplicates(participating, prototype.title, schedule)
                         for start, end in schedule:
                             event = Event(
                                 team=team,
@@ -79,6 +84,7 @@ def recurring_event_create(request):
                             )
                             event.full_clean()
                             event.save()
+                            event.additional_teams.set(extra_ids)
                     messages.success(
                         request,
                         f"{len(schedule)} eventos criados como rascunho. "

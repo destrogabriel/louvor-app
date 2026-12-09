@@ -61,7 +61,7 @@
                         <span class="notice-new">Não lida</span>
                     {% endif %}
                 </div>
-                <p>{{ assignment.event.team.name }} · {{ assignment.event.start_at|date:"d/m/Y" }} às {{ assignment.event.start_at|time:"H:i" }}</p>
+                <p>{{ assignment.member.team.name }} · {{ assignment.event.start_at|date:"d/m/Y" }} às {{ assignment.event.start_at|time:"H:i" }}</p>
                 <p>Função: <strong>{{ assignment.function.name }}</strong></p>
                 <p class="muted">Escalado em {{ assignment.created_at|date:"d/m/Y H:i" }}</p>
                 <span class="assignment-status {{ assignment.status|lower }}">

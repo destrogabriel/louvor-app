@@ -7,10 +7,10 @@ from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
-from escalas.publication import visible_events_for
-from musicas.models import EventSong, Song
+from escalas.publication import visible_events_for, manageable_events_for, managed_participants
+from musicas.permissions import library_for
+from musicas.models import EventSong
 from notificacoes.services import notify_repertoire
 
 from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
@@ -20,7 +20,7 @@ def get_event(request, event_pk, *, manage=False, lock=False):
     events = visible_events_for(request.user).select_related("team")
     if manage:
         events = events.filter(
-            team__in=teams_for(request.user, leaders_only=True),
+            pk__in=manageable_events_for(request.user),
             status=Event.Status.SCHEDULED,
         )
     if lock:
@@ -69,7 +69,7 @@ def repertoire(request, event_pk):
         event = get_event(request, event_pk)
         can_manage = (
             event.status == Event.Status.SCHEDULED
-            and can_manage_team(request.user, event.team)
+            and managed_participants(request.user, event).exists()
         )
         if can_manage:
             form = RepertoireForm(event=event, user=request.user)
@@ -154,11 +154,8 @@ def repertoire_remove(request, event_pk, pk):
 @login_required
 @require_http_methods(["GET", "POST"])
 def repertoire_add_from_library(request, pk):
-    # A origem deve ser visivel ao usuario. So o lider autorizado no
-    # evento de destino pode compartilhar a musica com os participantes.
-    source_songs = Song.objects.filter(
-        team__in=teams_for(request.user), is_active=True,
-    ).select_related("team")
+    # Biblioteca da mesma igreja, com destino restrito a eventos que o líder gerencia.
+    source_songs = library_for(request.user).filter(is_active=True).select_related("team__church")
     song = get_object_or_404(source_songs, pk=pk)
     form = LibraryRepertoireForm(
         request.POST if request.method == "POST" else None,

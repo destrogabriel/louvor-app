@@ -6,7 +6,7 @@
     <h1>{% if operation == "delete" %}Excluir rascunho{% else %}Cancelar evento{% endif %}</h1>
     <section class="team-card" style="max-width: 640px;">
         <h2>{{ event.title }}</h2>
-        <p class="muted">{{ event.team.name }} · {{ event.start_at|date:"d/m/Y H:i" }}</p>
+        <p class="muted">{{ event.team_names }} · {{ event.start_at|date:"d/m/Y H:i" }}</p>
         {% if operation == "delete" %}
             <p>O rascunho, suas escalações e seu repertório serão excluídos permanentemente. Os cadastros dos integrantes e as músicas da biblioteca permanecerão intactos.</p>
         {% else %}

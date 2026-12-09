@@ -8,7 +8,7 @@
     <div class="page-header">
         <div>
             <h1>{{ event.title }}</h1>
-            <p class="muted">{{ event.team.name }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
+            <p class="muted">{{ event.team_names }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
             <p class="muted">{{ event.get_status_display }} · {% if event.is_published %}Publicado{% else %}Rascunho{% endif %}</p>
         </div>
         <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Ver escala</a>
@@ -26,7 +26,6 @@
                 <div class="assignment-info">
                     <h3>{{ item.song.title }}</h3>
                     {% if item.song.artist %}<p class="muted">{{ item.song.artist }}</p>{% endif %}
-                    <p class="muted">Biblioteca: {{ item.song.team.name }}</p>
                     <p class="muted">Tom original: {{ item.song.original_key|default:"Não informado" }}{% if item.song.bpm %} · {{ item.song.bpm }} BPM{% endif %}</p>
                     <div class="function-tags">
                         <span class="function-tag">Executar em: <strong>{{ item.execution_key|default:"A definir" }}</strong></span>
@@ -71,7 +70,7 @@
     {% if can_manage %}
         <h2 class="section-title">Adicionar música</h2>
         {% if not available_songs %}
-            <p class="muted">Nenhuma música ativa disponível para adicionar. Confira a igreja, a equipe de origem, suas permissões e as músicas já incluídas no evento.</p>
+            <p class="muted">Nenhuma música ativa disponível na biblioteca da igreja, ou todas já foram incluídas neste evento.</p>
         {% endif %}
         <form method="post" class="management-form">
             {% csrf_token %}

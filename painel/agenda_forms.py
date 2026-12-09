@@ -1,10 +1,11 @@
 from datetime import timedelta
 
 from django import forms
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from equipe.models import (
+    Team,
     TeamMember,
     MinistryFunction,
     Unavailability,
@@ -20,6 +21,7 @@ class EventForm(forms.ModelForm):
 
         fields = [
             "team",
+            "additional_teams",
             "title",
             "event_type",
             "start_at",
@@ -29,6 +31,7 @@ class EventForm(forms.ModelForm):
         ]
 
         widgets = {
+            "additional_teams": forms.CheckboxSelectMultiple,
             "start_at": forms.DateTimeInput(
                 format="%Y-%m-%dT%H:%M",
                 attrs={"type": "datetime-local"}
@@ -43,19 +46,43 @@ class EventForm(forms.ModelForm):
     def __init__(self, *args, teams, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields["team"].queryset = teams
-
+        self.fields["team"].queryset = teams.select_related("church")
+        self.fields["team"].label = "Equipe principal (coordenação)"
+        self.fields["additional_teams"].help_text = (
+            "Marque outras equipes da mesma igreja. Não marque a equipe principal novamente. "
+            "Cada líder gerencia apenas os integrantes de suas equipes."
+        )
+        choices = Team.objects.filter(
+            church_id__in=teams.values("church_id"), is_active=True, church__is_active=True
+        )
         if self.instance.pk:
             self.fields["team"].disabled = True
-
-            if self.instance.assignments.exists():
+            choices = Team.objects.filter(church_id=self.instance.team.church_id).filter(
+                Q(is_active=True) | Q(additional_events=self.instance)
+            ).exclude(pk=self.instance.team_id)
+            if self.instance.assignments.exists() or self.instance.is_published:
                 self.fields["start_at"].disabled = True
                 self.fields["end_at"].disabled = True
-        if (
-            self.instance.pk
-            and self.instance.repertoire_items.exists()
-        ):
-            self.fields["team"].disabled = True
+        self.fields["additional_teams"].queryset = choices.select_related("church").distinct()
+
+    def clean(self):
+        data = super().clean()
+        team = data.get("team")
+        additional = data.get("additional_teams")
+        if team is None or additional is None:
+            return data
+        if additional.filter(pk=team.pk).exists():
+            self.add_error("additional_teams", "A equipe principal já participa do evento.")
+        elif additional.exclude(church_id=team.church_id).exists():
+            self.add_error("additional_teams", "Selecione apenas equipes da mesma igreja.")
+        elif self.instance.pk:
+            removed = self.instance.additional_teams.exclude(pk__in=additional)
+            if removed.exists() and (
+                self.instance.is_published
+                or self.instance.assignments.filter(member__team__in=removed).exists()
+            ):
+                self.add_error("additional_teams", "Não é possível retirar equipes com escalações ou de eventos publicados.")
+        return data
 
 
 class AssignmentForm(forms.ModelForm):
@@ -69,7 +96,7 @@ class AssignmentForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 2}),
         }
 
-    def __init__(self, *args, event, **kwargs):
+    def __init__(self, *args, event, teams, **kwargs):
         super().__init__(*args, **kwargs)
 
         self.instance.event = event
@@ -89,19 +116,24 @@ class AssignmentForm(forms.ModelForm):
         )
 
         members = TeamMember.objects.filter(
-            team=event.team,
+            team__in=teams,
             is_active=True,
             user__is_active=True
         ).select_related(
-            "user"
+            "user", "team"
         ).annotate(
             is_unavailable=Exists(unavailable)
         ).order_by(
             "is_unavailable",
+            "team__name",
             "user__first_name",
             "user__username"
         )
 
+        active_functions = MinistryFunction.objects.filter(is_active=True).order_by("name", "pk")
+        members = members.prefetch_related(Prefetch(
+            "functions", queryset=active_functions, to_attr="assignment_functions",
+        ))
         self.fields["member"].queryset = members
 
         self.fields["member"].label_from_instance = (
@@ -112,11 +144,27 @@ class AssignmentForm(forms.ModelForm):
             is_unavailable=True
         )
 
-        self.fields["function"].queryset = (
-            MinistryFunction.objects.filter(
-                is_active=True
-            )
+        # The browser only receives functions of members it may already select.
+        # The POST is also restricted on the server; JavaScript is not authorization.
+        self.member_functions = {
+            str(member.pk): [[str(function.pk), function.name] for function in member.assignment_functions]
+            for member in members
+        }
+        selected = self.data.get(self.add_prefix("member")) if self.is_bound else self.initial.get("member")
+        try:
+            selected_key = str(int(selected))
+        except (ValueError, TypeError, OverflowError):
+            selected_key = ""
+        choices = self.member_functions.get(selected_key, [])
+        self.fields["function"].queryset = active_functions.filter(
+            pk__in=[pk for pk, name in choices]
         )
+        self.fields["function"].empty_label = (
+            "Selecione a função" if choices else
+            "Nenhuma função habilitada" if selected_key in self.member_functions else
+            "Selecione um integrante primeiro"
+        )
+        self.fields["function"].help_text = "São exibidas apenas as funções habilitadas para o integrante selecionado."
 
     @staticmethod
     def member_label(member):
@@ -126,10 +174,11 @@ class AssignmentForm(forms.ModelForm):
             or member.user.username
         )
 
+        label = f"{member.team.name} — {name}"
         if member.is_unavailable:
-            return f"{name} - INDISPONÍVEL"
+            return f"{label} - INDISPONÍVEL"
 
-        return name
+        return label
 
     def clean_member(self):
 

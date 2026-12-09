@@ -1,13 +1,13 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.db.models import Q, Count, F, Exists, OuterRef
+from django.db.models import Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
 from equipe.permissions import teams_for, can_manage_team
 from escalas.models import Event, EventAssignment
-from escalas.publication import visible_events_for
+from escalas.publication import visible_events_for, own_future_assignments
 
 from .forms import TeamForm
 
@@ -18,58 +18,41 @@ def dashboard(request):
     teams = teams_for(request.user)
     now = timezone.now()
 
-    # A agenda geral continua independente dos compromissos pessoais.
-    own_assignments = EventAssignment.objects.filter(
-        event_id=OuterRef("pk"),
-        member__user=request.user,
-        member__is_active=True,
-        member__team_id=OuterRef("team_id"),
-        status__in=(
-            EventAssignment.Status.PENDING,
-            EventAssignment.Status.CONFIRMED,
-        ),
-    )
-
-    # EXISTS evita repetir um evento quando o integrante tem varias funcoes.
+    # Compromissos pessoais e próximo culto da igreja são consultas distintas.
+    own_assignments = own_future_assignments(request.user)
+    relevant = own_assignments.exclude(status=EventAssignment.Status.DECLINED)
     events = visible_events_for(request.user).filter(
-        start_at__gt=now,
-        status=Event.Status.SCHEDULED,
-        is_published=True,
-    ).filter(Exists(own_assignments))
-
-    stats = events.aggregate(
-        total_events=Count(
-            "pk",
-            distinct=True
-        ),
-        pending=Count(
-            "assignments",
-            filter=Q(
-                is_published=True,
-                start_at__gt=now,
-                assignments__member__user=request.user,
-                assignments__member__is_active=True,
-                assignments__member__team_id=F("team_id"),
-                assignments__status=EventAssignment.Status.PENDING
-            ),
-            distinct=True
-        )
-    )
+        start_at__gt=now, status=Event.Status.SCHEDULED, is_published=True,
+    ).filter(Exists(relevant.filter(event_id=OuterRef("pk"))))
+    stats = {
+        "total_events": events.count(),
+        "pending": own_assignments.filter(status=EventAssignment.Status.PENDING).count(),
+    }
 
     upcoming_events = list(
-        events.select_related("team")
+        events.select_related("team").prefetch_related("additional_teams")
         .order_by("start_at", "pk")[:5]
+    )
+
+    # Exibe o próximo culto publicado da igreja, mesmo sem escala pessoal.
+    # Não expõe eventos de igrejas sem acesso nem rascunhos.
+    next_event = (
+        Event.objects.filter(
+            team__church_id__in=teams.values("church_id"),
+            team__church__is_active=True,
+            event_type=Event.EventType.SERVICE,
+            status=Event.Status.SCHEDULED,
+            is_published=True,
+            start_at__gt=now,
+        ).select_related("team__church").prefetch_related("additional_teams")
+        .order_by("start_at", "pk").first()
     )
 
     context = {
         "total_teams": teams.count(),
         "total_events": stats["total_events"],
         "pending": stats["pending"],
-        "next_event": (
-            upcoming_events[0]
-            if upcoming_events
-            else None
-        ),
+        "next_event": next_event,
         "upcoming_events": upcoming_events,
     }
 

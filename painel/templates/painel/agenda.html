@@ -33,15 +33,17 @@
         {% endif %}
     </div>
 
-    <nav class="calendar-toolbar">
+    {% include "painel/agenda_mode.html" %}
+
+    <nav class="calendar-toolbar" aria-label="Visualização da agenda">
 
         <a class="action"
-           href="{% url 'painel:agenda_list' %}">
+           href="{% url 'painel:agenda_list' %}{% if management %}?modo=gerenciar{% endif %}" aria-current="page">
             Lista
         </a>
 
         <a class="secondary-button"
-           href="{% url 'painel:calendar_view' %}">
+           href="{% url 'painel:calendar_view' %}{% if management %}?modo=gerenciar{% endif %}">
             Calendário
         </a>
 
@@ -63,13 +65,13 @@
 
                 <small class="muted">
                     {{ event.get_event_type_display }}
-                    · {{ event.get_status_display }}
+                    · {{ event.get_status_display }}{% if not event.is_published %} · Rascunho{% endif %}
                 </small>
 
                 <h3>{{ event.title }}</h3>
 
                 <p class="muted">
-                    {{ event.team.name }} ·
+                    {{ event.team_names }} ·
                     {{ event.start_at|time:"H:i" }}
                 </p>
 
@@ -87,7 +89,7 @@
         {% empty %}
 
             <p class="muted">
-                Nenhum evento cadastrado.
+                {% if management %}Nenhum evento para gerenciar.{% else %}Você não possui compromissos nesta agenda.{% endif %}
             </p>
 
         {% endfor %}

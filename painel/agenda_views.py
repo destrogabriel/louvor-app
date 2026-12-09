@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -11,7 +11,10 @@ from django.views.decorators.http import require_POST
 from equipe.models import TeamMember
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment
-from escalas.publication import visible_events_for
+from escalas.publication import (
+    visible_events_for, manageable_events_for, managed_participants,
+    own_future_assignments, valid_assignments, agenda_events_for,
+)
 from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
@@ -20,9 +23,11 @@ from .agenda_forms import AssignmentForm, EventForm
 
 @login_required
 def agenda_list(request):
+    can_create = teams_for(request.user, leaders_only=True).exists()
+    management = can_create and request.GET.get("modo") == "gerenciar"
     events = (
-        visible_events_for(request.user)
-        .select_related("team")
+        agenda_events_for(request.user, management=management)
+        .select_related("team").prefetch_related("additional_teams")
         .annotate(
             total_assignments=Count("assignments"),
             confirmed_count=Count(
@@ -30,15 +35,12 @@ def agenda_list(request):
                 filter=Q(assignments__status=EventAssignment.Status.CONFIRMED),
             ),
         )
-        .order_by("start_at")
-    )
-
-    events = events.exclude(
-        status=Event.Status.CANCELLED
+        .order_by("start_at", "pk")
     )
     return render(request, "painel/agenda.html", {
         "events": events,
-        "can_create": teams_for(request.user, leaders_only=True).exists(),
+        "can_create": can_create,
+        "management": management,
     })
 
 
@@ -72,7 +74,7 @@ def event_form(request, pk=None):
     if request.method == "POST" and form.is_valid():
         editing = event is not None
         changed = set(form.changed_data) & {
-            "title", "event_type", "start_at", "end_at", "location", "notes",
+            "title", "event_type", "start_at", "end_at", "location", "notes", "additional_teams",
         }
         event = form.save()
         if editing and changed:
@@ -100,40 +102,45 @@ def event_detail(request, pk):
         can_manage_team(request.user, event.team)
         and event.status == Event.Status.SCHEDULED
     )
-
+    assignment_teams = managed_participants(request.user, event)
+    can_manage_assignments = (
+        event.status == Event.Status.SCHEDULED and assignment_teams.exists()
+    )
     form = None
-
-    if can_manage:
+    if can_manage_assignments:
         if request.method == "POST":
-            # Lock the selected member before the form reads its active state.
             try:
                 member_pk = int(request.POST.get("member", ""))
             except (ValueError, TypeError):
                 member_pk = None
             if member_pk is not None and 0 < member_pk <= 9223372036854775807:
-                list(TeamMember.objects.filter(pk=member_pk, team_id=event.team_id)
+                list(TeamMember.objects.filter(pk=member_pk, team__in=assignment_teams)
                      .select_for_update(of=("self",)))
         form = AssignmentForm(
             request.POST if request.method == "POST" else None,
-            event=event,
+            event=event, teams=assignment_teams,
         )
-
         if request.method == "POST" and form.is_valid():
             form.save()
             return redirect("painel:event_detail", pk=event.pk)
-
     elif request.method == "POST":
         raise PermissionDenied
 
-    assignments = event.assignments.select_related(
-        "member__user", "function"
-    ).order_by("function__name")
-
+    assignments = list(valid_assignments(event.assignments.all()).select_related(
+        "member__user", "member__team", "function"
+    ).order_by("function__name", "pk"))
+    managed_ids = set(assignment_teams.values_list("pk", flat=True)) if can_manage_assignments else set()
+    groups = [{
+        "team": team,
+        "assignments": [a for a in assignments if a.member.team_id == team.pk],
+        "can_manage": team.pk in managed_ids,
+    } for team in event.participating_teams]
     return render(request, "painel/event_detail.html", {
         "event": event,
-        "assignments": assignments,
+        "groups": groups,
         "form": form,
         "can_manage": can_manage,
+        "can_manage_assignments": can_manage_assignments,
     })
 
 
@@ -141,19 +148,18 @@ def event_detail(request, pk):
 @require_POST
 @transaction.atomic
 def assignment_remove(request, pk):
-    manageable = Event.objects.filter(
-        team__in=teams_for(request.user, leaders_only=True),
-        status=Event.Status.SCHEDULED,
-    )
+    manageable = manageable_events_for(request.user).filter(status=Event.Status.SCHEDULED)
     assignment = get_object_or_404(
-        EventAssignment.objects.filter(event__in=manageable), pk=pk,
+        valid_assignments(EventAssignment.objects.filter(
+            event__in=manageable,
+            member__team__in=teams_for(request.user, leaders_only=True),
+        )), pk=pk,
     )
-    # Lock event first, as in publication and repertoire changes.
     event = get_object_or_404(manageable.select_for_update(of=("self",)), pk=assignment.event_id)
     assignment = get_object_or_404(
-        EventAssignment.objects.filter(event=event).select_related(
-            "member__user", "function"
-        ).select_for_update(of=("self",)), pk=pk,
+        valid_assignments(EventAssignment.objects.filter(
+            event=event, member__team__in=managed_participants(request.user, event),
+        )).select_related("member__user", "member__team", "function").select_for_update(of=("self",)), pk=pk,
     )
     event_id = event.pk
     notify_removal(event, assignment)
@@ -163,21 +169,13 @@ def assignment_remove(request, pk):
 
 
 def my_assignments_for(user):
-    return EventAssignment.objects.filter(
-        member__user=user,
-        member__is_active=True,
-        member__team_id=F("event__team_id"),
-        event__team__in=teams_for(user),
-        event__status=Event.Status.SCHEDULED,
-        event__is_published=True,
-        event__start_at__gt=timezone.now(),
-    )
+    return own_future_assignments(user)
 
 
 @login_required
 def my_assignments(request):
     assignments = my_assignments_for(request.user).select_related(
-        "event__team", "function"
+        "event__team", "member__team", "function"
     ).order_by("event__start_at", "function__name")
 
     return render(request, "painel/my_assignments.html", {

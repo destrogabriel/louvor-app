@@ -30,6 +30,32 @@ class Event(models.Model):
         verbose_name="Equipe"
     )
 
+    additional_teams = models.ManyToManyField(
+        Team,
+        blank=True,
+        related_name="additional_events",
+        verbose_name="Equipes adicionais",
+    )
+
+    @property
+    def participating_teams(self):
+        # Historical teams are retained, even if they are now inactive.
+        return [self.team] + [
+            team for team in self.additional_teams.all()
+            if team.pk != self.team_id and team.church_id == self.team.church_id
+        ]
+
+    @property
+    def team_names(self):
+        return " / ".join(team.name for team in self.participating_teams)
+
+    def includes_team(self, team_id):
+        return team_id == self.team_id or (
+            self.pk is not None and self.additional_teams.filter(
+                pk=team_id, church_id=self.team.church_id
+            ).exists()
+        )
+
     title = models.CharField(
         "Título", max_length=150
     )
@@ -163,9 +189,9 @@ class EventAssignment(models.Model):
         event = self.event
         member = self.member
 
-        if member.team_id != event.team_id:
+        if not event.includes_team(member.team_id):
             raise ValidationError({
-                "member": "O integrante não pertence a esta equipe."
+                "member": "O integrante não pertence às equipes deste evento."
             })
 
         if event.status == Event.Status.CANCELLED:
@@ -178,7 +204,8 @@ class EventAssignment(models.Model):
         if self.status == self.Status.DECLINED:
             return
 
-        if not member.is_active or not member.user.is_active:
+        if (not member.is_active or not member.user.is_active
+                or not member.team.is_active or not member.team.church.is_active):
             raise ValidationError({
                 "member": "Este integrante está inativo."
             })

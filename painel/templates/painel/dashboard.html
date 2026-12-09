@@ -26,7 +26,7 @@
         </div>
 
         <div class="stat-card">
-            <p>Próximos eventos</p>
+            <p>Meus próximos eventos</p>
             <strong>{{ total_events }}</strong>
         </div>
 
@@ -39,7 +39,7 @@
 
     <section class="featured">
 
-        <p class="eyebrow">PRÓXIMO EVENTO</p>
+        <p class="eyebrow">PRÓXIMO CULTO</p>
 
         {% if next_event %}
 
@@ -53,12 +53,12 @@
                 {{ next_event.end_at|time:"H:i" }}
             </p>
 
-            <p>{{ next_event.team.name }}</p>
+            <p>{{ next_event.team.church.name }} · {{ next_event.team_names }}</p>
 
         {% else %}
 
-            <h2>Nenhum evento programado</h2>
-            <p>Os próximos eventos aparecerão aqui.</p>
+            <h2>Nenhum culto programado</h2>
+            <p>O próximo culto publicado da sua igreja aparecerá aqui.</p>
 
         {% endif %}
 
@@ -81,7 +81,7 @@
                 <h3>{{ event.title }}</h3>
 
                 <p class="muted">
-                    {{ event.team.name }} ·
+                    {{ event.team_names }} ·
                     {{ event.start_at|time:"H:i" }}
                 </p>
             </div>

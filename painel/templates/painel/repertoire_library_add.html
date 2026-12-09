@@ -18,7 +18,7 @@
             <div class="assignment-info">
                 <h3>{{ song.title }}</h3>
                 {% if song.artist %}<p class="muted">{{ song.artist }}</p>{% endif %}
-                <p class="muted">{{ song.team.name }} · Tom original: {{ song.original_key|default:"Não informado" }}</p>
+                <p class="muted">{{ song.team.church.name }} · Tom original: {{ song.original_key|default:"Não informado" }}</p>
             </div>
         </article>
     </section>

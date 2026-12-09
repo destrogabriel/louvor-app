@@ -9,7 +9,7 @@ from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
 from escalas.models import Event
-from escalas.publication import visible_events_for
+from escalas.publication import agenda_events_for
 
 
 MONTH_NAMES = (
@@ -82,12 +82,14 @@ def calendar_view(request):
     month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
-    # Consulta apenas eventos das equipes acessíveis ao usuário.
+    can_create = teams_for(request.user, leaders_only=True).exists()
+    management = can_create and request.GET.get("modo") == "gerenciar"
+    # O calendário segue a mesma seleção da lista da agenda.
     # A condição de sobreposição também inclui eventos iniciados antes do mês.
-    events = visible_events_for(request.user).filter(
+    events = agenda_events_for(request.user, management=management).filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
-    ).select_related("team").order_by("start_at", "pk")
+    ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
 
     by_day = defaultdict(list)
     for event in events:
@@ -125,5 +127,6 @@ def calendar_view(request):
         "next_month": following.strftime("%Y-%m") if following.year <= MAX_YEAR else "",
         "selected_day": selected,
         "selected_events": by_day.get(selected, []),
-        "can_create": teams_for(request.user, leaders_only=True).exists(),
+        "can_create": can_create,
+        "management": management,
     })

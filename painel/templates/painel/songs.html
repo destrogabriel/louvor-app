@@ -1,12 +1,12 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Músicas | Louvor APP{% endblock %}
+{% block title %}Repertório | Louvor APP{% endblock %}
 
 {% block content %}
 <main class="container louvor-songs-page">
     <p class="eyebrow">REPERTÓRIO</p>
     <h1>Biblioteca de músicas</h1>
-    <p class="muted">Organize as músicas do seu ministério.</p>
+    <p class="muted">Biblioteca compartilhada entre as equipes da mesma igreja.</p>
 
     <div class="member-actions">
         {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:song_create" button_label="Nova música" only %}
@@ -29,7 +29,7 @@
                     <div class="louvor-song-identity">
                         <h2>{{ song.title }}</h2>
                         {% if song.artist %}<p class="muted">{{ song.artist }}</p>{% endif %}
-                        <small class="muted">{{ song.team.name }}</small>
+                        <small class="muted">{{ song.team.church.name }}</small>
                     </div>
                 </header>
 
@@ -68,7 +68,7 @@
                         {% endif %}
                     </div>
                 {% endif %}
-                {% if song.is_active and managed_teams %}
+                {% if song.is_active and song.team.church_id in managed_church_ids %}
                     <div class="member-actions">
                         <a class="action" href="{% url 'painel:repertoire_add_from_library' song.pk %}">
                             + Adicionar ao repertório

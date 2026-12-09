@@ -15,27 +15,29 @@
         {% endif %}
     </div>
 
+    {% include "painel/agenda_mode.html" with calendar_mode=True %}
+
     <nav class="calendar-toolbar" aria-label="Visualização da agenda">
-        <a class="secondary-button" href="{% url 'painel:agenda_list' %}">Lista</a>
-        <a class="action" aria-current="page" href="{% url 'painel:calendar_view' %}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Calendário</a>
+        <a class="secondary-button" href="{% url 'painel:agenda_list' %}{% if management %}?modo=gerenciar{% endif %}">Lista</a>
+        <a class="action" aria-current="page" href="{% url 'painel:calendar_view' %}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}{% if management %}&amp;modo=gerenciar{% endif %}">Calendário</a>
     </nav>
 
     <section class="calendar-panel" aria-label="Calendário mensal">
         <div class="calendar-toolbar calendar-month">
             {% if previous_month %}
-                <a class="secondary-button" href="?mes={{ previous_month }}" aria-label="Mês anterior">&#8249;</a>
+                <a class="secondary-button" href="?mes={{ previous_month }}{% if management %}&amp;modo=gerenciar{% endif %}" aria-label="Mês anterior">&#8249;</a>
             {% else %}
                 <span class="calendar-nav-disabled" aria-hidden="true">&#8249;</span>
             {% endif %}
             <h2>{{ month_label }}</h2>
             {% if next_month %}
-                <a class="secondary-button" href="?mes={{ next_month }}" aria-label="Próximo mês">&#8250;</a>
+                <a class="secondary-button" href="?mes={{ next_month }}{% if management %}&amp;modo=gerenciar{% endif %}" aria-label="Próximo mês">&#8250;</a>
             {% else %}
                 <span class="calendar-nav-disabled" aria-hidden="true">&#8250;</span>
             {% endif %}
         </div>
         <div class="calendar-today">
-            <a class="secondary-button" href="{% url 'painel:calendar_view' %}">Hoje</a>
+            <a class="secondary-button" href="{% url 'painel:calendar_view' %}{% if management %}?modo=gerenciar{% endif %}">Hoje</a>
         </div>
 
         <div class="calendar-grid">
@@ -50,7 +52,7 @@
                 {% for day in week %}
                     {% if day %}
                         <a class="calendar-day{% if day.today %} is-today{% endif %}{% if day.selected %} is-selected{% endif %}"
-                           href="?mes={{ month_key }}&amp;dia={{ day.key }}"
+                           href="?mes={{ month_key }}&amp;dia={{ day.key }}{% if management %}&amp;modo=gerenciar{% endif %}"
                            {% if day.today %}aria-current="date"{% endif %}
                            aria-label="{{ day.date|date:'d/m/Y' }}, {{ day.count }} evento{{ day.count|pluralize }}{% if day.selected %}, selecionado{% endif %}">
                             <span class="calendar-number">{{ day.number }}</span>
@@ -75,7 +77,6 @@
             <span><i class="calendar-dot rehearsal"></i>Ensaio</span>
             <span><i class="calendar-dot special"></i>Especial</span>
             <span><i class="calendar-dot other"></i>Outros</span>
-            <span><i class="calendar-dot cancelled"></i>Cancelado</span>
         </div>
     </section>
 
@@ -88,7 +89,7 @@
                     <div class="calendar-event-info">
                         <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}{% if not event.is_published %} · Rascunho{% endif %}</small>
                         <h3>{{ event.title }}</h3>
-                        <p>{{ event.team.name }}</p>
+                        <p>{{ event.team_names }}</p>
                         <p class="muted">{{ event.start_at|date:'d/m H:i' }} — {{ event.end_at|date:'d/m H:i' }}</p>
                         {% if event.location %}<p class="muted">{{ event.location }}</p>{% endif %}
                     </div>

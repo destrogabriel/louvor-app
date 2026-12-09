@@ -1,0 +1,18 @@
+{% if can_create %}
+<nav class="calendar-toolbar" aria-label="Filtro da agenda">
+    {% if calendar_mode %}
+        {% url 'painel:calendar_view' as agenda_mode_url %}
+        <a class="{% if not management %}action{% else %}secondary-button{% endif %}" {% if not management %}aria-current="page"{% endif %}
+           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Minha agenda</a>
+        <a class="{% if management %}action{% else %}secondary-button{% endif %}" {% if management %}aria-current="page"{% endif %}
+           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}&amp;modo=gerenciar">Gerenciar eventos</a>
+    {% else %}
+        {% url 'painel:agenda_list' as agenda_mode_url %}
+        <a class="{% if not management %}action{% else %}secondary-button{% endif %}" {% if not management %}aria-current="page"{% endif %}
+           href="{{ agenda_mode_url }}">Minha agenda</a>
+        <a class="{% if management %}action{% else %}secondary-button{% endif %}" {% if management %}aria-current="page"{% endif %}
+           href="{{ agenda_mode_url }}?modo=gerenciar">Gerenciar eventos</a>
+    {% endif %}
+</nav>
+{% endif %}
+<p class="muted">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% else %}Cultos e outros eventos em que você está escalado.{% endif %}</p>

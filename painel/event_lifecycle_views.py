@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
+from escalas.publication import valid_assignments
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
 
@@ -30,12 +31,12 @@ def managed_events(user):
 
 def notify_cancellation(event):
     recipients = (
-        EventAssignment.objects.filter(
+        valid_assignments(EventAssignment.objects.filter(
             event=event,
-            member__team_id=event.team_id,
+            member__team__is_active=True,
             member__is_active=True,
             member__user__is_active=True,
-        )
+        ))
         .order_by()
         .values_list("member__user_id", flat=True)
         .distinct()

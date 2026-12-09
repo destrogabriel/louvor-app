@@ -13,6 +13,9 @@ class TeamAdmin(admin.ModelAdmin):
     search_fields = ("name", "church__name")
     list_filter = ("church", "is_active")
 
+    def get_readonly_fields(self, request, obj=None):
+        return ("church",) if obj else ()
+
 
 @admin.register(MinistryFunction)
 class MinistryFunctionAdmin(admin.ModelAdmin):

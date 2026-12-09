@@ -2,8 +2,9 @@ from django import forms
 
 from django.utils import timezone
 
-from equipe.permissions import teams_for
 from escalas.models import Event
+from escalas.publication import manageable_events_for
+from musicas.permissions import library_for
 from musicas.models import EventSong, Song
 
 
@@ -32,12 +33,11 @@ class RepertoireForm(forms.ModelForm):
             self.fields["song"].queryset = songs.filter(pk=self.instance.song_id).select_related("team")
             self.fields["song"].disabled = True
         else:
-            # Ao adicionar, o usuario deve ter acesso a equipe de origem.
-            # Sem usuario explicito, mantem o escopo original por equipe.
+            # A biblioteca pertence à igreja; o usuário deve ter acesso a ela.
             if user is None:
-                songs = songs.filter(team_id=event.team_id)
+                songs = songs.none()
             else:
-                songs = songs.filter(team__in=teams_for(user))
+                songs = songs.filter(pk__in=library_for(user))
             self.fields["song"].queryset = songs.filter(is_active=True).exclude(
                 repertoire_items__event=event
             ).select_related("team").order_by("title", "artist", "pk")
@@ -80,13 +80,12 @@ class LibraryRepertoireForm(forms.Form):
     def __init__(self, *args, user, song, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["event"].queryset = (
-            Event.objects.filter(
-                team__in=teams_for(user, leaders_only=True),
+            manageable_events_for(user).filter(
                 team__church_id=song.team.church_id,
                 status=Event.Status.SCHEDULED,
                 end_at__gt=timezone.now(),
             ).exclude(repertoire_items__song_id=song.pk)
-            .select_related("team").order_by("start_at", "pk")
+            .select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
         )
         self.fields["event"].label_from_instance = self.event_label
 
@@ -94,4 +93,4 @@ class LibraryRepertoireForm(forms.Form):
     def event_label(event):
         date = timezone.localtime(event.start_at).strftime("%d/%m/%Y %H:%M")
         state = "Publicado" if event.is_published else "Rascunho"
-        return f"{date} — {event.title} — {event.team.name} ({state})"
+        return f"{date} — {event.title} — {event.team_names} ({state})"

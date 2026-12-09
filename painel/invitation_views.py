@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -26,7 +28,11 @@ from .invitation_forms import (
     InvitationRegisterForm,
 )
 
+logger = logging.getLogger(__name__)
+
+@never_cache
 @login_required
+@require_http_methods(["GET", "POST", "HEAD"])
 def invitation_list(request):
 
     teams = teams_for(
@@ -120,6 +126,8 @@ def invitation_list(request):
 
             except Exception:
 
+                # Do not log the message, token, recipient or API credentials.
+                logger.warning("Invitation email send failed: id=%s", invitation.pk)
                 invitation.revoked_at = timezone.now()
 
                 invitation.save(

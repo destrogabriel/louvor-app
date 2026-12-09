@@ -302,11 +302,6 @@ urlpatterns = [
         name="event_remove"
     ),
     path(
-        "agenda/<int:pk>/excluir/",
-        event_lifecycle_views.event_remove,
-        name="event_remove"
-    ),
-    path(
         "musicas/<int:pk>/adicionar-repertorio/",
         repertoire_views.repertoire_add_from_library,
         name="repertoire_add_from_library"

@@ -81,8 +81,6 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -184,23 +182,6 @@ LOGIN_URL = "painel:login"
 LOGIN_REDIRECT_URL = "painel:dashboard"
 LOGOUT_REDIRECT_URL = "painel:login"
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv(
-        "DJANGO_ALLOWED_HOSTS",
-        "127.0.0.1,localhost"
-    ).split(",")
-    if host.strip()
-]
-
-RENDER_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME")
-
-if RENDER_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_HOSTNAME)
-
-    CSRF_TRUSTED_ORIGINS = [
-        f"https://{RENDER_HOSTNAME}"
-    ]
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True

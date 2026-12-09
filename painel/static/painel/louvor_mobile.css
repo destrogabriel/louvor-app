@@ -211,3 +211,54 @@
     /* Keep wide tables scrollable without widening the whole viewport. */
     .louvor-mobile-ready .app-content .table-wrapper,.louvor-mobile-ready .app-content .table-responsive {max-width:100%;overflow-x:auto;}
 }
+
+/* Notificacoes: acoes coloridas apenas no celular.
+   Preserva a barra inferior, os campos de data e os temas da revisao 2. */
+@media (max-width: 767px) {
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.secondary-button {
+        --louvor-notice-button-bg: #1d4ed8;
+        --louvor-notice-button-hover: #1e40af;
+        --louvor-notice-button-border: #60a5fa;
+    }
+    /* O segundo link secundario e o repertorio, quando disponivel. */
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.secondary-button + a.secondary-button,
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.action {
+        --louvor-notice-button-bg: #6d28d9;
+        --louvor-notice-button-hover: #5b21b6;
+        --louvor-notice-button-border: #a78bfa;
+    }
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
+        --louvor-notice-button-bg: #047857;
+        --louvor-notice-button-hover: #065f46;
+        --louvor-notice-button-border: #6ee7b7;
+    }
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action),
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
+        -webkit-appearance: none;
+        appearance: none;
+        background: var(--louvor-notice-button-bg);
+        border: 1px solid var(--louvor-notice-button-border);
+        color: #ffffff;
+        -webkit-text-fill-color: #ffffff;
+        font-weight: 600;
+        min-height: 44px;
+        text-decoration: none;
+        text-align: center;
+        white-space: normal;
+    }
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action):is(:hover, :active),
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button:is(:hover, :active) {
+        background: var(--louvor-notice-button-hover);
+        border-color: var(--louvor-notice-button-border);
+        color: #ffffff;
+    }
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action):focus-visible,
+    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button:focus-visible {
+        outline: 2px solid var(--louvor-mobile-focus, #a5b4fc);
+        outline-offset: 3px;
+    }
+    html[data-louvor-theme="light"].louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action),
+    html[data-louvor-theme="light"].louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
+        border-color: var(--louvor-notice-button-bg);
+    }
+}

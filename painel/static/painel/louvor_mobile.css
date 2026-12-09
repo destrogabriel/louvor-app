@@ -52,24 +52,145 @@
     .louvor-mobile-drawer .side-nav {display:flex;flex-direction:column;gap:4px;overflow:visible;max-height:none;}
     .louvor-mobile-drawer .side-nav a {min-height:44px;display:flex;align-items:center;}
     .louvor-mobile-drawer .side-footer {position:static;margin-top:16px;}
-    /* Formularios: impedir que os controles nativos do Safari alarguem a pagina. */
-    html.louvor-mobile-ready .app-content .management-form {
-        box-sizing:border-box;width:100%;min-width:0;max-width:min(700px,100%);
+    /* Mobile: contrast tokens, respecting the effective light/dark theme. */
+    html {
+        --louvor-mobile-field-bg: #0f172a;
+        --louvor-mobile-field-text: #f8fafc;
+        --louvor-mobile-field-border: #64748b;
+        --louvor-mobile-help: #cbd5e1;
+        --louvor-mobile-placeholder: #aebbd0;
+        --louvor-mobile-disabled-bg: #334155;
+        --louvor-mobile-disabled-text: #cbd5e1;
+        --louvor-mobile-focus: #a5b4fc;
+        --louvor-mobile-secondary-bg: #1e293b;
+        --louvor-mobile-secondary-text: #e2e8f0;
+        --louvor-mobile-color-scheme: dark;
+        --muted: #cbd5e1;
     }
-    html.louvor-mobile-ready .app-content .management-form :is(p,fieldset) {
-        min-width:0;max-width:100%;box-sizing:border-box;
+    html[data-louvor-theme="light"] {
+        --louvor-mobile-field-bg: #ffffff;
+        --louvor-mobile-field-text: #0f172a;
+        --louvor-mobile-field-border: #64748b;
+        --louvor-mobile-help: #475569;
+        --louvor-mobile-placeholder: #475569;
+        --louvor-mobile-disabled-bg: #e2e8f0;
+        --louvor-mobile-disabled-text: #475569;
+        --louvor-mobile-focus: #4338ca;
+        --louvor-mobile-secondary-bg: #ffffff;
+        --louvor-mobile-secondary-text: #3730a3;
+        --louvor-mobile-color-scheme: light;
+        --muted: #475569;
     }
-    html.louvor-mobile-ready .app-content .management-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),select,textarea) {
-        box-sizing:border-box;min-width:0;max-width:100%;min-inline-size:0;max-inline-size:100%;
-        font-size:16px;
+
+    /* Form corrections do not depend on the mobile navigation JS. */
+    html .app-content .management-form {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        max-width: min(700px, 100%);
     }
-    html.louvor-mobile-ready .app-content .management-form input:is([type="date"],[type="time"],[type="datetime-local"],[type="month"],[type="week"]) {
-        display:block;width:100%;inline-size:100%;min-height:44px;
-        -webkit-appearance:none;appearance:none;
-        text-align:left;
+    html .app-content .management-form :is(p, fieldset, .form-group, .form-row) {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
     }
-    html.louvor-mobile-ready .app-content .management-form input:is([type="date"],[type="time"],[type="datetime-local"],[type="month"],[type="week"])::-webkit-date-and-time-value {
-        min-width:0;text-align:left;margin:0;
+    html .app-content .management-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea) {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        font-size: 16px;
+        line-height: 1.35;
+        background-color: var(--louvor-mobile-field-bg);
+        color: var(--louvor-mobile-field-text);
+        border-color: var(--louvor-mobile-field-border);
+        color-scheme: var(--louvor-mobile-color-scheme);
+    }
+    html .app-content .management-form :is(input, select):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]) {
+        min-height: 46px;
+    }
+    html .app-content .management-form :is(input, textarea)::placeholder {
+        color: var(--louvor-mobile-placeholder);
+        opacity: 1;
+    }
+    html .app-content .management-form :is(input, select, textarea):focus {
+        outline: 2px solid var(--louvor-mobile-focus);
+        outline-offset: 1px;
+    }
+    html .app-content .management-form :is(input, select, textarea):disabled:not([type="checkbox"]):not([type="radio"]) {
+        opacity: 1;
+        background-color: var(--louvor-mobile-disabled-bg);
+        color: var(--louvor-mobile-disabled-text);
+        -webkit-text-fill-color: var(--louvor-mobile-disabled-text);
+    }
+    html .app-content .management-form .helptext {
+        display: block;
+        color: var(--louvor-mobile-help);
+        font-size: .875rem;
+        line-height: 1.45;
+        margin-top: 6px;
+        overflow-wrap: anywhere;
+    }
+    html .app-content .management-form :is(input[type="checkbox"], input[type="radio"]) {
+        /* Native, high-contrast controls in both themes. */
+        color-scheme: light;
+        accent-color: #4f46e5;
+        vertical-align: middle;
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+    }
+
+    /* WebKit #301648: padding on native date/time inputs can be added
+       outside the declared width on iOS. Remove ALL host padding rather
+       than compensating with a guessed width. Keep native date pickers. */
+    html .app-content .management-form input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]) {
+        -webkit-appearance: none;
+        appearance: none;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        inline-size: 100% !important;
+        max-inline-size: 100% !important;
+        min-inline-size: 0 !important;
+        padding: 0 !important;
+        margin-inline: 0;
+        min-height: 48px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        -webkit-text-fill-color: currentColor;
+    }
+    html .app-content .management-form input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])::-webkit-date-and-time-value {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 1.35em;
+        text-align: center;
+        margin: 0;
+        padding: 0;
+    }
+    html .app-content .management-form input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])::-webkit-datetime-edit {
+        min-width: 0;
+        padding: 0 4px;
+    }
+    html .app-content .management-form input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])::-webkit-datetime-edit-fields-wrapper {
+        padding: 0;
+    }
+    /* Secondary actions must stay readable, including native buttons. */
+    html .app-content :is(a, button).secondary-button {
+        -webkit-appearance: none;
+        appearance: none;
+        background-color: var(--louvor-mobile-secondary-bg);
+        color: var(--louvor-mobile-secondary-text);
+        border-color: var(--louvor-mobile-field-border);
+    }
+    html .app-content :is(a, button).secondary-button:is(:hover, :active) {
+        border-color: var(--louvor-mobile-focus);
+        color: var(--louvor-mobile-secondary-text);
     }
     /* Safari pode aplicar o fundo azul nativo a botoes secundarios. */
     html.louvor-mobile-ready .app-content .notice-actions {min-width:0;max-width:100%;flex-wrap:wrap;}
@@ -81,11 +202,11 @@
     }
     html.louvor-mobile-ready .app-content .notice-actions button.secondary-button {
         -webkit-appearance:none;appearance:none;
-        background:var(--surface,#1e293b);color:var(--text,#f8fafc);
-        border:1px solid var(--border,#334155);
+        background:var(--louvor-mobile-secondary-bg);color:var(--louvor-mobile-secondary-text);
+        border:1px solid var(--louvor-mobile-field-border);
     }
     html.louvor-mobile-ready .app-content .notice-actions button.secondary-button:active {
-        background:var(--background,#0f172a);border-color:var(--primary,#818cf8);
+        background:var(--louvor-mobile-field-bg);border-color:var(--louvor-mobile-focus);
     }
     /* Keep wide tables scrollable without widening the whole viewport. */
     .louvor-mobile-ready .app-content .table-wrapper,.louvor-mobile-ready .app-content .table-responsive {max-width:100%;overflow-x:auto;}

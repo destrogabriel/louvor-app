@@ -1,11 +1,38 @@
 from django.contrib import admin
-from equipe.models import TeamMember
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
+from equipe.models import MinistryFunction, TeamMember
 from .models import Event, EventAssignment
+
+
+class EventAssignmentFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        if self.instance.status == Event.Status.CANCELLED:
+            return
+        occupied = set()
+        for form in self.forms:
+            data = form.cleaned_data
+            if not data or data.get("DELETE"):
+                continue
+            member = data.get("member")
+            function = data.get("function")
+            if not member or not function or data.get("status") == EventAssignment.Status.DECLINED:
+                continue
+            if function.category == MinistryFunction.Category.INSTRUMENT:
+                if member.user_id in occupied:
+                    raise ValidationError(
+                        "Um integrante não pode ser escalado em dois instrumentos no mesmo evento."
+                    )
+                occupied.add(member.user_id)
 
 
 class EventAssignmentInline(admin.TabularInline):
 
     model = EventAssignment
+    formset = EventAssignmentFormSet
 
     extra = 1
 

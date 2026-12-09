@@ -176,6 +176,14 @@ class EventAssignment(models.Model):
             f"{self.function}"
         )
 
+    @classmethod
+    def active_instrument_assignments(cls, event_id):
+        """Instrument slots already occupied, including across teams."""
+        return cls.objects.filter(
+            event_id=event_id,
+            function__category=MinistryFunction.Category.INSTRUMENT,
+        ).exclude(status=cls.Status.DECLINED)
+
     def clean(self):
         super().clean()
 
@@ -224,6 +232,20 @@ class EventAssignment(models.Model):
                     "para esta função."
                 )
             })
+
+        # A person may sing and play, but cannot occupy two instrument
+        # slots in the same event, even with different team memberships.
+        if self.function.category == MinistryFunction.Category.INSTRUMENT:
+            occupied = self.active_instrument_assignments(event.pk).filter(
+                member__user_id=member.user_id,
+            ).exclude(pk=self.pk).exists()
+            if occupied:
+                raise ValidationError({
+                    "function": (
+                        "Este integrante já está escalado em um instrumento neste evento. "
+                        "Remova a escalação anterior para trocar de instrumento."
+                    )
+                })
 
         if not event.start_at or not event.end_at:
             return

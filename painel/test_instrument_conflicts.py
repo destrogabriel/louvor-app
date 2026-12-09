@@ -1,0 +1,149 @@
+"""Run with --settings=config.test_settings (isolated SQLite database)."""
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.forms.models import inlineformset_factory
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from equipe.models import MinistryFunction, Team, TeamMember
+from escalas.admin import EventAssignmentFormSet
+from escalas.models import Event, EventAssignment
+from igrejas.models import Church
+
+
+class InstrumentConflictTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        church = Church.objects.create(name="Igreja teste")
+        cls.base = Team.objects.create(name="Base X", church=church)
+        cls.extra = Team.objects.create(name="Base Y", church=church)
+        cls.vocal = Team.objects.create(name="Louvor", church=church)
+        users = get_user_model().objects
+        cls.leader = users.create_superuser(username="leader", password="test-only")
+        cls.musician = users.create_user(username="musician")
+        cls.second_musician = users.create_user(username="other_musician")
+        cls.drums = MinistryFunction.objects.create(name="Bateria", category=MinistryFunction.Category.INSTRUMENT)
+        cls.keys = MinistryFunction.objects.create(name="Teclado", category=MinistryFunction.Category.INSTRUMENT)
+        cls.voice = MinistryFunction.objects.create(name="Tenor", category=MinistryFunction.Category.VOCAL)
+        cls.minister = MinistryFunction.objects.create(name="Ministro", category=MinistryFunction.Category.MINISTRY)
+        cls.member = TeamMember.objects.create(team=cls.base, user=cls.musician)
+        cls.member.functions.add(cls.drums, cls.keys, cls.voice)
+        cls.extra_member = TeamMember.objects.create(team=cls.extra, user=cls.musician)
+        cls.extra_member.functions.add(cls.keys, cls.drums)
+        cls.singer = TeamMember.objects.create(team=cls.vocal, user=cls.musician)
+        cls.singer.functions.add(cls.voice, cls.minister)
+        cls.other_member = TeamMember.objects.create(team=cls.base, user=cls.second_musician)
+        cls.other_member.functions.add(cls.keys)
+        start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(hour=9, minute=0, second=0, microsecond=0)
+        cls.event = Event.objects.create(team=cls.base, title="Culto", event_type=Event.EventType.SERVICE,
+                                         start_at=start, end_at=start + timedelta(hours=2))
+        cls.event.additional_teams.add(cls.extra, cls.vocal)
+
+    def add(self, member, function, event=None, status=EventAssignment.Status.PENDING):
+        assignment = EventAssignment(event=event or self.event, member=member, function=function, status=status)
+        assignment.full_clean()
+        assignment.save()
+        return assignment
+
+    def test_instrument_and_vocal_allowed_in_either_order(self):
+        voice = self.add(self.singer, self.voice)
+        instrument = self.add(self.member, self.drums)
+        voice.delete()
+        self.add(self.singer, self.voice)
+        self.add(self.singer, self.minister)
+        instrument.full_clean()
+        self.assertEqual(self.event.assignments.count(), 3)
+
+    def test_two_instruments_same_membership_rejected(self):
+        self.add(self.member, self.drums)
+        with self.assertRaisesMessage(ValidationError, "já está escalado em um instrumento"):
+            self.add(self.member, self.keys)
+
+    def test_two_instruments_across_memberships_rejected(self):
+        self.add(self.member, self.drums)
+        with self.assertRaisesMessage(ValidationError, "já está escalado em um instrumento"):
+            self.add(self.extra_member, self.keys)
+        with self.assertRaises(ValidationError):
+            self.add(self.extra_member, self.drums)
+
+    def test_other_musician_can_play(self):
+        self.add(self.member, self.drums)
+        self.add(self.other_member, self.keys)
+        self.assertEqual(self.event.assignments.count(), 2)
+
+    def test_declined_instrument_does_not_block_replacement(self):
+        declined = self.add(self.member, self.drums, status=EventAssignment.Status.DECLINED)
+        self.add(self.member, self.keys)
+        declined.status = EventAssignment.Status.CONFIRMED
+        with self.assertRaises(ValidationError):
+            declined.full_clean()
+
+    def test_confirmed_instrument_blocks_and_self_validation_is_allowed(self):
+        assignment = self.add(self.member, self.drums, status=EventAssignment.Status.CONFIRMED)
+        assignment.full_clean()
+        with self.assertRaises(ValidationError):
+            self.add(self.member, self.keys)
+
+    def test_separate_nonoverlapping_services_same_day(self):
+        self.add(self.member, self.drums)
+        later = Event.objects.create(team=self.base, title="Culto da noite", event_type="SERVICE",
+            start_at=self.event.start_at + timedelta(hours=10), end_at=self.event.end_at + timedelta(hours=10))
+        self.add(self.member, self.keys, event=later)
+        self.assertEqual(self.event.assignments.count(), 1)
+        self.assertEqual(later.assignments.count(), 1)
+
+    def test_overlapping_other_event_remains_blocked(self):
+        self.add(self.member, self.drums)
+        other = Event.objects.create(team=self.extra, title="Outro culto", event_type="SERVICE",
+            start_at=self.event.start_at + timedelta(minutes=30), end_at=self.event.end_at)
+        with self.assertRaisesMessage(ValidationError, "outro evento neste horário"):
+            self.add(self.extra_member, self.keys, event=other)
+
+    def test_choices_and_forged_post_and_removal(self):
+        instrument = self.add(self.member, self.drums)
+        self.client.force_login(self.leader)
+        url = reverse("painel:event_detail", args=[self.event.pk])
+        response = self.client.get(url)
+        choices = response.context["form"].member_functions
+        self.assertEqual(choices[str(self.member.pk)], [[str(self.voice.pk), self.voice.name]])
+        self.assertEqual(choices[str(self.extra_member.pk)], [])
+        self.assertIn([str(self.keys.pk), self.keys.name], choices[str(self.other_member.pk)])
+        response = self.client.post(url, {"member": self.extra_member.pk, "function": self.keys.pk, "notes": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "já está escalado em um instrumento")
+        self.assertEqual(self.event.assignments.count(), 1)
+        self.assertEqual(self.client.post(url, {"member": self.singer.pk, "function": self.voice.pk, "notes": ""}).status_code, 302)
+        self.assertEqual(self.client.post(reverse("painel:assignment_remove", args=[instrument.pk])).status_code, 302)
+        choices = self.client.get(url).context["form"].member_functions
+        self.assertIn([str(self.keys.pk), self.keys.name], choices[str(self.extra_member.pk)])
+        self.assertEqual(self.client.post(url, {"member": self.extra_member.pk, "function": self.keys.pk, "notes": ""}).status_code, 302)
+
+    def test_old_invalid_draft_cannot_be_published(self):
+        self.add(self.member, self.drums)
+        # Simulate an old row created before the validation existed.
+        extra = EventAssignment.objects.create(event=self.event, member=self.extra_member, function=self.keys)
+        self.client.force_login(self.leader)
+        url = reverse("painel:event_publish", args=[self.event.pk])
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.is_published)
+        extra.delete()
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertTrue(self.event.is_published)
+
+    def test_admin_inline_rejects_two_new_instruments(self):
+        formset_cls = inlineformset_factory(Event, EventAssignment,
+            formset=EventAssignmentFormSet, fields=("member", "function", "status", "notes"), extra=2)
+        prefix = formset_cls.get_default_prefix()
+        data = {f"{prefix}-TOTAL_FORMS": "2", f"{prefix}-INITIAL_FORMS": "0",
+                f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "1000"}
+        for i, member, function in [(0, self.member, self.drums), (1, self.extra_member, self.keys)]:
+            data.update({f"{prefix}-{i}-member": str(member.pk), f"{prefix}-{i}-function": str(function.pk),
+                         f"{prefix}-{i}-status": EventAssignment.Status.PENDING, f"{prefix}-{i}-notes": ""})
+        formset = formset_cls(data, instance=self.event)
+        self.assertFalse(formset.is_valid())
+        self.assertIn("dois instrumentos", str(formset.non_form_errors()))

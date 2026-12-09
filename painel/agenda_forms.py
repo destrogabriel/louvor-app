@@ -144,10 +144,19 @@ class AssignmentForm(forms.ModelForm):
             is_unavailable=True
         )
 
-        # The browser only receives functions of members it may already select.
-        # The POST is also restricted on the server; JavaScript is not authorization.
+        # Use user IDs rather than membership IDs: the same musician can
+        # participate in multiple teams. One query for the entire event.
+        occupied_users = set(EventAssignment.active_instrument_assignments(event.pk)
+            .values_list("member__user_id", flat=True))
         self.member_functions = {
-            str(member.pk): [[str(function.pk), function.name] for function in member.assignment_functions]
+            str(member.pk): [
+                [str(function.pk), function.name]
+                for function in member.assignment_functions
+                if not (
+                    member.user_id in occupied_users
+                    and function.category == MinistryFunction.Category.INSTRUMENT
+                )
+            ]
             for member in members
         }
         selected = self.data.get(self.add_prefix("member")) if self.is_bound else self.initial.get("member")
@@ -155,16 +164,22 @@ class AssignmentForm(forms.ModelForm):
             selected_key = str(int(selected))
         except (ValueError, TypeError, OverflowError):
             selected_key = ""
+        selected_member = next((member for member in members if str(member.pk) == selected_key), None)
         choices = self.member_functions.get(selected_key, [])
-        self.fields["function"].queryset = active_functions.filter(
-            pk__in=[pk for pk, name in choices]
-        )
+        # Restrict POST to authorized functions. Model.clean supplies the
+        # specific conflict error even for a stale or forged submission.
+        allowed_ids = [fn.pk for fn in selected_member.assignment_functions] if selected_member else []
+        self.fields["function"].queryset = active_functions.filter(pk__in=allowed_ids)
         self.fields["function"].empty_label = (
             "Selecione a função" if choices else
-            "Nenhuma função habilitada" if selected_key in self.member_functions else
+            "Nenhuma função disponível" if selected_member else
             "Selecione um integrante primeiro"
         )
-        self.fields["function"].help_text = "São exibidas apenas as funções habilitadas para o integrante selecionado."
+        self.fields["function"].help_text = (
+            "São exibidas as funções habilitadas e disponíveis. "
+            "Se o integrante já estiver escalado em um instrumento, "
+            "os demais instrumentos ficam indisponíveis neste evento."
+        )
 
     @staticmethod
     def member_label(member):

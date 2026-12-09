@@ -16,7 +16,7 @@
         const choices = hasMember ? functions[member.value] : [];
         func.options.length = 0;
         const placeholder = !hasMember ? "Selecione um integrante primeiro" :
-            choices.length ? "Selecione a função" : "Nenhuma função habilitada";
+            choices.length ? "Selecione a função" : "Nenhuma função disponível";
         func.add(new Option(placeholder, ""));
         for (const [id, name] of choices) {
             func.add(new Option(name, id));

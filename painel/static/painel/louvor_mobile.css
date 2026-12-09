@@ -212,53 +212,130 @@
     .louvor-mobile-ready .app-content .table-wrapper,.louvor-mobile-ready .app-content .table-responsive {max-width:100%;overflow-x:auto;}
 }
 
-/* Notificacoes: acoes coloridas apenas no celular.
-   Preserva a barra inferior, os campos de data e os temas da revisao 2. */
+/* Louvor APP - botoes premium (somente mobile).
+   Escopo: controles de acao do conteudo, sem alterar a navegacao inferior,
+   os seletores nativos, os status, as permissoes ou o HTML. */
 @media (max-width: 767px) {
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.secondary-button {
-        --louvor-notice-button-bg: #1d4ed8;
-        --louvor-notice-button-hover: #1e40af;
-        --louvor-notice-button-border: #60a5fa;
+    html {
+        --louvor-btn-focus: #c7d2fe;
+        --louvor-btn-neutral-start: #334155;
+        --louvor-btn-neutral-end: #263449;
+        --louvor-btn-neutral-ink: #f8fafc;
+        --louvor-btn-neutral-border: #64748b;
+        --louvor-btn-disabled-bg: #334155;
+        --louvor-btn-disabled-ink: #cbd5e1;
     }
-    /* O segundo link secundario e o repertorio, quando disponivel. */
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.secondary-button + a.secondary-button,
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > a.action {
-        --louvor-notice-button-bg: #6d28d9;
-        --louvor-notice-button-hover: #5b21b6;
-        --louvor-notice-button-border: #a78bfa;
+    html[data-louvor-theme="light"] {
+        --louvor-btn-focus: #3730a3;
+        --louvor-btn-neutral-start: #f1f5f9;
+        --louvor-btn-neutral-end: #e2e8f0;
+        --louvor-btn-neutral-ink: #1e293b;
+        --louvor-btn-neutral-border: #64748b;
+        --louvor-btn-disabled-bg: #e2e8f0;
+        --louvor-btn-disabled-ink: #475569;
     }
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
-        --louvor-notice-button-bg: #047857;
-        --louvor-notice-button-hover: #065f46;
-        --louvor-notice-button-border: #6ee7b7;
+
+    /* Acoes primarias: violeta/indigo. */
+    html .app-content :is(.action, .primary-button) {
+        --louvor-btn-start: #6d28d9;
+        --louvor-btn-end: #4338ca;
+        --louvor-btn-border: #6d28d9;
     }
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action),
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
+    /* Abrir detalhes, editar e navegar: azul. */
+    html .app-content .secondary-button {
+        --louvor-btn-start: #1d4ed8;
+        --louvor-btn-end: #1e40af;
+        --louvor-btn-border: #2563eb;
+    }
+    /* Confirmacao e leitura: verde. */
+    html .app-content .confirm-button,
+    html .app-content .notice-card .notice-actions > form > button.secondary-button {
+        --louvor-btn-start: #047857;
+        --louvor-btn-end: #065f46;
+        --louvor-btn-border: #059669;
+    }
+    /* Recusa, remocao e cancelamento de eventos: vermelho. */
+    html .app-content :is(.danger-button, .youtube-link),
+    html .app-content a.secondary-button[href*="/agenda/"][href$="/excluir/"],
+    html .app-content button.secondary-button[name="action"][value="remove"] {
+        --louvor-btn-start: #b91c1c;
+        --louvor-btn-end: #991b1b;
+        --louvor-btn-border: #dc2626;
+    }
+    /* Links do repertorio e cifras mantem a identidade violeta. */
+    html .app-content .song-links a.secondary-button:not(.louvor-song-edit),
+    html .app-content .notice-card .notice-actions > a.secondary-button + a.secondary-button,
+    html .app-content .notice-card .notice-actions > a.action,
+    html .app-content a.secondary-button[href*="/agenda/"][href$="/repertorio/"] {
+        --louvor-btn-start: #6d28d9;
+        --louvor-btn-end: #5b21b6;
+        --louvor-btn-border: #7c3aed;
+    }
+    /* Abas inativas, paginacao e voltar/cancelar uma edicao: neutros.
+       Cancelar uma edicao nao e o mesmo que cancelar um evento. */
+    html .app-content :is(.calendar-toolbar, .calendar-today, .louvor-list-pagination, .notice-pagination, .form-actions, .louvor-filter-actions) .secondary-button {
+        --louvor-btn-start: var(--louvor-btn-neutral-start);
+        --louvor-btn-end: var(--louvor-btn-neutral-end);
+        --louvor-btn-border: var(--louvor-btn-neutral-border);
+        --louvor-btn-ink: var(--louvor-btn-neutral-ink);
+    }
+    /* Aparencia compartilhada. As cores precisam prevalecer sobre as folhas
+       de tema/compactacao que sao carregadas DEPOIS desta no base.html.
+       Acoes com estilo inline explicito (ex.: confirmar exclusao) sao mantidas. */
+    html .app-content :is(a,button,summary):is(.action,.primary-button,.secondary-button,.confirm-button,.danger-button,.youtube-link):not([style]) {
         -webkit-appearance: none;
         appearance: none;
-        background: var(--louvor-notice-button-bg);
-        border: 1px solid var(--louvor-notice-button-border);
-        color: #ffffff;
-        -webkit-text-fill-color: #ffffff;
-        font-weight: 600;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
         min-height: 44px;
-        text-decoration: none;
+        min-width: 0;
+        max-width: 100%;
+        padding: 10px 14px;
+        border: 1px solid var(--louvor-btn-border, #4338ca);
+        border-color: var(--louvor-btn-border, #4338ca) !important;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--louvor-btn-start, #6d28d9), var(--louvor-btn-end, #4338ca)) !important;
+        color: var(--louvor-btn-ink, #ffffff) !important;
+        -webkit-text-fill-color: var(--louvor-btn-ink, #ffffff) !important;
+        box-shadow: inset 0 1px 0 #ffffff12, 0 3px 8px #00000014;
+        font-weight: 600;
+        font-size: 14px;
+        line-height: 1.3;
         text-align: center;
+        text-decoration: none;
         white-space: normal;
+        overflow-wrap: anywhere;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
     }
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action):is(:hover, :active),
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button:is(:hover, :active) {
-        background: var(--louvor-notice-button-hover);
-        border-color: var(--louvor-notice-button-border);
-        color: #ffffff;
+    /* Acoes de escala em largura total, sem aumentar os outros cards. */
+    html .app-content .my-assignment-card .response-actions > button,
+    html .app-content .my-assignment-card > .event-details-link {
+        width: 100%;
+        min-height: 48px;
+        font-size: 15px;
     }
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action):focus-visible,
-    html.louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button:focus-visible {
-        outline: 2px solid var(--louvor-mobile-focus, #a5b4fc);
+    html .app-content .my-assignment-card .response-actions {min-width:0;}
+    html .app-content .my-assignment-card > .event-details-link {display:flex;}
+    /* Estado pressionado e foco visivel sem deslocar a pagina. */
+    html .app-content :is(a,button,summary):is(.action,.primary-button,.secondary-button,.confirm-button,.danger-button,.youtube-link):not([style]):not(:disabled):not([aria-disabled="true"]):active {
+        box-shadow: inset 0 2px 5px #00000045;
+    }
+    html .app-content :is(a,button,summary):is(.action,.primary-button,.secondary-button,.confirm-button,.danger-button,.youtube-link):focus-visible {
+        outline: 2px solid var(--louvor-btn-focus);
         outline-offset: 3px;
     }
-    html[data-louvor-theme="light"].louvor-mobile-ready .app-content .notice-card .notice-actions > :is(a.secondary-button, a.action),
-    html[data-louvor-theme="light"].louvor-mobile-ready .app-content .notice-card .notice-actions > form > button.secondary-button {
-        border-color: var(--louvor-notice-button-bg);
+    /* Nao simular disponibilidade de acoes realmente desabilitadas. */
+    html .app-content :is(button,a):is(.action,.primary-button,.secondary-button,.confirm-button,.danger-button,.youtube-link):is(:disabled,[aria-disabled="true"]):not([style]) {
+        background: var(--louvor-btn-disabled-bg) !important;
+        color: var(--louvor-btn-disabled-ink) !important;
+        -webkit-text-fill-color: var(--louvor-btn-disabled-ink) !important;
+        border-color: var(--louvor-btn-neutral-border) !important;
+        opacity: 1;
+        box-shadow: none;
+        cursor: not-allowed;
     }
 }

@@ -6,7 +6,7 @@ from .member_filters import render_member_list
 from django.shortcuts import render, redirect, get_object_or_404
 
 from equipe.models import Team, TeamMember
-from equipe.permissions import teams_for
+from equipe.permissions import teams_for, visible_memberships_for
 
 from .member_forms import MemberForm
 
@@ -15,8 +15,6 @@ from .member_forms import MemberForm
 def member_list(request):
 
     search = request.GET.get("q", "").strip()
-
-    teams = teams_for(request.user)
 
     managed_teams = teams_for(
         request.user,
@@ -27,14 +25,7 @@ def member_list(request):
         managed_teams.values_list("id", flat=True)
     )
 
-    members = TeamMember.objects.filter(
-        team__in=teams
-    )
-
-    members = members.filter(
-        Q(team_id__in=managed_ids) |
-        Q(is_active=True, user__is_active=True)
-    )
+    members = visible_memberships_for(request.user)
 
     if search:
         members = members.filter(

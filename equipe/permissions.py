@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from .models import Team, TeamMember
 
 
@@ -30,3 +32,11 @@ def can_manage_team(user, team):
     return teams_for(
         user, leaders_only=True
     ).filter(pk=team.pk).exists()
+
+
+def visible_memberships_for(user):
+    """Same directory scope for lists, filters and direct member details."""
+    managed = teams_for(user, leaders_only=True)
+    return TeamMember.objects.filter(team__in=teams_for(user)).filter(
+        Q(team__in=managed) | Q(is_active=True, user__is_active=True)
+    )

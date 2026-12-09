@@ -58,7 +58,7 @@ if RENDER_HOSTNAME:
 # Application definition
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.admin_apps.LouvorAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",

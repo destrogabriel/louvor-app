@@ -3,7 +3,7 @@ from django import forms
 from django.shortcuts import render
 
 from equipe.models import MinistryFunction, Team, TeamMember
-from equipe.permissions import teams_for
+from equipe.permissions import teams_for, visible_memberships_for
 from igrejas.models import Church
 
 from .list_pagination import paginate_members
@@ -58,7 +58,7 @@ class MemberFilterForm(forms.Form):
             *MinistryFunction._meta.get_field("category").flatchoices,
         ]
         self.fields["function"].queryset = MinistryFunction.objects.filter(
-            pk__in=TeamMember.objects.filter(team__in=visible_teams).values("functions__pk")
+            pk__in=visible_memberships_for(actor).values("functions__pk")
         ).order_by("category", "name", "pk")
 
     def clean(self):

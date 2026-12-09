@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from equipe.permissions import teams_for
 from escalas.models import Event
 from escalas.publication import visible_events_for, manageable_events_for, managed_participants
 from musicas.permissions import library_for
@@ -155,7 +156,10 @@ def repertoire_remove(request, event_pk, pk):
 @require_http_methods(["GET", "POST"])
 def repertoire_add_from_library(request, pk):
     # Biblioteca da mesma igreja, com destino restrito a eventos que o líder gerencia.
-    source_songs = library_for(request.user).filter(is_active=True).select_related("team__church")
+    managed_churches = teams_for(request.user, leaders_only=True).order_by().values("church_id")
+    source_songs = library_for(request.user).filter(
+        is_active=True, team__church_id__in=managed_churches,
+    ).select_related("team__church")
     song = get_object_or_404(source_songs, pk=pk)
     form = LibraryRepertoireForm(
         request.POST if request.method == "POST" else None,

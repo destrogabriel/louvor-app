@@ -27,8 +27,8 @@
             <a class="invite-button" href="{% url 'painel:login' %}?next={% url 'painel:invitation_register' %}">Entrar na minha conta</a>
             {% url 'painel:password_reset' as reset_url %}
             {% if reset_url %}
-                <a class="invite-back" href="{{ reset_url }}">Esqueci minha senha</a>
-                <p class="invite-note">Depois de redefinir sua senha, volte ao convite. Se necessário, abra novamente o link original recebido.</p>
+                <a class="invite-back" href="{{ reset_url }}">Esqueci meu usuário ou senha</a>
+                <p class="invite-note">Depois de recuperar seu acesso, entre na sua conta para aceitar o convite. Se usar outro navegador, abra novamente o link original recebido.</p>
             {% else %}
                 <p class="invite-note">Se não lembrar sua senha, procure o suporte. A recuperação de senha está temporariamente indisponível.</p>
             {% endif %}
@@ -52,5 +52,4 @@
         <p>Este convite é inválido, expirou, foi cancelado ou já foi utilizado.</p>
         <p>Se ainda não se cadastrou, abra o link original recebido. Se necessário, solicite um novo convite ao seu líder.</p>
     {% endif %}
-    <a class="invite-back" href="{% url 'painel:login' %}">Voltar para o login</a>
 {% endblock %}

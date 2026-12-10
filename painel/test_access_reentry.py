@@ -40,6 +40,8 @@ class AccessReentryTests(TestCase):
         self.assertContains(response, reverse("painel:password_reset"))
         self.assertContains(response, "Entrar na minha conta")
         self.assertNotContains(response, "Gestão ministerial")
+        self.assertNotContains(response, "Voltar para o login")
+        self.assertContains(response, "Esqueci meu usuário ou senha")
 
     def test_reset_and_accept_new_invite_using_existing_account(self):
         invite_url = self.invite()
@@ -62,10 +64,19 @@ class AccessReentryTests(TestCase):
         self.assertNotContains(response, "Voltar ao convite")
         self.assertContains(response, "Voltar para o login")
         self.assertContains(response, "abra novamente o link original recebido")
-        response = self.client.get(invite_url, follow=True)
-        self.assertContains(response, "Entrar na minha conta")
-        self.assertTrue(self.client.login(username=self.member.username, password="New-long-pass-853!"))
-        response = self.client.post(reverse("painel:invitation_register"))
+        login_url = reverse("painel:login")
+        invite_register_url = reverse("painel:invitation_register")
+        self.assertContains(response, f'<a href="{login_url}?next={invite_register_url}">Voltar para o login</a>', html=True)
+        response = self.client.get(f"{login_url}?next={invite_register_url}")
+        self.assertContains(response, f'<input type="hidden" name="next" value="{invite_register_url}">', html=True)
+        response = self.client.post(login_url, {
+            "username": self.member.username,
+            "password": "New-long-pass-853!",
+            "next": invite_register_url,
+        })
+        self.assertRedirects(response, invite_register_url)
+        self.assertContains(self.client.get(invite_register_url), "Aceitar convite")
+        response = self.client.post(invite_register_url)
         self.assertEqual(response.status_code, 302)
         self.assertTrue(TeamMember.objects.filter(team=self.team, user=self.member, is_active=True).exists())
         self.assertEqual(get_user_model().objects.filter(email=self.member.email).count(), 1)
@@ -110,3 +121,18 @@ class AccessReentryTests(TestCase):
         response = self.client.get(reverse("painel:account"))
         self.assertContains(response, "Nome de usuário para login:")
         self.assertContains(response, self.member.get_username())
+
+    def test_new_account_invite_has_no_redundant_login_link(self):
+        _, token = TeamInvitation.issue(team=self.team, email="new@example.com", invited_by=self.leader)
+        response = self.client.get(reverse("painel:invitation_accept", args=[token]), follow=True)
+        self.assertContains(response, "Criar minha conta")
+        self.assertNotContains(response, "Voltar para o login")
+
+    def test_recovery_without_invitation_returns_to_regular_login(self):
+        login_url = reverse("painel:login")
+        for name in ("password_reset", "password_reset_done", "password_reset_complete"):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(f"painel:{name}"))
+                self.assertContains(response, f'<a href="{login_url}">Voltar para o login</a>', html=True)
+                self.assertNotContains(response, "Voltar ao convite")
+                self.assertNotContains(response, "?next=")

@@ -21,12 +21,19 @@ class EventAssignmentFormSet(BaseInlineFormSet):
             function = data.get("function")
             if not member or not function or data.get("status") == EventAssignment.Status.DECLINED:
                 continue
-            if function.category == MinistryFunction.Category.INSTRUMENT:
-                if member.user_id in occupied:
+            group = EventAssignment.exclusive_function_group(function.category)
+            if not group:
+                continue
+            key = (member.user_id, group)
+            if key in occupied:
+                if function.category == MinistryFunction.Category.INSTRUMENT:
                     raise ValidationError(
                         "Um integrante não pode ser escalado em dois instrumentos no mesmo evento."
                     )
-                occupied.add(member.user_id)
+                raise ValidationError(
+                    "Um integrante não pode acumular duas funções vocais ou de ministração no mesmo evento."
+                )
+            occupied.add(key)
 
 
 class EventAssignmentInline(admin.TabularInline):

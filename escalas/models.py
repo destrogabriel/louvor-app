@@ -176,13 +176,29 @@ class EventAssignment(models.Model):
             f"{self.function}"
         )
 
+    @staticmethod
+    def exclusive_function_group(category):
+        """One instrument and one vocal/ministry role per person and event."""
+        if category == MinistryFunction.Category.INSTRUMENT:
+            return (MinistryFunction.Category.INSTRUMENT,)
+        if category in (MinistryFunction.Category.VOCAL, MinistryFunction.Category.MINISTRY):
+            return (MinistryFunction.Category.VOCAL, MinistryFunction.Category.MINISTRY)
+        return ()
+
     @classmethod
-    def active_instrument_assignments(cls, event_id):
-        """Instrument slots already occupied, including across teams."""
+    def active_exclusive_assignments(cls, event_id):
         return cls.objects.filter(
             event_id=event_id,
-            function__category=MinistryFunction.Category.INSTRUMENT,
+            function__category__in=(MinistryFunction.Category.INSTRUMENT,
+                                   MinistryFunction.Category.VOCAL,
+                                   MinistryFunction.Category.MINISTRY),
         ).exclude(status=cls.Status.DECLINED)
+
+    @classmethod
+    def active_instrument_assignments(cls, event_id):
+        return cls.active_exclusive_assignments(event_id).filter(
+            function__category=MinistryFunction.Category.INSTRUMENT,
+        )
 
     def clean(self):
         super().clean()
@@ -233,19 +249,23 @@ class EventAssignment(models.Model):
                 )
             })
 
-        # A person may sing and play, but cannot occupy two instrument
-        # slots in the same event, even with different team memberships.
-        if self.function.category == MinistryFunction.Category.INSTRUMENT:
-            occupied = self.active_instrument_assignments(event.pk).filter(
-                member__user_id=member.user_id,
-            ).exclude(pk=self.pk).exists()
-            if occupied:
-                raise ValidationError({
-                    "function": (
-                        "Este integrante já está escalado em um instrumento neste evento. "
-                        "Remova a escalação anterior para trocar de instrumento."
-                    )
-                })
+        # Roles are exclusive by group, across all memberships of the user.
+        group = self.exclusive_function_group(self.function.category)
+        if group and self.active_exclusive_assignments(event.pk).filter(
+            member__user_id=member.user_id,
+            function__category__in=group,
+        ).exclude(pk=self.pk).exists():
+            if self.function.category == MinistryFunction.Category.INSTRUMENT:
+                message = (
+                    "Este integrante já está escalado em um instrumento neste evento. "
+                    "Remova a escalação anterior para trocar de instrumento."
+                )
+            else:
+                message = (
+                    "Este integrante já está escalado em uma função vocal ou de ministração neste evento. "
+                    "Remova a escalação anterior para trocar de função."
+                )
+            raise ValidationError({"function": message})
 
         if not event.start_at or not event.end_at:
             return

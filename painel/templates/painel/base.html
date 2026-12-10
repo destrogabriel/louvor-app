@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{% static 'painel/louvor_members.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_compact.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_filters.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_profiles.css' %}">
 </head>
 <body>
 
@@ -30,7 +31,7 @@
             {% include "painel/louvor_brand.html" %}
         </a>
     </header>
-    <aside class="sidebar">
+    <aside class="sidebar{% if not louvor_can_manage %} sidebar--member{% endif %}">
 
         <a class="brand" href="{% url 'painel:dashboard' %}">
             {% include "painel/louvor_brand.html" %}
@@ -50,7 +51,7 @@
             </a>
 
             <a href="{% url 'painel:agenda_list' %}"
-               class="{% if current_page == 'agenda_list' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
+               class="{% if current_page == 'agenda_list' and request.GET.modo != 'gerenciar' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
                 Agenda
             </a>
 
@@ -70,8 +71,8 @@
             </a>
 
             <a href="{% url 'painel:account' %}"
-               class="{% if current_page == 'account' or current_page == 'password_change' %}active{% endif %}">
-                Minha conta
+               class="{% if current_page == 'account' or current_page == 'password_change' or current_page == 'personal_profile_edit' %}active{% endif %}">
+                Meu perfil
             </a>
 
             <a href="{% url 'painel:song_list' %}"
@@ -79,8 +80,18 @@
                 Repertório
             </a>
 
+            <a href="{% url 'painel:member_directory' %}"
+               class="{% if current_page == 'member_directory' or current_page == 'member_public_profile' %}active{% endif %}">
+                Integrantes
+            </a>
+
             {% if louvor_can_manage %}
-            <small class="side-heading">GERENCIAMENTO</small>
+            <small class="side-heading">{% if user.is_superuser %}ADMINISTRAÇÃO{% else %}GESTÃO MINISTERIAL{% endif %}</small>
+
+            <a href="{% url 'painel:agenda_list' %}?modo=gerenciar"
+               class="{% if current_page == 'agenda_list' and request.GET.modo == 'gerenciar' %}active{% endif %}">
+                Gerenciar eventos
+            </a>
 
             {% if user.is_superuser %}
                 <a href="{% url 'painel:church_list' %}"
@@ -96,17 +107,20 @@
 
             <a href="{% url 'painel:team_list' %}"
                class="{% if current_page == 'team_list' or current_page == 'team_create' or current_page == 'team_edit' %}active{% endif %}">
-                Equipes
+                {% if user.is_superuser %}Equipes{% else %}Minhas equipes{% endif %}
             </a>
 
             <a href="{% url 'painel:member_list' %}"
-               class="{% if current_page == 'member_list' or current_page == 'member_create' or current_page == 'member_edit' %}active{% endif %}">
-                Integrantes
+               class="{% if current_page == 'member_list' or current_page == 'member_create' or current_page == 'member_edit' or current_page == 'member_manage' or current_page == 'member_remove' or current_page == 'member_transfer' or current_page == 'member_link' %}active{% endif %}">
+                Gerenciar integrantes
             </a>
 
-            {% if user.is_superuser %}
+            {% url 'painel:invitation_list' as invitation_menu_url %}
+            {% if invitation_menu_url %}<a href="{{ invitation_menu_url }}" class="{% if current_page == 'invitation_list' %}active{% endif %}">Convites</a>{% endif %}
+
+            {% if user.is_superuser and user.is_staff %}
                 <a href="{% url 'admin:index' %}">
-                    Administração
+                    Administração geral
                 </a>
             {% endif %}
             {% endif %}

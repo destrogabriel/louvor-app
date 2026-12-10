@@ -29,12 +29,13 @@ class InstrumentConflictTests(TestCase):
         cls.keys = MinistryFunction.objects.create(name="Teclado", category=MinistryFunction.Category.INSTRUMENT)
         cls.voice = MinistryFunction.objects.create(name="Tenor", category=MinistryFunction.Category.VOCAL)
         cls.minister = MinistryFunction.objects.create(name="Ministro", category=MinistryFunction.Category.MINISTRY)
+        cls.soprano = MinistryFunction.objects.create(name="Soprano", category=MinistryFunction.Category.VOCAL)
         cls.member = TeamMember.objects.create(team=cls.base, user=cls.musician)
         cls.member.functions.add(cls.drums, cls.keys, cls.voice)
         cls.extra_member = TeamMember.objects.create(team=cls.extra, user=cls.musician)
         cls.extra_member.functions.add(cls.keys, cls.drums)
         cls.singer = TeamMember.objects.create(team=cls.vocal, user=cls.musician)
-        cls.singer.functions.add(cls.voice, cls.minister)
+        cls.singer.functions.add(cls.voice, cls.minister, cls.soprano)
         cls.other_member = TeamMember.objects.create(team=cls.base, user=cls.second_musician)
         cls.other_member.functions.add(cls.keys)
         start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(hour=9, minute=0, second=0, microsecond=0)
@@ -53,9 +54,8 @@ class InstrumentConflictTests(TestCase):
         instrument = self.add(self.member, self.drums)
         voice.delete()
         self.add(self.singer, self.voice)
-        self.add(self.singer, self.minister)
         instrument.full_clean()
-        self.assertEqual(self.event.assignments.count(), 3)
+        self.assertEqual(self.event.assignments.count(), 2)
 
     def test_two_instruments_same_membership_rejected(self):
         self.add(self.member, self.drums)
@@ -147,3 +147,64 @@ class InstrumentConflictTests(TestCase):
         formset = formset_cls(data, instance=self.event)
         self.assertFalse(formset.is_valid())
         self.assertIn("dois instrumentos", str(formset.non_form_errors()))
+
+    def test_two_vocal_roles_and_ministry_are_mutually_exclusive(self):
+        voice = self.add(self.singer, self.voice)
+        for member, function in ((self.singer, self.soprano), (self.singer, self.minister),
+                                 (self.member, self.voice)):
+            with self.assertRaisesMessage(ValidationError, "função vocal ou de ministração"):
+                self.add(member, function)
+        voice.delete()
+        self.add(self.singer, self.minister)
+        with self.assertRaisesMessage(ValidationError, "função vocal ou de ministração"):
+            self.add(self.singer, self.voice)
+        self.add(self.member, self.drums)
+        self.assertEqual(self.event.assignments.count(), 2)
+
+    def test_vocal_choices_and_forged_post(self):
+        minister = self.add(self.singer, self.minister)
+        self.client.force_login(self.leader)
+        url = reverse("painel:event_detail", args=[self.event.pk])
+        choices = self.client.get(url).context["form"].member_functions
+        self.assertEqual(choices[str(self.singer.pk)], [])
+        self.assertNotIn([str(self.voice.pk), self.voice.name], choices[str(self.member.pk)])
+        self.assertIn([str(self.drums.pk), self.drums.name], choices[str(self.member.pk)])
+        response = self.client.post(url, {"member": self.singer.pk, "function": self.soprano.pk})
+        self.assertContains(response, "função vocal ou de ministração")
+        self.assertEqual(self.event.assignments.count(), 1)
+        minister.delete()
+        choices = self.client.get(url).context["form"].member_functions
+        self.assertIn([str(self.soprano.pk), self.soprano.name], choices[str(self.singer.pk)])
+
+    def test_declined_vocal_does_not_block_minister_but_reconfirmation_does(self):
+        voice = self.add(self.singer, self.voice, status=EventAssignment.Status.DECLINED)
+        self.add(self.singer, self.minister)
+        voice.status = EventAssignment.Status.CONFIRMED
+        with self.assertRaisesMessage(ValidationError, "função vocal ou de ministração"):
+            voice.full_clean()
+
+    def test_old_invalid_vocal_draft_cannot_be_published(self):
+        self.add(self.singer, self.voice)
+        conflict = EventAssignment.objects.create(event=self.event, member=self.singer, function=self.minister)
+        self.client.force_login(self.leader)
+        url = reverse("painel:event_publish", args=[self.event.pk])
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.is_published)
+        conflict.delete()
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertTrue(self.event.is_published)
+
+    def test_admin_inline_rejects_voice_and_ministry_together(self):
+        formset_cls = inlineformset_factory(Event, EventAssignment,
+            formset=EventAssignmentFormSet, fields=("member", "function", "status", "notes"), extra=2)
+        prefix = formset_cls.get_default_prefix()
+        data = {f"{prefix}-TOTAL_FORMS": "2", f"{prefix}-INITIAL_FORMS": "0",
+                f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "1000"}
+        for i, member, function in [(0, self.member, self.voice), (1, self.singer, self.minister)]:
+            data.update({f"{prefix}-{i}-member": str(member.pk), f"{prefix}-{i}-function": str(function.pk),
+                         f"{prefix}-{i}-status": EventAssignment.Status.PENDING, f"{prefix}-{i}-notes": ""})
+        formset = formset_cls(data, instance=self.event)
+        self.assertFalse(formset.is_valid())
+        self.assertIn("duas funções vocais ou de ministração", str(formset.non_form_errors()))

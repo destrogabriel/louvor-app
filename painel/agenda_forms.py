@@ -140,22 +140,29 @@ class AssignmentForm(forms.ModelForm):
             self.member_label
         )
 
-        self.unavailable_members = members.filter(
-            is_unavailable=True
-        )
+        # Materialize once for the visible options, availability warnings and
+        # client-side function map. ModelChoiceField still validates POSTs
+        # against its original authorized queryset.
+        members = list(members)
+        member_field = self.fields["member"]
+        member_field.choices = (
+            [("", member_field.empty_label)] if member_field.empty_label is not None else []
+        ) + [(member.pk, self.member_label(member)) for member in members]
+        self.unavailable_members = [member for member in members if member.is_unavailable]
 
         # Use user IDs rather than membership IDs: the same musician can
         # participate in multiple teams. One query for the entire event.
-        occupied_users = set(EventAssignment.active_instrument_assignments(event.pk)
-            .values_list("member__user_id", flat=True))
+        occupied_groups = {
+            (user_id, EventAssignment.exclusive_function_group(category))
+            for user_id, category in EventAssignment.active_exclusive_assignments(event.pk)
+            .values_list("member__user_id", "function__category")
+        }
         self.member_functions = {
             str(member.pk): [
                 [str(function.pk), function.name]
                 for function in member.assignment_functions
-                if not (
-                    member.user_id in occupied_users
-                    and function.category == MinistryFunction.Category.INSTRUMENT
-                )
+                if (member.user_id, EventAssignment.exclusive_function_group(function.category))
+                not in occupied_groups
             ]
             for member in members
         }
@@ -176,9 +183,8 @@ class AssignmentForm(forms.ModelForm):
             "Selecione um integrante primeiro"
         )
         self.fields["function"].help_text = (
-            "São exibidas as funções habilitadas e disponíveis. "
-            "Se o integrante já estiver escalado em um instrumento, "
-            "os demais instrumentos ficam indisponíveis neste evento."
+            "São exibidas apenas as funções habilitadas e disponíveis. "
+            "É permitido um instrumento e uma função vocal ou de ministração por evento."
         )
 
     @staticmethod

@@ -56,3 +56,114 @@ html[data-louvor-theme="light"] .ministry-skill-team {background:#d1fae5;color:#
         border-top: 1px solid var(--border);
     }
 }
+
+/* V1.1.2: mobile profile, directory and role-aware drawer.
+   Loaded after theme and compact styles; preserve the premium mobile CSS. */
+@media (max-width: 767px) {
+    html.louvor-mobile-ready .app-shell > .app-content {
+        padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    }
+    .louvor-mobile-drawer .sidebar {
+        align-items: stretch;
+        justify-content: flex-start;
+    }
+    .louvor-mobile-drawer .sidebar > .side-nav {
+        position: static;
+        inset: auto;
+        z-index: auto;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        flex: 0 0 auto;
+        justify-content: flex-start;
+        align-items: stretch;
+    }
+    .louvor-mobile-drawer .side-heading {
+        display: block;
+        margin: 12px 8px 4px;
+        line-height: 1.4;
+        color: var(--muted);
+    }
+    .louvor-mobile-drawer .side-nav a {
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 44px;
+        padding: 10px;
+        font-size: .875rem;
+        line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .louvor-mobile-drawer .sidebar > .side-footer {
+        box-sizing: border-box;
+        flex: 0 0 auto;
+        width: 100%;
+        min-width: 0;
+        margin-top: 12px;
+        padding: 12px 0 0;
+        border-top: 1px solid var(--border);
+    }
+    .louvor-mobile-drawer .side-footer :is(select, button) {
+        max-width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+    }
+    .louvor-mobile-drawer .side-footer > p {display:block; overflow-wrap:anywhere;}
+    .ministry-directory-filters > div,
+    .ministry-skill-fieldset > div > div {min-width:0; max-width:100%;}
+    .ministry-directory-filters :is(input, select) {
+        font-size:16px;
+        color-scheme:var(--louvor-mobile-color-scheme, dark);
+        border-color:var(--louvor-mobile-field-border, #64748b);
+    }
+    .ministry-directory-filters input::placeholder {color:var(--louvor-mobile-placeholder, #aebbd0);opacity:1;}
+    .ministry-filter-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+    .ministry-person-card {width:100%;gap:12px;}
+    .ministry-person-info h2 {font-size:1rem;}
+    .ministry-profile-head {gap:12px;}
+    .ministry-profile-head h1 {font-size:clamp(1.2rem,5vw,1.65rem);}
+    .ministry-profile-head h2 {font-size:1.1rem;}
+    .ministry-profile-head p {font-size:.9rem;overflow-wrap:anywhere;}
+    .ministry-avatar-large {width:64px;height:64px;}
+    .ministry-person-card > .ministry-profile-link,
+    .ministry-profile-summary > .secondary-button,
+    .ministry-profile-summary .member-actions > .action {width:100%;align-self:stretch;}
+    .ministry-profile-summary .member-actions {margin:4px 0 0;}
+    html .app-content .ministry-profile-form {
+        width:100%;max-width:100%;padding:16px;
+    }
+    html .app-content .ministry-profile-form input[type=file] {
+        display:block;width:100%;max-width:100%;min-width:0;
+        font-size:16px;overflow:hidden;padding:7px;
+    }
+    .ministry-profile-form input[type=file]::file-selector-button {
+        min-height:36px;max-width:100%;margin-inline-end:8px;padding:6px 9px;
+        border:0;border-radius:8px;background:#4338ca;color:#fff;font:inherit;
+    }
+    .ministry-profile-form .ministry-photo-field p {margin:8px 0;overflow-wrap:anywhere;}
+    .ministry-skill-fieldset > div {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .ministry-skill-fieldset label {gap:7px;min-width:0;line-height:1.4;font-size:.875rem;}
+    html .app-content .ministry-profile-form :is(.ministry-skill-fieldset,.ministry-remove-photo) input[type=checkbox] {
+        width:20px;height:20px;margin:0;flex:none;
+    }
+    .ministry-profile-form .form-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+    .ministry-profile-form .form-actions > * {width:100%;min-width:0;min-height:44px;}
+    .louvor-account-page > .management-form > .action {width:100%;}
+    .ministry-directory-page .louvor-list-pagination {flex-wrap:wrap;}
+}
+@media (max-width: 360px) {
+    .ministry-skill-fieldset > div {grid-template-columns:minmax(0,1fr);}
+    .ministry-profile-form .form-actions {grid-template-columns:minmax(0,1fr);}
+}
+/* The legacy stylesheet includes 768px in its mobile breakpoint, while
+   the JS and the newer mobile stylesheet stop at 767px. Align at 768px. */
+@media (width: 768px) {
+    .app-shell {display:grid;grid-template-columns:240px minmax(0,1fr);padding-bottom:0;}
+    .app-shell > .sidebar {align-items:stretch;justify-content:flex-start;border-right:1px solid var(--border);border-bottom:0;}
+    .app-shell > .sidebar > .side-nav {position:static;inset:auto;z-index:auto;background:transparent;border:0;padding:0;}
+    .app-shell > .sidebar .side-heading {display:block;}
+    .app-shell > .sidebar > .side-footer > p {display:block;}
+}

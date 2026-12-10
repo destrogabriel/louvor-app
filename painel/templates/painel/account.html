@@ -4,7 +4,7 @@
 
 {% block content %}
 
-<main class="container">
+<main class="container ministry-profile-page louvor-account-page">
 
     <p class="eyebrow">MEU PERFIL</p>
 
@@ -20,24 +20,22 @@
         </div>
     {% endfor %}
 
-    <section class="team-card">
-
-        <div class="team-avatar">
-            {{ user.username|first|upper }}
+    <section class="ministry-person-card ministry-profile-summary">
+        <div class="ministry-profile-head">
+            {% include "painel/profile_avatar.html" with person=user has_photo=profile_has_photo large=True only %}
+            <div>
+                <h2>{{ user.get_full_name|default:user.username }}</h2>
+                <p class="muted">Nome de usuário para login: <strong>{{ user.get_username }}</strong></p>
+                <p class="muted">E-mail: {{ user.email|default:"Não cadastrado" }}</p>
+            </div>
         </div>
-
-        <h2>
-            {{ user.get_full_name|default:user.username }}
-        </h2>
-
-        <p class="muted">
-            Nome de usuário para login: <strong>{{ user.get_username }}</strong>
-        </p>
-
-        <p class="muted">
-            E-mail: {{ user.email|default:"Não cadastrado" }}
-        </p>
-
+        <h2>Meus instrumentos</h2>
+        <div class="ministry-skill-tags">{% for skill in personal_instruments %}<span class="ministry-skill">{{ skill.name }}</span>{% empty %}<span class="muted">Ainda não informado.</span>{% endfor %}</div>
+        <h2>Minha classificação vocal</h2>
+        <div class="ministry-skill-tags">{% for skill in personal_voices %}<span class="ministry-skill ministry-skill-vocal">{{ skill.name }}</span>{% empty %}<span class="muted">Ainda não informada.</span>{% endfor %}</div>
+        <h2>Minhas equipes</h2>
+        <div class="ministry-skill-tags">{% for membership in profile_memberships %}<span class="ministry-skill ministry-skill-team">{{ membership.team.name }} · {{ membership.team.church.name }}</span>{% empty %}<span class="muted">Nenhuma equipe ativa.</span>{% endfor %}</div>
+        <div class="member-actions"><a class="action" href="{% url 'painel:personal_profile_edit' %}">Editar meu perfil</a></div>
     </section>
 
     <h2 class="section-title">Dados pessoais</h2>

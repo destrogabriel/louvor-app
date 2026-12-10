@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from equipe.models import Team, TeamMember
-from equipe.permissions import teams_for, visible_memberships_for
+from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 
 
@@ -75,8 +75,8 @@ class ChangeTeamForm(forms.Form):
 @login_required
 @require_http_methods(["GET"])
 def member_manage(request, pk):
-    memberships = list(visible_memberships_for(request.user).filter(
-        user_id=pk,
+    memberships = list(TeamMember.objects.filter(
+        team__in=teams_for(request.user, leaders_only=True), user_id=pk,
     ).select_related("user", "team__church").prefetch_related("functions")
         .order_by("team__church__name", "team__name", "pk"))
     if not memberships:

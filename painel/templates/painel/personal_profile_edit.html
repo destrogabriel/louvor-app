@@ -1,0 +1,36 @@
+{% extends "painel/base.html" %}
+{% block title %}Editar meu perfil | Louvor APP{% endblock %}
+{% block content %}
+<main class="container ministry-profile-page">
+    <p class="eyebrow">MEU PERFIL</p>
+    <h1>Editar meu perfil</h1>
+    <p class="muted">Compartilhe suas habilidades musicais com os integrantes da sua igreja.</p>
+    <form method="post" enctype="multipart/form-data" class="management-form ministry-profile-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="ministry-profile-head">
+            {% include "painel/profile_avatar.html" with person=user has_photo=profile_has_photo large=True only %}
+            <div><strong>{{ user.get_full_name|default:"Meu perfil" }}</strong><p class="muted">Foto opcional</p></div>
+        </div>
+        <div class="ministry-photo-field">{{ form.photo.label_tag }}{{ form.photo }}{{ form.photo.errors }}<p class="muted">{{ form.photo.help_text }}</p></div>
+        {% if form.remove_photo %}
+        <div class="ministry-remove-photo"><label>{{ form.remove_photo }} {{ form.remove_photo.label }}</label>{{ form.remove_photo.errors }}</div>
+        {% endif %}
+        <fieldset class="ministry-skill-fieldset">
+            <legend>Instrumentos que toco</legend>
+            {{ form.instruments.errors }}
+            {{ form.instruments }}
+        </fieldset>
+        <fieldset class="ministry-skill-fieldset">
+            <legend>Classificação vocal</legend>
+            {{ form.voices.errors }}
+            {{ form.voices }}
+        </fieldset>
+        <p class="ministry-profile-note">Essas habilidades são informativas. As funções permitidas nas escalas continuam sendo definidas pela liderança.</p>
+        <div class="form-actions">
+            <a href="{% url 'painel:account' %}" class="secondary-button">Voltar</a>
+            <button type="submit" class="action">Salvar perfil</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

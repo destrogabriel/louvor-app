@@ -186,3 +186,24 @@ class TeamInvitation(models.Model):
 
     def __str__(self):
         return f"{self.email} - {self.team}"        
+
+class MemberProfile(models.Model):
+    """Self-declared skills are informational, never scheduling permissions."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="ministry_profile",
+    )
+    skills = models.ManyToManyField(
+        "equipe.MinistryFunction", blank=True, related_name="personal_profiles",
+        verbose_name="Habilidades pessoais",
+    )
+
+
+class MemberProfilePhoto(models.Model):
+    """A small sanitized JPEG, served only through an authorized view."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="ministry_photo",
+    )
+    image = models.BinaryField(editable=False)
+    updated_at = models.DateTimeField(auto_now=True)

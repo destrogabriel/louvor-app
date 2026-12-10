@@ -5,6 +5,7 @@ from . import agenda_views
 from . import member_views
 from . import music_views
 from . import account_views
+from . import profile_views
 from . import invitation_views
 from . import calendar_views
 from . import availability_views
@@ -146,6 +147,11 @@ urlpatterns = [
         account_views.account,
         name="account"
     ),
+
+    path("minha-conta/perfil/", profile_views.personal_profile_edit, name="personal_profile_edit"),
+    path("ministerio/integrantes/", profile_views.member_directory, name="member_directory"),
+    path("ministerio/integrantes/<int:pk>/", profile_views.member_public_profile, name="member_public_profile"),
+    path("ministerio/integrantes/<int:pk>/foto/", profile_views.member_profile_photo, name="member_profile_photo"),
 
     path(
         "minha-conta/senha/",

@@ -1,0 +1,7 @@
+<div class="ministry-skill-tags">
+    {% for skill in person.ministry_profile.public_skills %}
+        <span class="ministry-skill ministry-skill-{{ skill.category|lower }}">{{ skill.name }}</span>
+    {% empty %}
+        <span class="muted">Habilidades ainda não informadas.</span>
+    {% endfor %}
+</div>

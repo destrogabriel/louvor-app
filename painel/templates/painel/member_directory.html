@@ -1,0 +1,36 @@
+{% extends "painel/base.html" %}
+{% block title %}Integrantes | Louvor APP{% endblock %}
+{% block content %}
+<main class="container ministry-directory-page">
+    <p class="eyebrow">NOSSO MINISTÉRIO</p>
+    <h1>Integrantes</h1>
+    <p class="muted">Conheça as pessoas e habilidades musicais do seu ministério.</p>
+    {% if louvor_has_active_team %}
+    <form method="get" class="ministry-directory-filters" aria-label="Filtrar integrantes">
+        <div><label for="directory-q">Nome</label><input type="search" id="directory-q" name="q" value="{{ search }}" maxlength="100" placeholder="Buscar integrante..."></div>
+        <div><label for="directory-team">Equipe</label><select name="team" id="directory-team"><option value="">Todas as equipes</option>{% for team in directory_teams %}<option value="{{ team.pk }}" {% if selected_team == team.pk|stringformat:'s' %}selected{% endif %}>{{ team.name }} · {{ team.church.name }}</option>{% endfor %}</select></div>
+        <div><label for="directory-skill">Habilidade pessoal</label><select name="skill" id="directory-skill"><option value="">Todos os instrumentos e vozes</option>{% for skill in directory_skills %}<option value="{{ skill.pk }}" {% if selected_skill == skill.pk|stringformat:'s' %}selected{% endif %}>{{ skill.name }}</option>{% endfor %}</select></div>
+        <div class="ministry-filter-actions"><button class="action" type="submit">Buscar</button><a class="secondary-button" href="{% url 'painel:member_directory' %}">Limpar</a></div>
+    </form>
+    <p class="muted" role="status">{{ page_obj.paginator.count }} integrante{{ page_obj.paginator.count|pluralize }} encontrado{{ page_obj.paginator.count|pluralize }}</p>
+    <section class="ministry-directory-grid" aria-label="Integrantes da igreja">
+        {% for person in people %}
+        <article class="ministry-person-card">
+            <a href="{% url 'painel:member_public_profile' person.pk %}" class="ministry-person-link">
+                {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo only %}
+                <div class="ministry-person-info"><h2>{{ person.get_full_name|default:"Integrante" }}</h2>
+                    <p class="muted">{% for membership in person.directory_memberships %}{{ membership.team.name }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}{% if not forloop.last %} / {% endif %}{% endfor %}</p>
+                </div>
+                <span class="ministry-chevron" aria-hidden="true">›</span>
+            </a>
+            {% include "painel/directory_skills.html" with person=person only %}
+            <a class="secondary-button ministry-profile-link" href="{% url 'painel:member_public_profile' person.pk %}">Ver perfil</a>
+        </article>
+        {% empty %}<p class="muted">Nenhum integrante encontrado.</p>{% endfor %}
+    </section>
+    {% include "painel/list_pagination.html" %}
+    {% else %}
+        {% include "painel/active_team_notice.html" %}
+    {% endif %}
+</main>
+{% endblock %}

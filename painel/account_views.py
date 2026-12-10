@@ -10,6 +10,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.shortcuts import render, redirect
 from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.cache import never_cache
+from .profile_views import own_profile_context
 
 
 class ProfileForm(forms.ModelForm):
@@ -19,6 +21,7 @@ class ProfileForm(forms.ModelForm):
         fields = ["first_name", "last_name"]
 
 
+@never_cache
 @login_required
 def account(request):
 
@@ -40,6 +43,7 @@ def account(request):
 
     return render(request, "painel/account.html", {
         "form": form,
+        **own_profile_context(request.user),
     })
 
 

@@ -62,10 +62,11 @@ class MemberExperienceTests(TestCase):
             self.client.force_login(user)
             response = self.client.get(self.url("dashboard"))
             if visible:
-                self.assertContains(response, 'class="side-heading">GERENCIAMENTO')
+                self.assertContains(response, 'class="side-heading">' + ('ADMINISTRAÇÃO' if user.is_superuser else 'GESTÃO MINISTERIAL'))
                 self.assertContains(response, f'href="{self.url("member_list")}"')
             else:
-                self.assertNotContains(response, 'class="side-heading">GERENCIAMENTO')
+                self.assertNotContains(response, 'class="side-heading">GESTÃO MINISTERIAL')
+                self.assertNotContains(response, 'class="side-heading">ADMINISTRAÇÃO')
                 self.assertNotContains(response, f'href="{self.url("member_list")}"')
                 self.assertNotContains(response, f'href="{self.url("team_list")}"')
 

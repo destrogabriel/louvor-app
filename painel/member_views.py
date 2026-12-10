@@ -6,7 +6,7 @@ from .member_filters import render_member_list
 from django.shortcuts import render, redirect, get_object_or_404
 
 from equipe.models import Team, TeamMember
-from equipe.permissions import teams_for, visible_memberships_for
+from equipe.permissions import teams_for
 
 from .member_forms import MemberForm
 from .member_lifecycle_views import revoke_pending_member_invitations
@@ -26,7 +26,10 @@ def member_list(request):
         managed_teams.values_list("id", flat=True)
     )
 
-    members = visible_memberships_for(request.user)
+    if not request.user.is_superuser and not managed_ids:
+        return redirect("painel:member_directory")
+
+    members = TeamMember.objects.filter(team__in=managed_teams)
 
     if search:
         members = members.filter(

@@ -1,0 +1,21 @@
+{% extends "painel/base.html" %}
+{% block title %}Perfil do integrante | Louvor APP{% endblock %}
+{% block content %}
+<main class="container ministry-profile-page">
+    <p class="eyebrow">NOSSO MINISTÉRIO / INTEGRANTES</p>
+    <section class="ministry-person-card ministry-profile-summary">
+        <div class="ministry-profile-head">
+            {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo large=True only %}
+            <div><h1>{{ person.get_full_name|default:"Integrante" }}</h1><p class="muted">Perfil ministerial</p></div>
+        </div>
+        <h2>Equipes</h2>
+        <div class="ministry-skill-tags">
+            {% for membership in person.directory_memberships %}<span class="ministry-skill ministry-skill-team">{{ membership.team.name }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}{% if membership.access_level == 'LEADER' %} · Líder{% endif %}</span>{% endfor %}
+        </div>
+        <h2>Habilidades musicais</h2>
+        {% include "painel/directory_skills.html" with person=person only %}
+        <p class="ministry-profile-note">Habilidades informadas pelo próprio integrante. Não representam autorização automática para escalas.</p>
+        <a class="secondary-button" href="{% url 'painel:member_directory' %}">Voltar aos integrantes</a>
+    </section>
+</main>
+{% endblock %}

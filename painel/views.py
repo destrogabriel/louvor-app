@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
-from django.db.models import Q, Exists, OuterRef
+from django.db.models import Count, Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
@@ -21,13 +21,20 @@ def dashboard(request):
     # Compromissos pessoais e próximo culto da igreja são consultas distintas.
     own_assignments = own_future_assignments(request.user)
     relevant = own_assignments.exclude(status=EventAssignment.Status.DECLINED)
-    events = visible_events_for(request.user).filter(
+    visible_upcoming = visible_events_for(request.user).filter(
         start_at__gt=now, status=Event.Status.SCHEDULED, is_published=True,
-    ).filter(Exists(relevant.filter(event_id=OuterRef("pk"))))
-    stats = {
-        "total_events": events.count(),
-        "pending": own_assignments.filter(status=EventAssignment.Status.PENDING).count(),
-    }
+    )
+    events = visible_upcoming.filter(Exists(relevant.filter(event_id=OuterRef("pk"))))
+    # The own-assignment scope already enforces active team membership,
+    # same-church participation, published/scheduled events and future dates.
+    # Count distinct events and pending assignments in one aggregate.
+    stats = own_assignments.aggregate(
+        total_events=Count(
+            "event_id", distinct=True,
+            filter=~Q(status=EventAssignment.Status.DECLINED),
+        ),
+        pending=Count("pk", filter=Q(status=EventAssignment.Status.PENDING)),
+    )
 
     upcoming_events = list(
         events.select_related("team").prefetch_related("additional_teams")
@@ -76,7 +83,9 @@ def team_list(request):
     if can_manage:
         teams = Team.objects.all()
     else:
-        teams = teams_for(request.user)
+        teams = teams_for(request.user, leaders_only=True)
+        if not teams.exists():
+            return redirect("painel:member_directory")
 
     if search:
         teams = teams.filter(

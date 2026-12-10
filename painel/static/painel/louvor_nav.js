@@ -8,6 +8,7 @@
         "/minha-disponibilidade/": ["availability", "amber"],
         "/notificacoes/": ["bell", "pink"], "/musicas/": ["music", "violet"],
         "/equipes/": ["users", "cyan"], "/integrantes/": ["users", "green"],
+        "/ministerio/integrantes/": ["users", "green"],
         "/igrejas/": ["church", "blue"], "/funcoes/": ["function", "amber"],
         "/convites/": ["mail", "pink"], "/minha-conta/": ["user", "cyan"],
     };

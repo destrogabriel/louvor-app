@@ -1,0 +1,7 @@
+<span class="ministry-avatar{% if large %} ministry-avatar-large{% endif %}" aria-hidden="true">
+    {% if has_photo %}
+        <img src="{% url 'painel:member_profile_photo' person.pk %}" alt="" width="80" height="80" loading="lazy" decoding="async">
+    {% else %}
+        {{ person.first_name|first|upper|default:"I" }}
+    {% endif %}
+</span>

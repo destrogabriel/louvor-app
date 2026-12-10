@@ -1,0 +1,97 @@
+{% extends "painel/base.html" %}
+{% block title %}Relatórios ministeriais | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-report-page">
+    <header class="louvor-hub-header">
+        <div class="louvor-hub-title">
+            <p class="eyebrow">GESTÃO MINISTERIAL</p>
+            <h1>Relatórios ministeriais</h1>
+            <p class="muted">Histórico de escalas, confirmações e repertórios.</p>
+        </div>
+    </header>
+    <section class="louvor-hub-panel louvor-report-panel" aria-label="Filtros do relatório">
+        <form method="get" class="louvor-report-filters">
+            <input type="hidden" name="aba" value="{{ tab }}">
+            <div>{{ form.inicio.label_tag }}{{ form.inicio }}{{ form.inicio.errors }}</div>
+            <div>{{ form.fim.label_tag }}{{ form.fim }}{{ form.fim.errors }}</div>
+            <div class="louvor-report-team">{{ form.equipe.label_tag }}{{ form.equipe }}{{ form.equipe.errors }}</div>
+            {% if tab == 'integrantes' %}<div class="louvor-report-sort">{{ form.ordem.label_tag }}{{ form.ordem }}{{ form.ordem.errors }}</div>{% else %}{{ form.ordem.as_hidden }}{{ form.ordem.errors }}{% endif %}
+            {{ form.non_field_errors }}
+            <button type="submit" class="action">Aplicar filtros</button>
+        </form>
+        <p class="louvor-report-note">Até 366 dias, pela data inicial do evento. Inclui somente eventos publicados, não cancelados e já encerrados pelo horário. Respostas não comprovam presença.</p>
+    </section>
+    {% if has_results %}
+    <nav class="louvor-report-tabs" aria-label="Seções dos relatórios">
+        {% for item in tabs %}<a href="?{{ item.query }}"{% if item.key == tab %} class="is-current" aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+    </nav>
+    {% if tab == 'resumo' %}
+    <section class="louvor-hub-panel louvor-report-panel" aria-labelledby="report-summary-title">
+        <div class="louvor-report-heading"><h2 id="report-summary-title">Resumo do período</h2><span class="muted">{{ period_start|date:"d/m/Y" }} a {{ period_end|date:"d/m/Y" }}</span></div>
+        <div class="louvor-report-kpis">
+            <div><span>Eventos encerrados</span><strong>{{ counts.events }}</strong></div>
+            <div><span>Pessoas escaladas</span><strong>{{ counts.people }}</strong></div>
+            <div><span>Funções escaladas</span><strong>{{ counts.total }}</strong></div>
+            <div class="is-confirmed"><span>Confirmadas</span><strong>{{ counts.confirmed }}</strong></div>
+            <div class="is-pending"><span>Pendentes</span><strong>{{ counts.pending }}</strong></div>
+            <div class="is-declined"><span>Recusadas</span><strong>{{ counts.declined }}</strong></div>
+        </div>
+        {% if counts.total %}
+        <div class="louvor-report-progress"><label for="report-rate">Funções confirmadas</label><strong>{{ counts.rate }}%</strong><progress id="report-rate" value="{{ counts.rate }}" max="100">{{ counts.rate }}%</progress></div>
+        <p class="louvor-report-note">{{ counts.decline_rate }}% das funções foram recusadas. Os totais incluem as recusas.</p>
+        {% else %}<p class="louvor-report-note">Nenhuma escalação registrada no período selecionado.</p>{% endif %}
+    </section>
+    <section class="louvor-hub-panel louvor-report-panel" aria-labelledby="report-functions-title">
+        <div class="louvor-report-heading"><h2 id="report-functions-title">Distribuição por função</h2><span class="muted">Escalações registradas</span></div>
+        <ul class="louvor-report-list">
+        {% for row in functions %}
+            <li class="louvor-report-row"><div class="louvor-report-row-name"><strong>{{ row.function__name }}</strong></div>
+                <dl class="louvor-report-metrics"><div><dt>Total</dt><dd>{{ row.total }}</dd></div><div class="is-confirmed"><dt>Confirmadas</dt><dd>{{ row.confirmed }}</dd></div><div class="is-pending"><dt>Pendentes</dt><dd>{{ row.pending }}</dd></div><div class="is-declined"><dt>Recusadas</dt><dd>{{ row.declined }}</dd></div></dl>
+            </li>
+        {% empty %}<li class="louvor-report-empty">Nenhuma função encontrada no período.</li>{% endfor %}
+        </ul>
+    </section>
+    {% elif tab == 'integrantes' %}
+    <section class="louvor-hub-panel louvor-report-panel" aria-labelledby="report-members-title">
+        <div class="louvor-report-heading"><h2 id="report-members-title">Frequência de escalação</h2><span class="muted">{{ page_obj.paginator.count }} pessoas</span></div>
+        <p class="louvor-report-note">{{ current_without_events }} integrante(s) ativo(s) hoje sem evento com função pendente ou confirmada no período. Cada evento conta uma vez por pessoa, mesmo com duas funções. Considere disponibilidade e tempo de vínculo ao distribuir escalas.</p>
+        <ul class="louvor-report-list">
+        {% for row in member_rows %}
+            <li class="louvor-report-row"><div class="louvor-report-row-name"><strong>{{ row.name }}</strong>{% if not row.active %}<span class="muted">Vínculo histórico no recorte</span>{% endif %}<span class="louvor-report-person-count">{{ row.events }} evento(s) · {{ row.total }} função(ões)</span></div>
+                <dl class="louvor-report-metrics louvor-report-person-metrics"><div class="is-confirmed"><dt>Confirmadas</dt><dd>{{ row.confirmed }}</dd></div><div class="is-pending"><dt>Pendentes</dt><dd>{{ row.pending }}</dd></div><div class="is-declined"><dt>Recusadas</dt><dd>{{ row.declined }}</dd></div><div><dt>Taxa de confirmação</dt><dd>{% if row.total %}{{ row.rate }}%{% else %}—{% endif %}</dd></div></dl>
+            </li>
+        {% empty %}<li class="louvor-report-empty">Nenhum integrante encontrado no recorte.</li>{% endfor %}
+        </ul>
+        {% include "painel/list_pagination.html" %}
+    </section>
+    {% elif tab == 'historico' %}
+    <section class="louvor-hub-panel louvor-report-panel" aria-labelledby="report-events-title">
+        <div class="louvor-report-heading"><h2 id="report-events-title">Histórico de eventos</h2><span class="muted">{{ page_obj.paginator.count }} eventos</span></div>
+        <p class="louvor-report-note">Os totais abaixo consideram apenas as equipes selecionadas que você tem permissão para gerenciar.</p>
+        <ul class="louvor-report-list">
+        {% for row in event_rows %}
+            <li class="louvor-report-row louvor-report-event-row">
+                <div class="louvor-report-row-name"><span class="muted">{{ row.event.start_at|date:"d/m/Y H:i" }} · {{ row.event.get_event_type_display }}</span><strong>{{ row.event.title }}</strong><span class="muted">{{ row.event.team.church.name }}</span><a class="louvor-report-event-link" href="{% url 'painel:event_detail' row.event.pk %}">Ver escala e repertório <span aria-hidden="true">›</span></a></div>
+                <dl class="louvor-report-metrics"><div><dt>Total</dt><dd>{{ row.stats.total }}</dd></div><div class="is-confirmed"><dt>Confirmadas</dt><dd>{{ row.stats.confirmed }}</dd></div><div class="is-pending"><dt>Pendentes</dt><dd>{{ row.stats.pending }}</dd></div><div class="is-declined"><dt>Recusadas</dt><dd>{{ row.stats.declined }}</dd></div></dl>
+            </li>
+        {% empty %}<li class="louvor-report-empty">Nenhum evento encerrado encontrado no período.</li>{% endfor %}
+        </ul>
+        {% include "painel/list_pagination.html" %}
+    </section>
+    {% elif tab == 'musicas' %}
+    <section class="louvor-hub-panel louvor-report-panel" aria-labelledby="report-songs-title">
+        <div class="louvor-report-heading"><h2 id="report-songs-title">Músicas mais utilizadas</h2><span class="muted">{{ page_obj.paginator.count }} músicas</span></div>
+        <p class="louvor-report-note">Conta as vezes em que cada música constou no repertório dos eventos selecionados. O repertório é compartilhado entre as equipes do evento; inclui músicas arquivadas que permanecem no histórico. Não comprova a execução ao vivo.</p>
+        <ol class="louvor-report-list louvor-report-song-list">
+        {% for row in song_rows %}
+            <li class="louvor-report-song-row"><span class="louvor-report-rank">{{ page_obj.start_index|add:forloop.counter0|stringformat:"02d" }}</span><div class="louvor-report-row-name"><strong>{{ row.song__title }}</strong><span class="muted">{% if row.song__artist %}{{ row.song__artist }} · {% endif %}{{ row.song__team__church__name }}</span></div><div class="louvor-report-uses"><strong>{{ row.uses }}</strong><span>evento(s)</span></div></li>
+        {% empty %}<li class="louvor-report-empty">Nenhuma música registrada nos repertórios do período.</li>{% endfor %}
+        </ol>
+        {% include "painel/list_pagination.html" %}
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="louvor-hub-panel louvor-report-panel" role="alert"><h2>Revise os filtros</h2><p class="louvor-report-note">Não foi possível gerar o relatório com os dados informados.</p></section>
+    {% endif %}
+</main>
+{% endblock %}

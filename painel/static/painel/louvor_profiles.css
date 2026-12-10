@@ -564,3 +564,73 @@ html[data-louvor-theme="dark"] .louvor-reuse-reason {color:#ffe3a0;}
     .louvor-reuse-row {grid-template-columns:minmax(0,1fr);}
     .louvor-reuse-status {justify-self:start;}
 }
+
+/* V1.5 - Read-only reports: scoped history and frequency, responsive and accessible. */
+.louvor-report-page {display:flex;flex-direction:column;gap:14px;--report-field:var(--background,#f4f6fa);--report-muted:#475569;--report-link:#4338ca;--report-tile:#f5f7fb;--report-tile-border:#cbd5e1;--report-confirmed:#11603c;--report-pending:#77500d;--report-declined:#9f2940;}
+.louvor-report-page .louvor-report-panel {padding:clamp(12px,2.5vw,22px);}
+.louvor-report-page :is(h1,h2,p,dl,dd) {margin:0;}
+.louvor-report-page h2 {font-size:1.12rem;line-height:1.4;}
+.louvor-report-page .muted,.louvor-report-note {color:var(--report-muted);font-size:.86rem;line-height:1.55;}
+.louvor-report-panel .louvor-report-note {margin-top:12px;}
+.louvor-report-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.5fr) auto;gap:10px;align-items:end;min-width:0;margin:0;}
+.louvor-report-filters>div {min-width:0;}
+.louvor-report-filters label {font-size:.84rem;font-weight:650;display:block;margin:0 0 6px;}
+.louvor-report-filters :is(input:not([type=hidden]),select) {display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:9px 10px;font-size:16px;border:1px solid var(--report-tile-border);border-radius:9px;background:var(--report-field);color:var(--text);}
+.louvor-report-filters .louvor-report-sort {grid-column:1/-2;}
+.louvor-report-filters>button {justify-self:stretch;}
+.louvor-report-filters .errorlist {margin:5px 0 0;padding-left:18px;font-size:.82rem;line-height:1.4;color:var(--report-declined);overflow-wrap:anywhere;}
+.louvor-report-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;border:1px solid var(--event-border);border-radius:12px;background:var(--event-panel);}
+.louvor-report-tabs a {display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:7px 6px;border-radius:8px;color:var(--text);text-decoration:none;font-size:.86rem;font-weight:650;line-height:1.3;}
+.louvor-report-tabs a.is-current {background:#5b35c9;color:#fff;}
+.louvor-report-tabs a:not(.is-current):hover {background:var(--report-tile);}
+.louvor-report-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;margin-bottom:12px;}
+.louvor-report-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+.louvor-report-kpis>div {display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;padding:12px;border:1px solid var(--report-tile-border);background:var(--report-tile);border-radius:12px;}
+.louvor-report-kpis span {font-size:.83rem;font-weight:600;line-height:1.35;}
+.louvor-report-kpis strong {font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.2;font-variant-numeric:tabular-nums;color:inherit;}
+.louvor-report-page .is-confirmed {color:var(--report-confirmed);}
+.louvor-report-page .is-pending {color:var(--report-pending);}
+.louvor-report-page .is-declined {color:var(--report-declined);}
+.louvor-report-kpis .is-confirmed {background:#e5f7ed;border-color:#79af91;}
+.louvor-report-kpis .is-pending {background:#fff4d9;border-color:#bc9a53;}
+.louvor-report-kpis .is-declined {background:#ffedf0;border-color:#cd8996;}
+.louvor-report-progress {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:15px;font-size:.86rem;}
+.louvor-report-progress progress {grid-column:1/-1;display:block;width:100%;height:10px;border:0;border-radius:999px;overflow:hidden;appearance:none;accent-color:#188259;background:var(--report-tile-border);}
+.louvor-report-progress progress::-webkit-progress-bar {background:var(--report-tile-border);}
+.louvor-report-progress progress::-webkit-progress-value {background:#188259;}
+.louvor-report-progress progress::-moz-progress-bar {background:#188259;}
+.louvor-report-list {list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;min-width:0;}
+.louvor-report-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:center;gap:12px;border:1px solid var(--event-border);border-radius:10px;padding:12px;min-width:0;}
+.louvor-report-row-name {display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.louvor-report-person-count {font-size:.84rem;font-weight:650;color:var(--report-link);}
+.louvor-report-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;}
+.louvor-report-metrics>div {min-width:0;display:flex;flex-direction:column;gap:3px;padding:7px;background:var(--report-tile);border-radius:7px;}
+.louvor-report-metrics dt {font-size:.73rem;line-height:1.35;overflow-wrap:anywhere;}
+.louvor-report-metrics dd {font-weight:750;font-size:1.03rem;color:inherit;font-variant-numeric:tabular-nums;}
+.louvor-report-event-link {color:var(--report-link);font-size:.84rem;font-weight:650;display:inline-flex;gap:6px;align-items:center;padding:4px 0;text-decoration:underline;}
+.louvor-report-song-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--event-border);border-radius:10px;padding:12px;min-width:0;}
+.louvor-report-rank {font-size:.8rem;font-weight:650;color:var(--report-muted);font-variant-numeric:tabular-nums;}
+.louvor-report-uses {display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;color:var(--report-link);}
+.louvor-report-uses strong {font-size:1.2rem;line-height:1.2;font-variant-numeric:tabular-nums;}
+.louvor-report-uses span {font-size:.72rem;color:var(--report-muted);}
+.louvor-report-empty {color:var(--report-muted);font-size:.9rem;padding:12px 0;}
+html[data-louvor-theme="dark"] .louvor-report-page {--report-field:#101827;--report-muted:#c3cde0;--report-link:#c5c7ff;--report-tile:#26354c;--report-tile-border:#8292ac;--report-confirmed:#b0f3d9;--report-pending:#ffe3a0;--report-declined:#ffd0da;}
+html[data-louvor-theme="dark"] .louvor-report-kpis .is-confirmed {background:#123d35;border-color:#55b49a;}
+html[data-louvor-theme="dark"] .louvor-report-kpis .is-pending {background:#493716;border-color:#c6a65c;}
+html[data-louvor-theme="dark"] .louvor-report-kpis .is-declined {background:#472833;border-color:#d78598;}
+@media(max-width:1100px) {
+    .louvor-report-filters {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .louvor-report-filters .louvor-report-team,.louvor-report-filters .louvor-report-sort {grid-column:1/-1;}
+    .louvor-report-filters>button {grid-column:1/-1;}
+    .louvor-report-row {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:600px) {
+    .louvor-report-page {gap:10px;}
+    .louvor-report-tabs,.louvor-report-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .louvor-report-kpis>div {padding:10px;}
+    .louvor-report-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .louvor-report-song-row {gap:8px;padding:10px;}
+}
+@media(max-width:360px) {
+    .louvor-report-filters {grid-template-columns:minmax(0,1fr);}
+}

@@ -23,8 +23,15 @@
                 <button class="invite-button" type="submit">Sair da conta</button>
             </form>
         {% elif needs_login %}
-            <p>Você já possui uma conta. Entre para aceitar o convite.</p>
+            <p>Este e-mail já possui uma conta no Louvor APP. Você pode utilizar a mesma conta para aceitar o convite e entrar na equipe, sem criar outro cadastro.</p>
             <a class="invite-button" href="{% url 'painel:login' %}?next={% url 'painel:invitation_register' %}">Entrar na minha conta</a>
+            {% url 'painel:password_reset' as reset_url %}
+            {% if reset_url %}
+                <a class="invite-back" href="{{ reset_url }}">Esqueci minha senha</a>
+                <p class="invite-note">Depois de redefinir sua senha, volte ao convite. Se necessário, abra novamente o link original recebido.</p>
+            {% else %}
+                <p class="invite-note">Se não lembrar sua senha, procure o suporte. A recuperação de senha está temporariamente indisponível.</p>
+            {% endif %}
         {% elif matching %}
             <form method="post" action="{% url 'painel:invitation_register' %}">
                 {% csrf_token %}

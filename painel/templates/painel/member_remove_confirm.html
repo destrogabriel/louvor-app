@@ -3,8 +3,8 @@
 {% block content %}
 <main class="container">
     <p class="eyebrow">GERENCIAMENTO / INTEGRANTES</p>
-    <h1>Excluir integrante</h1>
-    <p class="muted">Revise o vínculo antes de confirmar a remoção.</p>
+    <h1>Excluir integrante da equipe</h1>
+    <p class="muted">Revise o vínculo antes de confirmar a remoção da equipe.</p>
     <section class="management-form">
         <h2>{{ member.user.get_full_name|default:member.user.username }}</h2>
         <p>{{ member.team.name }} · {{ member.team.church.name }}</p>
@@ -17,7 +17,7 @@
         {% else %}
             <p>O vínculo com esta equipe será excluído definitivamente, desde que não existam registros dependentes.</p>
         {% endif %}
-        <p class="muted">A conta do usuário e os vínculos com outras equipes serão preservados. Convites pendentes para esta equipe serão cancelados. Um novo convite poderá ser enviado ao mesmo e-mail.</p>
+        <p class="muted">A conta de acesso do usuário não será excluída. Os vínculos com outras equipes e o histórico serão preservados. Convites pendentes para esta equipe serão cancelados. Ao receber um novo convite, o integrante poderá retornar utilizando o mesmo e-mail e a mesma conta.</p>
         {% if not has_open_assignments %}
             <form method="post">
                 {% csrf_token %}

@@ -1,6 +1,6 @@
 {% extends "painel/base.html" %}
 
-{% block title %}Entrar | Louvor App{% endblock %}
+{% block title %}Entrar | Louvor APP{% endblock %}
 
 {% block content %}
 
@@ -8,11 +8,7 @@
 
     <div class="login-card">
 
-        <div class="brand">Louvor<span>.</span></div>
-
-        <p class="muted">
-            Seu ministério em um só lugar.
-        </p>
+        <div class="brand">Louvor <span>APP</span></div>
 
         <h2>Bem-vindo!</h2>
 
@@ -45,21 +41,14 @@
 
         </form>
 
-        {% if password_reset_enabled %}
-
+        {% url 'painel:password_reset' as reset_url %}
+        {% if reset_url %}
             <div class="auth-footer">
-
-                <a class="secondary-button" href="{% url 'painel:password_reset' %}">
-                    Esqueci minha senha
-                </a>
-
+                <a class="secondary-button" href="{{ reset_url }}">Esqueci minha senha</a>
             </div>
-
+        {% else %}
+            <p class="auth-footer muted">Recuperação de senha temporariamente indisponível. Procure o suporte.</p>
         {% endif %}
-
-        <footer>
-            Louvor App
-        </footer>
 
     </div>
 

@@ -36,6 +36,9 @@
                     {% if membership.can_edit %}
                         <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}">Editar vínculo</a>
                     {% endif %}
+                    {% if membership.can_remove %}
+                        <a class="danger-button" href="{% url 'painel:member_remove' membership.pk %}">Excluir integrante</a>
+                    {% endif %}
                     {% if membership.can_change_team %}
                         <a class="action" href="{% url 'painel:member_transfer' membership.pk %}">Transferir equipe</a>
                         <a class="secondary-button" href="{% url 'painel:member_link' membership.pk %}">Vincular a outra equipe</a>

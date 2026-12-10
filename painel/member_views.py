@@ -9,6 +9,7 @@ from equipe.models import Team, TeamMember
 from equipe.permissions import teams_for, visible_memberships_for
 
 from .member_forms import MemberForm
+from .member_lifecycle_views import revoke_pending_member_invitations
 
 
 @login_required
@@ -50,6 +51,7 @@ def member_list(request):
 
 
 @login_required
+@transaction.atomic
 def member_form(request, team_id=None, pk=None):
 
     teams = teams_for(
@@ -70,6 +72,12 @@ def member_form(request, team_id=None, pk=None):
             team__in=teams
         )
 
+        if request.method == "POST":
+            get_object_or_404(Team.objects.select_for_update(of=("self",)),
+                              pk=member.team_id, pk__in=teams.values("pk"))
+            member = get_object_or_404(TeamMember.objects.select_for_update(of=("self",)),
+                                       pk=pk, team__in=teams)
+
         if (
             not request.user.is_superuser
             and member.access_level == TeamMember.AccessLevel.LEADER
@@ -85,6 +93,7 @@ def member_form(request, team_id=None, pk=None):
             pk=team_id
         )
 
+    was_active = member is not None and member.is_active
     form = MemberForm(
         request.POST if request.method == "POST" else None,
         instance=member,
@@ -96,7 +105,9 @@ def member_form(request, team_id=None, pk=None):
 
         try:
             with transaction.atomic():
-                form.save()
+                saved = form.save()
+                if was_active and not saved.is_active:
+                    revoke_pending_member_invitations(saved)
 
         except IntegrityError:
             form.add_error(

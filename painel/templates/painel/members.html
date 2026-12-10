@@ -7,6 +7,9 @@
     <p class="eyebrow">GERENCIAMENTO</p>
     <h1>Integrantes</h1>
     <p class="muted">Conheça e gerencie os integrantes das equipes.</p>
+    {% for message in messages %}
+        <p class="flash-message {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
 
     <div class="member-actions louvor-members-actions">
         {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:member_create" button_label="Novo integrante" only %}

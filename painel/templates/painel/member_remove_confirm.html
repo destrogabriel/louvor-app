@@ -1,0 +1,35 @@
+{% extends "painel/base.html" %}
+{% block title %}Excluir integrante | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">GERENCIAMENTO / INTEGRANTES</p>
+    <h1>Excluir integrante</h1>
+    <p class="muted">Revise o vínculo antes de confirmar a remoção.</p>
+    <section class="management-form">
+        <h2>{{ member.user.get_full_name|default:member.user.username }}</h2>
+        <p>{{ member.team.name }} · {{ member.team.church.name }}</p>
+        {% if member.user.email %}<p class="muted">{{ member.user.email }}</p>{% endif %}
+        {% if error %}<p class="flash-message error" role="alert">{{ error }}</p>{% endif %}
+        {% if has_open_assignments %}
+            <p class="flash-message error">Existem escalações em aberto. Remova ou resolva essas escalações antes de continuar.</p>
+        {% elif has_history %}
+            <p>Este vínculo possui histórico. Ele será inativado, sem apagar escalas ou registros anteriores.</p>
+        {% else %}
+            <p>O vínculo com esta equipe será excluído definitivamente, desde que não existam registros dependentes.</p>
+        {% endif %}
+        <p class="muted">A conta do usuário e os vínculos com outras equipes serão preservados. Convites pendentes para esta equipe serão cancelados. Um novo convite poderá ser enviado ao mesmo e-mail.</p>
+        {% if not has_open_assignments %}
+            <form method="post">
+                {% csrf_token %}
+                <p><label><input type="checkbox" name="confirm" value="yes" required> Confirmo a remoção deste vínculo.</label></p>
+                <div class="form-actions">
+                    <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}">Voltar</a>
+                    <button class="danger-button" type="submit">{% if has_history %}Inativar integrante{% else %}Confirmar exclusão{% endif %}</button>
+                </div>
+            </form>
+        {% else %}
+            <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}">Voltar</a>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

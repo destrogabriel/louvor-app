@@ -128,6 +128,8 @@ class TeamInvitation(models.Model):
         null=True,
         blank=True
     )
+    allow_reactivation = models.BooleanField(default=False, editable=False)
+
     share_send_count = models.PositiveSmallIntegerField(
         default=0
     )
@@ -149,7 +151,7 @@ class TeamInvitation(models.Model):
         ).hexdigest()
 
     @classmethod
-    def issue(cls, team, email, invited_by):
+    def issue(cls, team, email, invited_by, *, allow_reactivation=False):
 
         token = secrets.token_urlsafe(32)
 
@@ -157,6 +159,7 @@ class TeamInvitation(models.Model):
             team=team,
             email=email.strip(),
             invited_by=invited_by,
+            allow_reactivation=allow_reactivation,
             token_hash=cls.hash_token(token),
             expires_at=timezone.now() + timedelta(days=7)
         )

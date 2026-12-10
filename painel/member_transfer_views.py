@@ -82,7 +82,12 @@ def member_manage(request, pk):
     if not memberships:
         raise Http404
     managed_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
+    from .member_lifecycle_views import removable_memberships
+    removable_ids = set(removable_memberships(request.user).filter(
+        user_id=pk,
+    ).values_list("pk", flat=True))
     for membership in memberships:
+        membership.can_remove = membership.pk in removable_ids
         membership.can_edit = (
             membership.team_id in managed_ids and
             (request.user.is_superuser or membership.access_level != TeamMember.AccessLevel.LEADER)
@@ -108,6 +113,9 @@ def member_change_team(request, pk, operation):
     if request.method == "POST":
         try:
             with transaction.atomic():
+                # Lock the source team before membership/invitation changes.
+                get_object_or_404(Team.objects.select_for_update(of=("self",)),
+                    pk=source.team_id, pk__in=teams_for(request.user, leaders_only=True).values("pk"))
                 # Consistent lock order serializes these operations for a person.
                 list(TeamMember.objects.filter(user_id=source.user_id)
                      .order_by("pk").select_for_update(of=("self",)))
@@ -140,6 +148,8 @@ def member_change_team(request, pk, operation):
                             destination.is_active = True
                             destination.save(update_fields=["is_active"])
                         if operation == "transfer":
+                            from .member_lifecycle_views import revoke_pending_member_invitations
+                            revoke_pending_member_invitations(source)
                             source.is_active = False
                             source.save(update_fields=["is_active"])
                         messages.success(request, "Integrante transferido com sucesso!" if operation == "transfer" else "Integrante vinculado com sucesso!")

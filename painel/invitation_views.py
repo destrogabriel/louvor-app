@@ -81,10 +81,17 @@ def invitation_list(request):
 
             else:
 
+                allow_reactivation = TeamMember.objects.filter(
+                    team=team, user__email__iexact=email,
+                    user__is_active=True, is_active=False,
+                    access_level=TeamMember.AccessLevel.MEMBER,
+                    user__is_staff=False, user__is_superuser=False,
+                ).exists()
                 invitation, token = TeamInvitation.issue(
                     team=team,
                     email=email,
-                    invited_by=request.user
+                    invited_by=request.user,
+                    allow_reactivation=allow_reactivation,
                 )
 
                 invitation.functions.set(
@@ -342,6 +349,12 @@ def invitation_register(request):
 
             with transaction.atomic():
 
+                # Serialize acceptance with issuance and membership removal.
+                # Recheck the invitation after taking the team lock.
+                get_object_or_404(
+                    Team.objects.select_for_update(of=("self",)),
+                    pk=invitation.team_id,
+                )
                 locked = pending_invitation(
                     token_hash,
                     lock=True
@@ -386,12 +399,25 @@ def invitation_register(request):
                     }
                 )
 
+                # A fresh, valid invitation may restore an ordinary membership.
+                # It must never restore inactive leadership or a disabled account.
+                member = TeamMember.objects.select_for_update(of=("self",)).get(pk=member.pk)
                 if not member.is_active:
-                    raise ValidationError(
-                        "Integrante inativo. Procure seu líder."
-                    )
-
-                if created:
+                    if (not locked.allow_reactivation
+                        or member.access_level != TeamMember.AccessLevel.MEMBER
+                        or user.is_staff or user.is_superuser):
+                        raise ValidationError(
+                            "Vínculo inativo. Solicite um novo convite de reativação à liderança autorizada."
+                        )
+                    from .member_transfer_views import has_open_assignments
+                    if has_open_assignments(member):
+                        raise ValidationError(
+                            "Existem escalações em aberto. Procure seu líder antes de reativar o vínculo."
+                        )
+                    member.is_active = True
+                    member.save(update_fields=["is_active"])
+                    member.functions.set(locked.functions.filter(is_active=True))
+                elif created:
                     member.functions.set(
                         locked.functions.filter(is_active=True)
                     )

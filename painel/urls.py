@@ -14,6 +14,7 @@ from . import branding_views
 from . import publication_views
 from . import pwa_views
 from . import member_transfer_views
+from . import member_lifecycle_views
 from . import event_lifecycle_views
 from . import recurring_views
 from notificacoes import views as notification_views
@@ -278,6 +279,11 @@ urlpatterns = [
         name="member_manage"
     ),
 
+    path(
+        "integrantes/<int:pk>/excluir/",
+        member_lifecycle_views.member_remove,
+        name="member_remove"
+    ),
     path(
         "integrantes/<int:pk>/transferir/",
         member_transfer_views.member_change_team,

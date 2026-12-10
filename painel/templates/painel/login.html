@@ -55,3 +55,7 @@
 </div>
 
 {% endblock %}
+python -m pip install -r requirements-push.txt
+python manage.py check
+python manage.py makemigrations --check --dry-run --settings=config.test_settings
+python manage.py test --settings=config.test_settings

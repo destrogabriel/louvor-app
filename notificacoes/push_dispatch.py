@@ -8,7 +8,7 @@ from django.utils import timezone
 from equipe.permissions import teams_for
 from escalas.models import EventAssignment
 from escalas.publication import own_future_assignments
-from .models import PushDelivery, PushSubscription
+from .models import EventUpdateNotice, PushDelivery, PushSubscription
 from .push_config import config, decode_key, public_key, push_enabled, validate_endpoint
 from .views import visible_updates
 
@@ -87,19 +87,45 @@ def dispatch_device(pk, *, test=False):
         return "skipped"
     if test:
         notices, reminders = set(), set()
-        message = "Notificações ativadas neste aparelho."
+        title = "Notificações ativadas"
+        message = "Este aparelho está pronto para receber avisos."
     else:
         notices, reminders = pending_keys(sub, now)
         if not notices and not reminders:
             return "skipped"
         if reminders and notices:
+            title = "Novos avisos e lembrete"
             message = "Você tem novos avisos e um compromisso nas próximas 24 horas. Confira o aplicativo."
         elif reminders:
+            title = "Lembrete de compromisso"
             message = "Você tem um compromisso nas próximas 24 horas. Confira sua escala e o repertório."
         else:
-            message = "Você tem novas escalações ou alterações na programação. Confira seus avisos."
+            # A single category gets a useful, privacy-preserving title. Mixed
+            # categories are grouped into one generic notification per device.
+            categories = set()
+            if any(key.startswith("a:") for key in notices):
+                categories.add("assignment")
+            update_ids = [int(key[2:]) for key in notices if key.startswith("n:")]
+            if update_ids:
+                categories.update(visible_updates(sub.user).filter(pk__in=update_ids)
+                                  .order_by().values_list("kind", flat=True).distinct())
+            if categories == {"assignment"}:
+                title = "Nova escala"
+                message = "Você tem uma nova escalação. Confira sua programação."
+            elif categories == {EventUpdateNotice.Kind.REPERTOIRE}:
+                title = "Repertório atualizado"
+                message = "Confira as alterações no repertório dos seus compromissos."
+            elif categories == {EventUpdateNotice.Kind.EVENT}:
+                title = "Programação alterada"
+                message = "Confira as mudanças na programação dos seus compromissos."
+            elif categories == {EventUpdateNotice.Kind.REMOVED}:
+                title = "Escala alterada"
+                message = "Sua escala foi atualizada. Confira seus avisos."
+            else:
+                title = "Nova notificação"
+                message = "Você tem novos avisos no Louvor APP."
     try:
-        send_payload(sub, {"title": "Louvor APP", "body": message,
+        send_payload(sub, {"title": title, "body": message,
                            "kind": "test" if test else "updates"})
     except PushFailure as exc:
         if exc.status in {404, 410}:

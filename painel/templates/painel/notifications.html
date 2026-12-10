@@ -19,9 +19,27 @@
         <div class="team-card notice-stat">
             <small class="muted">Confirmações pendentes</small>
             <strong>{{ pending_count }}</strong>
+            {% if pending_count %}<a class="notice-pending-link" href="{% url 'painel:my_assignments' %}">Ver minhas escalas <span aria-hidden="true">›</span></a>{% endif %}
         </div>
     </section>
 
+    <nav class="louvor-agenda-tabs notice-tabs" aria-label="Filtrar notificações">
+        <a href="?filtro=nao-lidas"{% if not show_read %} class="is-current" aria-current="page"{% endif %}>Não lidas ({{ unread_count }})</a>
+        <a href="?filtro=lidas"{% if show_read %} class="is-current" aria-current="page"{% endif %}>Lidas</a>
+    </nav>
+    {% if not page_obj.paginator.count and not update_page.paginator.count %}
+        <div class="team-card notice-empty">
+            {% if show_read %}
+                <h2>Nenhum aviso lido</h2>
+                <p class="muted">Os avisos já lidos que ainda estiverem disponíveis aparecerão aqui.</p>
+            {% else %}
+                <h2>Você está em dia!</h2>
+                <p class="muted">Não há novas notificações no momento.</p>
+                <a class="secondary-button" href="?filtro=lidas">Consultar avisos lidos</a>
+            {% endif %}
+        </div>
+    {% endif %}
+    {% if update_page.paginator.count %}
     <h2 class="section-title">Alterações na programação</h2>
     <section class="event-list" aria-label="Alterações na programação">
         {% for notice in update_page %}
@@ -40,17 +58,17 @@
                     {% endif %}
                 </div>
             </article>
-        {% empty %}
-            <p class="muted">Nenhuma alteração na programação.</p>
         {% endfor %}
     </section>
     {% if update_page.paginator.num_pages > 1 %}
         <nav class="notice-pagination" aria-label="Páginas de alterações">
-            {% if update_page.has_previous %}<a class="secondary-button" href="?updates_page={{ update_page.previous_page_number }}&amp;page={{ page_obj.number }}">Anterior</a>{% endif %}
+            {% if update_page.has_previous %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.previous_page_number }}&amp;page={{ page_obj.number }}">Anterior</a>{% endif %}
             <span class="muted">Página {{ update_page.number }} de {{ update_page.paginator.num_pages }}</span>
-            {% if update_page.has_next %}<a class="secondary-button" href="?updates_page={{ update_page.next_page_number }}&amp;page={{ page_obj.number }}">Próxima</a>{% endif %}
+            {% if update_page.has_next %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.next_page_number }}&amp;page={{ page_obj.number }}">Próxima</a>{% endif %}
         </nav>
     {% endif %}
+    {% endif %}
+    {% if page_obj.paginator.count %}
     <h2 class="section-title">Minhas escalações</h2>
     <section class="event-list" aria-label="Avisos de escala">
         {% for assignment in page_obj %}
@@ -86,23 +104,19 @@
                     {% endif %}
                 </div>
             </article>
-        {% empty %}
-            <div class="team-card">
-                <h2>Nenhuma notificação</h2>
-                <p class="muted">Você não possui escalações para os próximos eventos.</p>
-            </div>
         {% endfor %}
     </section>
     {% if page_obj.paginator.num_pages > 1 %}
         <nav class="notice-pagination" aria-label="Páginas de notificações">
             {% if page_obj.has_previous %}
-                <a class="secondary-button" href="?page={{ page_obj.previous_page_number }}&amp;updates_page={{ update_page.number }}">Anterior</a>
+                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.previous_page_number }}&amp;updates_page={{ update_page.number }}">Anterior</a>
             {% endif %}
             <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
             {% if page_obj.has_next %}
-                <a class="secondary-button" href="?page={{ page_obj.next_page_number }}&amp;updates_page={{ update_page.number }}">Próxima</a>
+                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.next_page_number }}&amp;updates_page={{ update_page.number }}">Próxima</a>
             {% endif %}
         </nav>
+    {% endif %}
     {% endif %}
 </main>
 {% endblock %}

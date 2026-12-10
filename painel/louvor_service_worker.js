@@ -33,7 +33,9 @@ self.addEventListener("push", event => {
     try { payload = event.data ? event.data.json() : {}; } catch (_) {}
     if (!payload || typeof payload !== "object") payload = {};
     const body = typeof payload.body === "string" ? payload.body.slice(0, 240) : "Você tem novos avisos no Louvor APP.";
-    event.waitUntil(self.registration.showNotification("Louvor APP", {
+    const titles = new Set(["Notificações ativadas", "Novos avisos e lembrete", "Lembrete de compromisso", "Novos avisos", "Nova notificação", "Nova escala", "Repertório atualizado", "Programação alterada", "Escala alterada"]);
+    const title = titles.has(payload.title) ? payload.title : (payload.kind === "test" ? "Notificações ativadas" : "Nova notificação");
+    event.waitUntil(self.registration.showNotification(title, {
         body, tag: payload.kind === "test" ? "louvor-test" : "louvor-updates",
         icon: "/static/painel/pwa/icon-192.png", badge: "/static/painel/pwa/icon-192.png"
     }));

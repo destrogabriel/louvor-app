@@ -406,3 +406,59 @@ html[data-louvor-theme="light"] .louvor-hub-key {background:#e0e7ff;color:#3730a
     .app-content .louvor-pagination-block .louvor-list-pagination {gap:6px;}
     .app-content .louvor-pagination-block .louvor-pagination-link {font-size:.8125rem;}
 }
+
+/* V1.2.1 - Dark theme readability; keep light theme, layout and semantic colors. */
+html[data-louvor-theme="dark"] {
+    --background:#101827;
+    --surface:#202c40;
+    --text:#f4f7fd;
+    --muted:#c3cde0;
+    --primary:#b8bbff;
+    --accent:#5b40ce;
+    --border:#50617a;
+    --louvor-control-bg:#26374f;
+    --louvor-control-border:#8292ac;
+    --louvor-focus:#c4b5fd;
+    color-scheme:dark;
+}
+html[data-louvor-theme="dark"] :is(.sidebar,.louvor-mobile-drawer) {
+    background:#151f32;
+}
+html[data-louvor-theme="dark"] .louvor-mobile-drawer .sidebar {background:transparent;}
+html[data-louvor-theme="dark"] :is(.muted,.side-heading,.louvor-brand-text small,.calendar-weekday,.ministry-chevron) {color:var(--muted);}
+html[data-louvor-theme="dark"] .side-nav a {color:#e0e7f4;}
+html[data-louvor-theme="dark"] .side-nav a.active {background:#34365d;color:#fff;box-shadow:inset 3px 0 var(--primary);}
+html[data-louvor-theme="dark"] :is(.eyebrow,.notice-new,.notice-stat strong,.my-function h3) {color:var(--primary);}
+html[data-louvor-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),select,textarea) {
+    background:#121e30;color:var(--text);border-color:var(--louvor-control-border);
+}
+html[data-louvor-theme="dark"] :is(input,textarea)::placeholder {color:#aebbd0;opacity:1;}
+html[data-louvor-theme="dark"] :is(input,textarea,select):disabled {background:#293449;color:#aab5c8;opacity:1;cursor:not-allowed;}
+/* Ordinary secondary actions share one readable surface. Keep dedicated event and music action colors. */
+html[data-louvor-theme="dark"] :is(.secondary-button,.logout,.louvor-drawer-close):not(:where(.louvor-event-hub .secondary-button,.song-links .secondary-button,.louvor-pagination-link)) {
+    background:var(--louvor-control-bg);color:#edf2fc;border-color:var(--louvor-control-border);font-weight:600;
+}
+html[data-louvor-theme="dark"] :is(.secondary-button,.logout,.louvor-drawer-close):not(:where(.louvor-event-hub .secondary-button,.song-links .secondary-button,.louvor-pagination-link)):hover:not(:disabled) {
+    background:#344966;color:#fff;border-color:#b8bbff;
+}
+/* The UA button background previously differed from its anchor counterpart. */
+html[data-louvor-theme="dark"] .notice-actions button.secondary-button:not(:disabled) {
+    background:#29456a;color:#f4f7fd;border-color:#90b3df;font-weight:600;
+}
+html[data-louvor-theme="dark"] .notice-actions button.secondary-button:not(:disabled):hover {background:#365a84;color:#fff;}
+html[data-louvor-theme="dark"] .notice-new {
+    background:#37365f;color:#e3e5ff;border:1px solid #858bc5;border-radius:999px;padding:4px 8px;
+}
+html[data-louvor-theme="dark"] .notice-card.notice-unread {border-left-color:#b8bbff;}
+html[data-louvor-theme="dark"] .my-assignment-card .my-function {background:#131f32;border-color:#667997;}
+html[data-louvor-theme="dark"] .response-actions .confirm-button {background:#08604c;color:#effff9;border-color:#53c9a8;}
+html[data-louvor-theme="dark"] .response-actions .confirm-button:hover {background:#08765c;}
+html[data-louvor-theme="dark"] .response-actions .danger-button {background:#3d202b;color:#ffd7db;border-color:#dc8293;font-weight:600;}
+html[data-louvor-theme="dark"] .response-actions .danger-button:hover {background:#652b3b;color:#fff;}
+html[data-louvor-theme="dark"] .louvor-song-card .function-tag {background:#393761;color:#e6e5ff;}
+html[data-louvor-theme="dark"] .ministry-skill {background:#373675;color:#f0efff;}
+html[data-louvor-theme="dark"] .ministry-skill-vocal {background:#53268d;color:#f4e9ff;}
+html[data-louvor-theme="dark"] .ministry-skill-team {background:#175550;color:#dbfff5;}
+html[data-louvor-theme="dark"] .louvor-event-hub .louvor-hub-more summary {background:#26374f;color:#edf2fc;border-color:#8292ac;}
+html[data-louvor-theme="dark"] :is(a,button,input,select,textarea,summary):focus-visible {outline:2px solid var(--louvor-focus);outline-offset:3px;}
+html[data-louvor-theme="dark"] :is(button.secondary-button,button.action):disabled {opacity:.6;cursor:not-allowed;}

@@ -158,3 +158,43 @@ class PushTests(TestCase):
         self.assertEqual(dispatch_device(device.pk), "sent")
         self.assertEqual(dispatch_device(device.pk), "skipped")
         self.assertEqual(send.call_count, 2)
+
+    @patch("notificacoes.push_dispatch.send_payload")
+    def test_assignment_only_has_specific_title(self, send):
+        device = self.device()
+        Event.objects.filter(pk=self.event.pk).update(
+            start_at=timezone.now()+timedelta(hours=48),
+            end_at=timezone.now()+timedelta(hours=50),
+        )
+        self.assertEqual(dispatch_device(device.pk), "sent")
+        self.assertEqual(send.call_args.args[1]["title"], "Nova escala")
+        self.assertEqual(PushDelivery.objects.filter(subscription=device).count(), 1)
+
+    @patch("notificacoes.push_dispatch.send_payload")
+    def test_updates_have_specific_titles_without_private_details(self, send):
+        device = self.device()
+        dispatch_device(device.pk)
+        for kind, title in [(EventUpdateNotice.Kind.REPERTOIRE, "Repertório atualizado"),
+                            (EventUpdateNotice.Kind.EVENT, "Programação alterada"),
+                            (EventUpdateNotice.Kind.REMOVED, "Escala alterada")]:
+            with self.subTest(kind=kind):
+                EventUpdateNotice.objects.create(recipient=self.user, event=self.event,
+                    kind=kind, message="private-test-detail")
+                self.assertEqual(dispatch_device(device.pk), "sent")
+                payload = send.call_args.args[1]
+                self.assertEqual(payload["title"], title)
+                self.assertNotIn("private-test-detail", str(payload))
+                self.assertNotIn(self.event.title, str(payload))
+        self.assertEqual(dispatch_device(device.pk), "skipped")
+
+    @patch("notificacoes.push_dispatch.send_payload")
+    def test_mixed_updates_group_into_one_generic_push(self, send):
+        device = self.device()
+        dispatch_device(device.pk)
+        for kind in (EventUpdateNotice.Kind.EVENT, EventUpdateNotice.Kind.REPERTOIRE):
+            EventUpdateNotice.objects.create(recipient=self.user, event=self.event,
+                kind=kind, message="Atualização")
+        self.assertEqual(dispatch_device(device.pk), "sent")
+        self.assertEqual(send.call_args.args[1]["title"], "Nova notificação")
+        self.assertEqual(dispatch_device(device.pk), "skipped")
+        self.assertEqual(send.call_count, 2)

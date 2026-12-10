@@ -44,10 +44,13 @@ def notification_list(request):
             "pk", filter=Q(status=EventAssignment.Status.PENDING)
         ),
     )
+    # Read receipts hide cards, not commitments or their confirmation status.
+    read_filter = "lidas" if request.GET.get("filtro") == "lidas" else "nao-lidas"
+    show_read = read_filter == "lidas"
     receipts = AssignmentNoticeRead.objects.filter(
         assignment_id=OuterRef("pk")
     )
-    notices = assignments.select_related(
+    notices = assignments.filter(notice_read__isnull=not show_read).select_related(
         "event__team", "member__team", "function"
     ).annotate(
         notice_seen=Exists(receipts)
@@ -55,13 +58,17 @@ def notification_list(request):
 
     page_obj = Paginator(notices, 20).get_page(request.GET.get("page"))
     updates = visible_updates(request.user).select_related("event__team")
-    update_page = Paginator(updates, 20).get_page(request.GET.get("updates_page"))
     unread_count = stats["unread"] + updates.filter(read_at__isnull=True).count()
+    update_page = Paginator(updates.filter(read_at__isnull=not show_read), 20).get_page(
+        request.GET.get("updates_page")
+    )
     # Reuse this count in the shell for this request only. Never persist it
     # across users or requests.
     request._louvor_unread_count = unread_count
     return render(request, "painel/notifications.html", {
         "page_obj": page_obj,
+        "read_filter": read_filter,
+        "show_read": show_read,
         "unread_count": unread_count,
         "update_page": update_page,
         "pending_count": stats["pending"],

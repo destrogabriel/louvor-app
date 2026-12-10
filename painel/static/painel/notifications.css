@@ -29,3 +29,12 @@
     .notice-card { padding: 16px; }
     .notice-heading h2 { font-size: 18px; }
 }
+
+/* V1.2.1: unread inbox and accessible read history. */
+.notice-tabs { margin: 20px 0; }
+.notice-empty { text-align: center; padding: 24px 16px; }
+.notice-empty h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.notice-empty .secondary-button { margin-top: 12px; }
+.notice-stat .notice-pending-link { color: var(--text); font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.notice-pending-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.notice-pagination { justify-content: center; }

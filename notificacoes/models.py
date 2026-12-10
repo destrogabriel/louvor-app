@@ -68,3 +68,10 @@ class PushDelivery(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["subscription", "notice_key"],
                                                name="unique_push_delivery")]
+
+
+class PushCronState(models.Model):
+    """Single scheduler lease and durable round-robin cursor; no personal data."""
+    id = models.PositiveSmallIntegerField(primary_key=True, serialize=False)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    last_device_id = models.PositiveBigIntegerField(default=0)

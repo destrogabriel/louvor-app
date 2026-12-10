@@ -23,6 +23,7 @@ from notificacoes.services import notify_assigned, notify_removal
 from .agenda_forms import AssignmentForm, EventForm
 from .list_pagination import pagination_context
 from .event_presentation import role_icon
+from .event_coordination import confirmation_panel, active_roster_entry
 from .repertoire_views import event_items
 from usuarios.models import MemberProfilePhoto
 
@@ -169,8 +170,16 @@ def event_detail(request, pk):
             ))
         )
     assignments = list(assignments_qs)
+    coordination = None
+    displayed_assignments = assignments
+    if management_view and event.is_published:
+        coordination = confirmation_panel(assignments, request.GET.get("situacao", "todos"))
+        if coordination["selected_status"] is not None:
+            displayed_assignments = [assignment for assignment in assignments
+                                     if active_roster_entry(assignment)
+                                     and assignment.status == coordination["selected_status"]]
     by_team = {}
-    for assignment in assignments:
+    for assignment in displayed_assignments:
         assignment.role_icon = role_icon(assignment.function)
         if not management_view:
             # Never use a private username as the public display-name fallback.
@@ -205,6 +214,7 @@ def event_detail(request, pk):
         "can_manage_assignments": can_manage_assignments,
         "management_view": management_view,
         "roster_count": len(assignments),
+        "coordination": coordination,
         "repertoire_items": list(event_items(event)) if not management_view else [],
     })
 

@@ -1,0 +1,13 @@
+<section class="louvor-hub-section louvor-confirmation-panel" aria-labelledby="confirmation-title" id="confirmacoes">
+    <div class="louvor-confirmation-heading">
+        <div><h2 id="confirmation-title">Confirmações da escala</h2><p class="muted">{{ coordination.confirmed }} de {{ coordination.total }} funções confirmadas</p></div>
+        <a class="louvor-whatsapp-action" href="{% url 'painel:event_share' event.pk %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.3A9 9 0 1 0 12 3Z"/><path d="M9 8c-1 0-1.5 1-1.3 2.1.6 2.8 2.5 4.7 5.3 5.3 1.1.2 2.1-.3 2.1-1.3l-2.4-1.2-1 1c-1.5-.7-2.5-1.7-3.1-3.1l1-1L9 8Z"/></svg>Compartilhar escala</a>
+    </div>
+    <div class="louvor-confirmation-stats">
+        <a class="louvor-confirmation-stat is-confirmed{% if coordination.selected == 'confirmados' %} is-selected{% endif %}" href="?situacao=confirmados#confirmacoes" {% if coordination.selected == 'confirmados' %}aria-current="true"{% endif %}><strong>{{ coordination.confirmed }}</strong><span>Confirmadas</span></a>
+        <a class="louvor-confirmation-stat is-pending{% if coordination.selected == 'pendentes' %} is-selected{% endif %}" href="?situacao=pendentes#confirmacoes" {% if coordination.selected == 'pendentes' %}aria-current="true"{% endif %}><strong>{{ coordination.pending }}</strong><span>Pendentes</span></a>
+        <a class="louvor-confirmation-stat is-declined{% if coordination.selected == 'recusados' %} is-selected{% endif %}" href="?situacao=recusados#confirmacoes" {% if coordination.selected == 'recusados' %}aria-current="true"{% endif %}><strong>{{ coordination.declined }}</strong><span>Recusadas</span></a>
+    </div>
+    {% if coordination.total %}<div class="louvor-confirmation-progress"><progress max="{{ coordination.total }}" value="{{ coordination.confirmed }}" aria-label="Funções confirmadas"></progress><span>{{ coordination.percentage }}%</span></div>{% else %}<p class="muted">Nenhuma função ativa escalada ainda.</p>{% endif %}
+    <div class="louvor-confirmation-footer"><p class="muted">Cada função conta separadamente.{% if coordination.excluded %} Registros de vínculos inativos ou sem status válido não entram nos totais.{% endif %}</p>{% if coordination.selected != 'todos' %}<a href="{% url 'painel:event_detail' event.pk %}#confirmacoes" class="secondary-button">Limpar filtro</a>{% else %}<span class="muted">Toque em um status para filtrar.</span>{% endif %}</div>
+</section>

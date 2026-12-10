@@ -462,3 +462,65 @@ html[data-louvor-theme="dark"] .ministry-skill-team {background:#175550;color:#d
 html[data-louvor-theme="dark"] .louvor-event-hub .louvor-hub-more summary {background:#26374f;color:#edf2fc;border-color:#8292ac;}
 html[data-louvor-theme="dark"] :is(a,button,input,select,textarea,summary):focus-visible {outline:2px solid var(--louvor-focus);outline-offset:3px;}
 html[data-louvor-theme="dark"] :is(button.secondary-button,button.action):disabled {opacity:.6;cursor:not-allowed;}
+
+/* V1.3 - Published event confirmations and explicit WhatsApp sharing. */
+.louvor-confirmation-panel {padding:clamp(12px,2vw,20px);background:var(--event-panel);border:1px solid var(--event-border);border-radius:16px;scroll-margin-top:16px;}
+.louvor-confirmation-heading,.louvor-confirmation-footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;}
+.louvor-confirmation-heading h2,.louvor-share-panel h2 {margin:0;font-size:1.1rem;}
+.louvor-confirmation-heading p,.louvor-confirmation-footer p {margin:4px 0;font-size:.85rem;}
+.louvor-event-hub .louvor-whatsapp-action {display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;min-height:44px;box-sizing:border-box;border-radius:10px;border:1px solid #087957;background:#08704f;color:#fff;text-decoration:none;font-size:.9rem;font-weight:650;text-align:center;min-width:0;}
+.louvor-event-hub .louvor-whatsapp-action:hover {background:#075d43;color:#fff;}
+.louvor-whatsapp-action svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.louvor-confirmation-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;}
+.louvor-confirmation-stat {display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 8px;border:1px solid var(--stat-border);border-radius:12px;background:var(--stat-bg);color:var(--stat-ink);text-align:center;text-decoration:none;overflow-wrap:anywhere;box-sizing:border-box;}
+.louvor-confirmation-stat strong {font-size:1.55rem;line-height:1.15;font-variant-numeric:tabular-nums;color:inherit;}
+.louvor-confirmation-stat span {font-size:.82rem;font-weight:650;line-height:1.3;}
+.louvor-confirmation-stat.is-confirmed {--stat-bg:#e5f7ed;--stat-border:#79af91;--stat-ink:#11603c;}
+.louvor-confirmation-stat.is-pending {--stat-bg:#fff4d9;--stat-border:#bc9a53;--stat-ink:#77500d;}
+.louvor-confirmation-stat.is-declined {--stat-bg:#ffedf0;--stat-border:#cd8996;--stat-ink:#9f2940;}
+html[data-louvor-theme="dark"] .louvor-confirmation-stat.is-confirmed {--stat-bg:#123d35;--stat-border:#55b49a;--stat-ink:#b0f3d9;}
+html[data-louvor-theme="dark"] .louvor-confirmation-stat.is-pending {--stat-bg:#493716;--stat-border:#c6a65c;--stat-ink:#ffe3a0;}
+html[data-louvor-theme="dark"] .louvor-confirmation-stat.is-declined {--stat-bg:#472833;--stat-border:#d78598;--stat-ink:#ffd0da;}
+.louvor-confirmation-stat.is-selected {outline:2px solid var(--stat-ink);outline-offset:2px;}
+.louvor-confirmation-stat:hover {border-color:var(--stat-ink);color:var(--stat-ink);}
+.louvor-confirmation-progress {display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--text);font-size:.85rem;font-weight:650;}
+.louvor-confirmation-progress progress {display:block;width:100%;min-width:0;flex:1;height:10px;border:0;border-radius:999px;overflow:hidden;appearance:none;accent-color:#188259;background:var(--border);}
+.louvor-confirmation-progress progress::-webkit-progress-bar {background:var(--border);}
+.louvor-confirmation-progress progress::-webkit-progress-value {background:#188259;}
+.louvor-confirmation-progress progress::-moz-progress-bar {background:#188259;}
+.louvor-confirmation-footer {margin-top:10px;font-size:.8rem;}
+.louvor-share-page .louvor-share-panel {max-width:760px;padding:clamp(14px,3vw,24px);}
+.louvor-share-page .louvor-share-message {display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;resize:vertical;min-height:220px;padding:14px;margin:14px 0;border:1px solid var(--event-border);border-radius:12px;background:var(--background);color:var(--text);font:inherit;font-size:16px;line-height:1.55;}
+.louvor-share-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.louvor-share-actions button[hidden] {display:none!important;}
+.louvor-share-panel p {font-size:.88rem;line-height:1.5;}
+@media(max-width:767px) {
+    .louvor-confirmation-heading>.louvor-whatsapp-action {width:100%;}
+    .louvor-confirmation-stats {gap:6px;}
+    .louvor-confirmation-stat {padding:10px 4px;}
+    .louvor-confirmation-stat span {font-size:.74rem;}
+    .louvor-share-actions>* {width:100%;}
+}
+
+/* V1.3.1 - Optional private WhatsApp and assisted individual sharing. */
+.louvor-share-page .louvor-direct-share {margin-bottom:16px;scroll-margin-top:20px;}
+.louvor-direct-filters {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;}
+.louvor-direct-filters a {min-width:0;text-align:center;}
+.louvor-direct-filters a.is-current {border-color:var(--louvor-focus,#4f46e5);font-weight:700;outline:1px solid var(--louvor-focus,#4f46e5);}
+.louvor-direct-list {list-style:none;margin:0;padding:0;display:grid;gap:9px;}
+.louvor-direct-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;border:1px solid var(--event-border);border-radius:12px;padding:12px;min-width:0;}
+.louvor-direct-info {display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:4px;overflow-wrap:anywhere;}
+.louvor-direct-info .muted,.louvor-direct-unavailable {font-size:.84rem;overflow-wrap:anywhere;}
+.louvor-direct-status {font-size:.78rem;font-weight:650;border-radius:6px;padding:3px 7px;}
+.louvor-direct-status.is-pending {background:#fff4d9;color:#77500d;}
+.louvor-direct-status.is-confirmed {background:#e5f7ed;color:#11603c;}
+html[data-louvor-theme="dark"] .louvor-direct-status.is-pending {background:#493716;color:#ffe3a0;}
+html[data-louvor-theme="dark"] .louvor-direct-status.is-confirmed {background:#123d35;color:#b0f3d9;}
+.louvor-direct-preview {grid-column:1/-1;min-width:0;font-size:.85rem;overflow-wrap:anywhere;}
+.louvor-direct-preview summary {cursor:pointer;color:var(--text);}
+.louvor-direct-preview p {background:var(--background);border:1px solid var(--event-border);border-radius:8px;padding:10px;overflow-wrap:anywhere;}
+@media(max-width:480px) {
+    .louvor-direct-row {grid-template-columns:minmax(0,1fr);}
+    .louvor-direct-row .louvor-whatsapp-action {width:100%;}
+    .louvor-direct-filters a {flex:1;}
+}

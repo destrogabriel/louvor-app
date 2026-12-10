@@ -207,3 +207,12 @@ class MemberProfilePhoto(models.Model):
     )
     image = models.BinaryField(editable=False)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class MemberContact(models.Model):
+    """Private, optional contact information supplied by the account owner."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="private_contact",
+    )
+    whatsapp_number = models.CharField("WhatsApp", max_length=13)

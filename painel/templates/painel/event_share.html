@@ -1,0 +1,45 @@
+{% extends "painel/base.html" %}
+{% load static %}
+{% block title %}Compartilhar escala | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-share-page">
+    <p class="eyebrow">ESCALA PUBLICADA</p>
+    <h1>Compartilhar escala</h1>
+    <p class="muted">{{ event.title }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
+    <section class="louvor-hub-panel louvor-share-panel louvor-direct-share" id="destinatarios" aria-labelledby="direct-share-title">
+        <h2 id="direct-share-title">Enviar aos escalados</h2>
+        <p class="muted">Contatos cadastrados voluntariamente, somente das equipes que você gerencia. Abra cada conversa no seu WhatsApp, revise e toque em Enviar. Depois volte para continuar. O Louvor APP não confirma a entrega.</p>
+        <nav class="louvor-direct-filters" aria-label="Filtrar destinatários">
+            <a class="secondary-button{% if direct.selected == 'todos' %} is-current{% endif %}" {% if direct.selected == 'todos' %}aria-current="page"{% endif %} href="?destinatarios=todos#destinatarios">Todos ({{ direct.total }})</a>
+            <a class="secondary-button{% if direct.selected == 'pendentes' %} is-current{% endif %}" {% if direct.selected == 'pendentes' %}aria-current="page"{% endif %} href="?destinatarios=pendentes#destinatarios">Pendentes ({{ direct.pending }})</a>
+        </nav>
+        <p class="muted">{{ direct.available }} de {{ direct.rows|length }} com conversa disponível.</p>
+        <ul class="louvor-direct-list">
+            {% for person in direct.rows %}
+            <li class="louvor-direct-row">
+                <div class="louvor-direct-info"><strong>{{ person.name }}</strong><span class="muted">{{ person.roles|join:" · " }}</span><span class="louvor-direct-status {% if person.pending %}is-pending{% else %}is-confirmed{% endif %}">{% if person.pending %}Confirmação pendente{% else %}Confirmado{% endif %}</span></div>
+                {% if person.url %}
+                <a class="louvor-whatsapp-action" href="{{ person.url }}" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de {{ person.name }}">Abrir WhatsApp</a>
+                <details class="louvor-direct-preview"><summary>Ver mensagem individual</summary><p>{{ person.message|linebreaksbr }}</p></details>
+                {% else %}<span class="muted louvor-direct-unavailable">WhatsApp não disponível</span>{% endif %}
+            </li>
+            {% empty %}<li class="muted">Nenhum integrante nesta seleção.</li>{% endfor %}
+        </ul>
+    </section>
+    <section class="louvor-hub-panel louvor-share-panel" aria-labelledby="share-preview-title">
+        <h2 id="share-preview-title">Compartilhar escala completa no grupo</h2>
+        <p class="muted">Confira os nomes e o repertório antes de compartilhar. Envie somente ao grupo autorizado do ministério; a mensagem contém nomes de integrantes. O link do evento continua exigindo login.</p>
+        <textarea id="louvor-share-message" class="louvor-share-message" rows="14" readonly aria-label="Mensagem para compartilhar">{{ share_message }}</textarea>
+        <div class="louvor-share-actions">
+            {% if whatsapp_url %}<a class="louvor-whatsapp-action" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>{% endif %}
+            <button class="secondary-button" type="button" id="louvor-share-copy" hidden>Copiar mensagem</button>
+            <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Voltar à escala</a>
+        </div>
+        {% if not whatsapp_url %}<p class="muted">A mensagem é longa. Copie o texto e cole no grupo do WhatsApp.</p>{% endif %}
+        <p class="muted" id="louvor-share-feedback" role="status" aria-live="polite"></p>
+        <noscript><p class="muted">Selecione o texto acima para copiar manualmente.</p></noscript>
+        <p class="muted">Nenhuma mensagem é enviada automaticamente. Confirmações, recusas e observações internas não são incluídas.</p>
+    </section>
+    <script src="{% static 'painel/louvor_event_share.js' %}" defer></script>
+</main>
+{% endblock %}

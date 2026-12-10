@@ -7,8 +7,9 @@
 {% else %}
 <main class="container louvor-event-manage louvor-event-hub">
     {% include "painel/event_hub_header.html" with can_edit_event=can_manage %}
-    <section aria-label="Escala do evento" class="louvor-hub-section">
-        <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{{ roster_count }} funções</span></div>
+    {% if coordination %}{% include "painel/event_confirmation_panel.html" %}{% endif %}
+    <section id="escala" aria-label="Escala do evento" class="louvor-hub-section">
+        <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{% if coordination and coordination.selected != "todos" %}{{ coordination.selected|title }}{% else %}{{ roster_count }} funções{% endif %}</span></div>
         {% if form.unavailable_members %}
             <details class="unavailability-warning louvor-hub-unavailable">
                 <summary>Integrantes indisponíveis ({{ form.unavailable_members|length }})</summary>
@@ -38,7 +39,7 @@
                                 {% if group.can_manage %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
                             </div>
                         </li>
-                    {% empty %}<li class="louvor-hub-empty muted">Escala em preparação.</li>{% endfor %}
+                    {% empty %}<li class="louvor-hub-empty muted">{% if coordination and coordination.selected != "todos" %}Nenhuma escalação com este status nesta equipe.{% else %}Escala em preparação.{% endif %}</li>{% endfor %}
                     </ul>
                     {% if group.show_add_form %}
                         <div class="louvor-hub-team-form" id="adicionar-integrante">

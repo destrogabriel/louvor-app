@@ -524,3 +524,43 @@ html[data-louvor-theme="dark"] .louvor-direct-status.is-confirmed {background:#1
     .louvor-direct-row .louvor-whatsapp-action {width:100%;}
     .louvor-direct-filters a {flex:1;}
 }
+
+/* V1.4 - Copy scales and repertoire into drafts, with review. */
+.louvor-reuse-entry {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 12px;min-width:0;}
+.louvor-event-hub .louvor-reuse-link.secondary-button {background:var(--event-panel);color:var(--text);border:1px solid var(--event-border);}
+.louvor-reuse-link svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.louvor-reuse-page .louvor-reuse-panel {padding:clamp(14px,3vw,22px);margin-top:14px;}
+.louvor-reuse-panel h2 {margin:0;font-size:1.12rem;}
+.louvor-reuse-panel p {font-size:.9rem;line-height:1.55;}
+.louvor-reuse-form {display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:12px 0 0;min-width:0;}
+.louvor-reuse-form p {flex:1 1 240px;min-width:0;max-width:100%;margin:0;}
+.louvor-reuse-form label {display:block;font-weight:650;margin-bottom:6px;}
+.louvor-reuse-form select {display:block;width:100%;max-width:100%;min-width:0;font-size:16px;min-height:44px;padding:9px 12px;border:1px solid var(--event-border);border-radius:9px;background:var(--background,#0f172a);color:var(--text,#f8fafc);}
+.louvor-reuse-form .errorlist {width:100%;margin:0;overflow-wrap:anywhere;}
+.louvor-reuse-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;}
+.louvor-reuse-count {padding:12px;display:flex;flex-direction:column;gap:4px;border:1px solid #79af91;border-radius:12px;background:#e5f7ed;color:#11603c;}
+.louvor-reuse-count strong {font-size:1.55rem;color:inherit;font-variant-numeric:tabular-nums;}
+.louvor-reuse-count span {font-size:.85rem;font-weight:650;}
+.louvor-reuse-count--skipped {background:#fff4d9;color:#77500d;border-color:#bc9a53;}
+.louvor-reuse-list {list-style:none;padding:0;margin:0;display:grid;gap:8px;}
+.louvor-reuse-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px;padding:12px;border:1px solid var(--event-border);border-radius:10px;min-width:0;}
+.louvor-reuse-row>div {display:flex;flex-direction:column;gap:4px;min-width:0;}
+.louvor-reuse-row .muted,.louvor-reuse-reason {font-size:.84rem;line-height:1.45;}
+.louvor-reuse-status {font-size:.78rem;font-weight:650;border-radius:6px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere;}
+.louvor-reuse-status.is-ready {background:#e5f7ed;color:#11603c;}
+.louvor-reuse-status.is-skipped {background:#fff4d9;color:#77500d;}
+.louvor-reuse-reason {color:#77500d;}
+.louvor-reuse-empty {color:var(--event-muted);padding:14px 0;}
+.louvor-reuse-confirm {margin-top:16px;}
+html[data-louvor-theme="dark"] :is(.louvor-reuse-count,.louvor-reuse-status.is-ready) {background:#123d35;color:#b0f3d9;border-color:#55b49a;}
+html[data-louvor-theme="dark"] :is(.louvor-reuse-count--skipped,.louvor-reuse-status.is-skipped) {background:#493716;color:#ffe3a0;border-color:#c6a65c;}
+html[data-louvor-theme="dark"] .louvor-reuse-reason {color:#ffe3a0;}
+@media(max-width:600px) {
+    .louvor-reuse-entry>a,.louvor-reuse-form>button,.louvor-reuse-confirm>button,.louvor-reuse-page .louvor-hub-header>a {width:100%;}
+    .louvor-reuse-form p {flex-basis:100%;}
+    .louvor-reuse-count {padding:10px;}
+}
+@media(max-width:360px) {
+    .louvor-reuse-row {grid-template-columns:minmax(0,1fr);}
+    .louvor-reuse-status {justify-self:start;}
+}

@@ -1,7 +1,7 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
-from . import agenda_views, event_coordination
+from . import agenda_views, event_coordination, event_reuse
 from . import member_views
 from . import music_views
 from . import account_views
@@ -81,6 +81,12 @@ urlpatterns = [
         "agenda/<int:pk>/",
         agenda_views.event_detail,
         name="event_detail"
+    ),
+
+    path(
+        "agenda/<int:pk>/reaproveitar/<str:mode>/",
+        event_reuse.event_reuse,
+        name="event_reuse"
     ),
 
     path(

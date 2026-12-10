@@ -1,0 +1,53 @@
+{% extends "painel/base.html" %}
+{% block title %}Reaproveitar {% if is_scale %}escala{% else %}repertório{% endif %} | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-reuse-page">
+    <header class="louvor-hub-header">
+        <div class="louvor-hub-title">
+            <p class="eyebrow">RASCUNHO · REAPROVEITAR PROGRAMAÇÃO</p>
+            <h1>Reaproveitar {% if is_scale %}escala{% else %}repertório{% endif %}</h1>
+            <p class="muted">Destino: {{ event.title }} · {{ event.start_at|date:"d/m/Y H:i" }}</p>
+            <p class="muted">{{ event.team_names }}</p>
+        </div>
+        {% if is_scale %}<a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Voltar à escala</a>{% else %}<a class="secondary-button" href="{% url 'painel:repertoire' event.pk %}">Voltar ao repertório</a>{% endif %}
+    </header>
+    <section class="louvor-hub-panel louvor-reuse-panel" aria-label="Selecionar origem">
+        <h2>Escolher evento anterior</h2>
+        <p class="muted">{% if is_scale %}Somente as equipes que você gerencia e que participam deste evento serão consideradas. As confirmações serão reiniciadas como pendentes.{% else %}As músicas da biblioteca desta igreja serão adicionadas na ordem de origem, mantendo os tons registrados.{% endif %} Nenhum item existente será substituído. O evento continuará como rascunho.</p>
+        {% if has_sources %}
+        <form method="get" class="louvor-reuse-form">
+            {{ form.as_p }}
+            <button class="action" type="submit">Visualizar itens</button>
+        </form>
+        {% else %}<p class="louvor-reuse-empty">Nenhum evento anterior disponível para reaproveitamento.</p>{% endif %}
+    </section>
+    {% if source %}
+    <section class="louvor-hub-panel louvor-reuse-panel" aria-label="{% if applied %}Resultado da cópia{% else %}Prévia da cópia{% endif %}">
+        <div class="louvor-hub-section-heading"><h2>{% if applied %}Cópia concluída{% else %}Prévia da cópia{% endif %}</h2><span class="muted">{{ source.title }} · {{ source.start_at|date:"d/m/Y" }}</span></div>
+        <div class="louvor-reuse-stats">
+            <div class="louvor-reuse-count"><strong>{{ eligible_count }}</strong><span>{% if applied %}Copiados{% else %}Disponíveis para copiar{% endif %}</span></div>
+            <div class="louvor-reuse-count louvor-reuse-count--skipped"><strong>{{ skipped_count }}</strong><span>{% if applied %}Ignorados{% else %}Não serão copiados{% endif %}</span></div>
+        </div>
+        <ul class="louvor-reuse-list">
+            {% for row in rows %}
+            <li class="louvor-reuse-row">
+                <div><strong>{{ row.title }}</strong><span class="muted">{{ row.detail }}</span>{% if row.reason %}<span class="louvor-reuse-reason">{{ row.reason }}</span>{% endif %}</div>
+                <span class="louvor-reuse-status {% if row.eligible %}is-ready{% else %}is-skipped{% endif %}">{% if row.eligible %}{% if applied %}Copiado{% else %}Disponível{% endif %}{% else %}Ignorado{% endif %}</span>
+            </li>
+            {% empty %}<li class="louvor-reuse-empty">Nenhum item compatível encontrado na origem.</li>{% endfor %}
+        </ul>
+        {% if not applied and eligible_count %}
+        <form method="post" class="louvor-reuse-confirm">
+            {% csrf_token %}
+            <input type="hidden" name="source" value="{{ source.pk }}">
+            <p class="muted">Os itens serão validados novamente ao copiar. Observações antigas não serão reutilizadas. Nenhum aviso será enviado até a publicação.</p>
+            <button class="action" type="submit">Copiar itens disponíveis</button>
+        </form>
+        {% elif applied %}
+        <p class="muted" role="status">{{ eligible_count }} item(ns) copiado(s). O evento permanece em rascunho. Revise a programação antes de publicar.</p>
+        <div class="louvor-reuse-entry">{% if is_scale %}<a class="action" href="{% url 'painel:event_detail' event.pk %}">Revisar escala</a>{% else %}<a class="action" href="{% url 'painel:repertoire' event.pk %}">Revisar repertório</a>{% endif %}</div>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

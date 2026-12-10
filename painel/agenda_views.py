@@ -20,6 +20,7 @@ from escalas.publication import (
 from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
+from .event_reuse import can_reuse
 from .agenda_forms import AssignmentForm, EventForm
 from .list_pagination import pagination_context
 from .event_presentation import role_icon
@@ -212,6 +213,7 @@ def event_detail(request, pk):
         "show_assignment_form": request.GET.get("adicionar") == "1",
         "can_manage": can_manage,
         "can_manage_assignments": can_manage_assignments,
+        "can_reuse_programming": can_reuse(event, can_manage_assignments),
         "management_view": management_view,
         "roster_count": len(assignments),
         "coordination": coordination,

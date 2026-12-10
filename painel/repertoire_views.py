@@ -14,6 +14,7 @@ from musicas.permissions import library_for
 from musicas.models import EventSong
 from notificacoes.services import notify_repertoire
 
+from .event_reuse import can_reuse
 from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
 
 
@@ -87,6 +88,7 @@ def repertoire(request, event_pk):
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
+        "can_reuse_programming": can_reuse(event, can_manage),
         "management_view": can_manage,
         "can_edit_event": event.status == Event.Status.SCHEDULED and can_manage_team(request.user, event.team),
         "new_song_team": new_song_team,

@@ -45,3 +45,26 @@ class EventUpdateNotice(models.Model):
         indexes = [models.Index(fields=["recipient", "read_at", "-created_at"], name="notice_recipient_read_idx")]
         verbose_name = "Aviso de atualização"
         verbose_name_plural = "Avisos de atualização"
+
+
+class PushSubscription(models.Model):
+    """Private device subscription; never display endpoint or keys in the UI."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="louvor_push_subscriptions")
+    endpoint_hash = models.CharField(max_length=64, unique=True)
+    endpoint = models.URLField(max_length=2048)
+    p256dh = models.CharField(max_length=100)
+    auth = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+    next_attempt_at = models.DateTimeField(null=True, blank=True)
+
+
+class PushDelivery(models.Model):
+    subscription = models.ForeignKey(PushSubscription, on_delete=models.CASCADE,
+                                     related_name="deliveries")
+    notice_key = models.CharField(max_length=128)
+    delivered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["subscription", "notice_key"],
+                                               name="unique_push_delivery")]

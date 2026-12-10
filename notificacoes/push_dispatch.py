@@ -1,0 +1,118 @@
+"""Batch delivery outside HTTP requests. No personal data in notification payloads."""
+import json
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from equipe.permissions import teams_for
+from escalas.models import EventAssignment
+from escalas.publication import own_future_assignments
+from .models import PushDelivery, PushSubscription
+from .push_config import config, decode_key, public_key, push_enabled, validate_endpoint
+from .views import visible_updates
+
+
+class PushFailure(Exception):
+    def __init__(self, status=None):
+        self.status = status
+        super().__init__("Web Push não aceito pelo provedor.")
+
+
+def sender_ready():
+    if not push_enabled():
+        return False
+    try:
+        private = decode_key(config("LOUVOR_VAPID_PRIVATE_KEY"), 32)
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        key = ec.derive_private_key(int.from_bytes(private, "big"), ec.SECP256R1())
+        actual = key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+        return actual == decode_key(public_key(), 65) and config("LOUVOR_VAPID_SUBJECT").startswith("mailto:")
+    except (ValueError, ImportError):
+        return False
+
+
+def send_payload(subscription, payload):
+    import requests
+    from pywebpush import webpush, WebPushException
+
+    class SafeSession(requests.Session):
+        def request(self, method, url, *args, **kwargs):
+            validate_endpoint(url)
+            kwargs["allow_redirects"] = False
+            return super().request(method, url, *args, **kwargs)
+
+    try:
+        with SafeSession() as session:
+            session.trust_env = False
+            response = webpush(
+                subscription_info={"endpoint": validate_endpoint(subscription.endpoint),
+                                   "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth}},
+                data=json.dumps(payload, ensure_ascii=False),
+                vapid_private_key=config("LOUVOR_VAPID_PRIVATE_KEY"),
+                vapid_claims={"sub": config("LOUVOR_VAPID_SUBJECT")},
+                requests_session=session, timeout=8, ttl=3600,
+            )
+        if not 200 <= response.status_code < 300:
+            raise PushFailure(response.status_code)
+    except WebPushException as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        raise PushFailure(status) from None
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        raise PushFailure() from None
+
+
+def pending_keys(subscription, now):
+    user = subscription.user
+    assignments = own_future_assignments(user).exclude(status=EventAssignment.Status.DECLINED)
+    updates = visible_updates(user).filter(read_at__isnull=True, created_at__gte=subscription.created_at)
+    seen = set(subscription.deliveries.values_list("notice_key", flat=True))
+    # Include currently unread, upcoming assignments, even when a draft was created earlier.
+    notices = {f"a:{pk}" for pk in assignments.filter(notice_read__isnull=True).values_list("pk", flat=True)}
+    notices.update(f"n:{pk}" for pk in updates.values_list("pk", flat=True))
+    reminders = {f"r:{event_id}:{int(start.timestamp())}"
+                 for event_id, start in assignments.filter(event__start_at__lte=now+timedelta(hours=24))
+                 .order_by().values_list("event_id", "event__start_at").distinct()}
+    return notices-seen, reminders-seen
+
+
+@transaction.atomic
+def dispatch_device(pk, *, test=False):
+    sub = PushSubscription.objects.select_for_update(of=("self",)).select_related("user").filter(pk=pk).first()
+    if not sub or not sub.user.is_active or not teams_for(sub.user).exists():
+        return "skipped"
+    now = timezone.now()
+    if not test and sub.next_attempt_at and sub.next_attempt_at > now:
+        return "skipped"
+    if test:
+        notices, reminders = set(), set()
+        message = "Notificações ativadas neste aparelho."
+    else:
+        notices, reminders = pending_keys(sub, now)
+        if not notices and not reminders:
+            return "skipped"
+        if reminders and notices:
+            message = "Você tem novos avisos e um compromisso nas próximas 24 horas. Confira o aplicativo."
+        elif reminders:
+            message = "Você tem um compromisso nas próximas 24 horas. Confira sua escala e o repertório."
+        else:
+            message = "Você tem novas escalações ou alterações na programação. Confira seus avisos."
+    try:
+        send_payload(sub, {"title": "Louvor APP", "body": message,
+                           "kind": "test" if test else "updates"})
+    except PushFailure as exc:
+        if exc.status in {404, 410}:
+            sub.delete()
+            return "expired"
+        sub.next_attempt_at = now + timedelta(minutes=15)
+        sub.save(update_fields=["next_attempt_at"])
+        return "failed"
+    if sub.next_attempt_at:
+        sub.next_attempt_at = None
+        sub.save(update_fields=["next_attempt_at"])
+    if not test:
+        PushDelivery.objects.bulk_create([
+            PushDelivery(subscription=sub, notice_key=key) for key in sorted(notices | reminders)
+        ], ignore_conflicts=True, batch_size=200)
+    return "sent"

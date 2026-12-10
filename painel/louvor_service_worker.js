@@ -26,3 +26,25 @@ self.addEventListener("fetch", event => {
         headers: {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'", "Referrer-Policy": "no-referrer"}
     })));
 });
+
+// Web Push: generic notifications only, no private information or cached pages.
+self.addEventListener("push", event => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (_) {}
+    if (!payload || typeof payload !== "object") payload = {};
+    const body = typeof payload.body === "string" ? payload.body.slice(0, 240) : "Você tem novos avisos no Louvor APP.";
+    event.waitUntil(self.registration.showNotification("Louvor APP", {
+        body, tag: payload.kind === "test" ? "louvor-test" : "louvor-updates",
+        icon: "/static/painel/pwa/icon-192.png", badge: "/static/painel/pwa/icon-192.png"
+    }));
+});
+self.addEventListener("notificationclick", event => {
+    event.notification.close();
+    const target = new URL("/notificacoes/", self.location.origin).href;
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+        const existing = windows.find(client => client.url === target);
+        if (existing && "focus" in existing) return existing.focus();
+        return self.clients.openWindow(target);
+    })());
+});

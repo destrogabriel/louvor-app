@@ -19,6 +19,7 @@ from . import member_lifecycle_views
 from . import event_lifecycle_views
 from . import recurring_views
 from notificacoes import views as notification_views
+from notificacoes import push_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -241,6 +242,7 @@ urlpatterns = [
         name="notification_list"
     ),
 
+    path("notificacoes/push/", push_views.push_device, name="push_device"),
     path(
         "notificacoes/<int:pk>/ler/",
         notification_views.notification_read,

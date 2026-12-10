@@ -1,14 +1,18 @@
 {% if page_obj.paginator.num_pages > 1 %}
-<nav class="louvor-list-pagination" aria-label="Paginação dos resultados">
-    {% if page_obj.has_previous %}
-        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page=1" aria-label="Primeira página">«</a>
-        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">‹ Anterior</a>
-    {% endif %}
-    <span class="louvor-page-number" aria-current="page">{{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}
-        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Próxima ›</a>
-        <a class="secondary-button" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}" aria-label="Última página">»</a>
-    {% endif %}
-</nav>
-<p class="muted louvor-result-summary">Exibindo {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }} resultados.</p>
+<div class="louvor-pagination-block">
+    <nav class="louvor-list-pagination" aria-label="Paginação dos resultados">
+        {% if page_obj.has_previous %}
+        <a class="louvor-pagination-link" rel="prev" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"> <span aria-hidden="true">‹</span> Anterior</a>
+        {% else %}
+        <span class="louvor-pagination-link is-disabled" aria-disabled="true"><span aria-hidden="true">‹</span> Anterior</span>
+        {% endif %}
+        <span class="louvor-page-number" aria-current="page" aria-label="Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}">{{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a class="louvor-pagination-link" rel="next" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Próxima <span aria-hidden="true">›</span></a>
+        {% else %}
+        <span class="louvor-pagination-link is-disabled" aria-disabled="true">Próxima <span aria-hidden="true">›</span></span>
+        {% endif %}
+    </nav>
+    <p class="muted louvor-result-summary">Exibindo {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }} resultados.</p>
+</div>
 {% endif %}

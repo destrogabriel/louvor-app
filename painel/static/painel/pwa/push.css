@@ -1,0 +1,7 @@
+.app-content .louvor-push-control {box-sizing:border-box; width:100%; min-width:0; margin:18px 0; padding:16px; overflow-wrap:anywhere;}
+.louvor-push-control h2 {font-size:1.1rem; margin:0 0 8px;}
+.louvor-push-control form {display:flex;flex-wrap:wrap;gap:8px; margin-top:10px;}
+.louvor-push-control button {box-sizing:border-box; min-height:44px; white-space:normal;}
+.louvor-push-control [hidden] {display:none!important;}
+.louvor-push-control button:disabled {opacity:.6; cursor:not-allowed;}
+@media(max-width:767px) {.louvor-push-control form button {width:100%;justify-content:center;}}

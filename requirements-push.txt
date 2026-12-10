@@ -1,0 +1,2 @@
+# Only needed on the machine executing the sender and generating VAPID keys.
+pywebpush==2.5.0

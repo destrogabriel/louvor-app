@@ -11,6 +11,7 @@ from escalas.models import EventAssignment
 from escalas.publication import own_future_assignments, visible_events_for
 
 from .models import AssignmentNoticeRead, EventUpdateNotice
+from .push_config import push_enabled, public_key
 
 
 def visible_assignments(user):
@@ -55,11 +56,17 @@ def notification_list(request):
     page_obj = Paginator(notices, 20).get_page(request.GET.get("page"))
     updates = visible_updates(request.user).select_related("event__team")
     update_page = Paginator(updates, 20).get_page(request.GET.get("updates_page"))
+    unread_count = stats["unread"] + updates.filter(read_at__isnull=True).count()
+    # Reuse this count in the shell for this request only. Never persist it
+    # across users or requests.
+    request._louvor_unread_count = unread_count
     return render(request, "painel/notifications.html", {
         "page_obj": page_obj,
-        "unread_count": stats["unread"] + updates.filter(read_at__isnull=True).count(),
+        "unread_count": unread_count,
         "update_page": update_page,
         "pending_count": stats["pending"],
+        "push_enabled": push_enabled(),
+        "push_public_key": public_key() if push_enabled() else "",
     })
 
 

@@ -263,6 +263,9 @@ class IntegratedEventTests(TestCase):
         self.client.force_login(self.base_leader)
         url = reverse("painel:event_detail", args=[self.event.pk])
         response = self.client.get(url)
+        self.assertNotContains(response, 'id="louvor-member-functions"')
+        response = self.client.get(url, {"equipe": self.base.pk})
+        self.assertEqual(response.status_code, 200)
         form = response.context["form"]
         self.assertFalse(form.fields["function"].queryset.exists())
         self.assertEqual(form.member_functions[str(self.base_member.pk)], [[str(self.fn2.pk), self.fn2.name]])

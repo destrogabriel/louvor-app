@@ -25,7 +25,16 @@ def song_list(request):
 
     search = request.GET.get("q", "").strip()
 
-    managed_teams = list(teams_for(request.user, leaders_only=True).select_related("church"))
+    managed_teams = list(
+        teams_for(request.user, leaders_only=True).select_related("church")
+        .order_by("church__name", "church_id", "name", "pk")
+    )
+    # The legacy Song.team relation still records the origin/authority of a
+    # song. Offer one authorized creation link per church, not per team.
+    library_by_church = {}
+    for team in managed_teams:
+        library_by_church.setdefault(team.church_id, team)
+    library_choices = list(library_by_church.values())
     managed_ids = [team.pk for team in managed_teams]
     managed_church_ids = {team.church_id for team in managed_teams}
     songs = library_for(request.user)
@@ -42,6 +51,7 @@ def song_list(request):
         "songs": songs,
         "search": search,
         "managed_teams": managed_teams,
+        "library_choices": library_choices,
         "managed_ids": managed_ids,
         "managed_church_ids": managed_church_ids,
     })

@@ -1,0 +1,32 @@
+{% if library_choices %}
+    <div class="louvor-team-picker">
+        {% if library_choices|length == 1 %}
+            <a class="action louvor-team-picker-trigger" href="{% url 'painel:song_create' library_choices.0.pk %}">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Nova música
+            </a>
+        {% else %}
+            <details class="louvor-team-picker-details">
+                <summary class="action louvor-team-picker-trigger">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                    Nova música
+                    <svg class="louvor-team-picker-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="louvor-team-picker-panel">
+                    <p class="louvor-team-picker-label">Selecione a igreja</p>
+                    <ul class="louvor-team-picker-list">
+                        {% for team in library_choices %}
+                            <li>
+                                <a class="louvor-team-picker-option" href="{% url 'painel:song_create' team.pk %}">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6m-3-3h6M5 13l7-5 7 5v9H5zM10 22v-5h4v5"/></svg>
+                                    <span>{{ team.church.name }}</span>
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </details>
+        {% endif %}
+    </div>
+{% endif %}

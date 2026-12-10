@@ -1,0 +1,12 @@
+{% load static %}
+<section class="louvor-push-control team-card" data-louvor-push data-url="{% url 'painel:push_device' %}" data-public-key="{{ push_public_key }}" aria-labelledby="louvor-push-title">
+    <h2 id="louvor-push-title">Notificações no aparelho</h2>
+    <p class="muted">Receba avisos de escala, alterações e lembretes, mesmo com o aplicativo fechado, quando o envio estiver configurado. Você pode desativar a qualquer momento.</p>
+    <p class="muted" data-push-status role="status" aria-live="polite">Verificando suporte...</p>
+    <form data-push-form>{% csrf_token %}
+        <button type="button" class="action" data-push-enable disabled>Ativar notificações</button>
+        <button type="button" class="secondary-button" data-push-disable hidden>Desativar neste aparelho</button>
+    </form>
+</section>
+<link rel="stylesheet" href="{% static 'painel/pwa/push.css' %}">
+<script src="{% static 'painel/pwa/push.js' %}" defer></script>

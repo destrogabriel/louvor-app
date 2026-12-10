@@ -3,10 +3,13 @@
 {% block title %}Notificações | Louvor APP{% endblock %}
 
 {% block content %}
+{% load static %}
 <main class="container">
     <p class="eyebrow">MEUS COMPROMISSOS</p>
     <h1>Notificações</h1>
     <p class="muted">Acompanhe suas escalações, confirmações e mudanças na programação.</p>
+
+    {% if push_enabled %}{% include "painel/push_control.html" %}{% endif %}
 
     <section class="notice-summary" aria-label="Resumo de notificações">
         <div class="team-card notice-stat">

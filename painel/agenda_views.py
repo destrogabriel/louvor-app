@@ -3,10 +3,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from equipe.models import TeamMember
@@ -21,6 +22,9 @@ from notificacoes.services import notify_assigned, notify_removal
 
 from .agenda_forms import AssignmentForm, EventForm
 from .list_pagination import pagination_context
+from .event_presentation import role_icon
+from .repertoire_views import event_items
+from usuarios.models import MemberProfilePhoto
 
 
 @login_required
@@ -96,17 +100,20 @@ def event_form(request, pk=None):
     })
 
 
+@never_cache
 @login_required
 @transaction.atomic
 def event_detail(request, pk):
-    # General calendar readers may see published event information, not
-    # private team rosters. POST retains the original participant scope.
+    # GET: published events in the same church, plus existing authorized
+    # management/history access. POST retains the original participant scope.
     if request.method == "POST":
         events = visible_events_for(request.user).select_related("team").select_for_update(of=("self",))
     else:
-        events = readable_events_for(request.user).select_related("team")
+        events = readable_events_for(request.user).select_related("team__church").prefetch_related("additional_teams")
     event = get_object_or_404(events, pk=pk)
-    can_view_scale = visible_events_for(request.user).filter(pk=event.pk).exists()
+    # The GET queryset already authorizes reading the event. This does not
+    # grant any management rights; draft and foreign-church checks stay above.
+    can_view_scale = True
 
     can_manage = (
         can_manage_team(request.user, event.team)
@@ -136,15 +143,34 @@ def event_detail(request, pk):
     elif request.method == "POST":
         raise PermissionDenied
 
-    assignments = list(valid_assignments(event.assignments.all()).select_related(
+    management_view = can_manage or can_manage_assignments
+    assignments_qs = valid_assignments(event.assignments.all()).select_related(
         "member__user", "member__team", "function"
-    ).order_by("function__name", "pk")) if can_view_scale else []
+    ).order_by("function__name", "pk")
+    if not management_view:
+        # Show the current roster, not refusals, private notes or inactive links.
+        assignments_qs = assignments_qs.filter(
+            member__is_active=True, member__user__is_active=True,
+            member__team__is_active=True,
+        ).exclude(status=EventAssignment.Status.DECLINED).annotate(
+            has_profile_photo=Exists(MemberProfilePhoto.objects.filter(
+                user_id=OuterRef("member__user_id")
+            ))
+        )
+    assignments = list(assignments_qs)
+    by_team = {}
+    for assignment in assignments:
+        assignment.role_icon = role_icon(assignment.function)
+        if not management_view:
+            # Never use a private username as the public display-name fallback.
+            assignment.public_name = assignment.member.user.get_full_name().strip() or "Integrante"
+        by_team.setdefault(assignment.member.team_id, []).append(assignment)
     managed_ids = set(assignment_teams.values_list("pk", flat=True)) if can_manage_assignments else set()
     groups = [{
         "team": team,
-        "assignments": [a for a in assignments if a.member.team_id == team.pk],
+        "assignments": by_team.get(team.pk, []),
         "can_manage": team.pk in managed_ids,
-    } for team in event.participating_teams] if can_view_scale else []
+    } for team in event.participating_teams if management_view or team.is_active]
     return render(request, "painel/event_detail.html", {
         "event": event,
         "groups": groups,
@@ -152,6 +178,9 @@ def event_detail(request, pk):
         "form": form,
         "can_manage": can_manage,
         "can_manage_assignments": can_manage_assignments,
+        "management_view": management_view,
+        "roster_count": len(assignments),
+        "repertoire_items": list(event_items(event)) if not management_view else [],
     })
 
 

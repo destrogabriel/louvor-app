@@ -80,7 +80,7 @@ def repertoire(request, event_pk):
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
-        "can_view_scale": visible_events_for(request.user).filter(pk=event.pk).exists(),
+        "can_view_scale": True,  # same authorized read scope as event details
         "available_songs": (
             form.fields["song"].queryset.exists() if form is not None else False
         ),

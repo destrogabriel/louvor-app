@@ -9,7 +9,7 @@
         <div>
             <h1>{{ event.title }}</h1>
             <p class="muted">{{ event.team_names }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
-            <p class="muted">{{ event.get_status_display }} · {% if event.is_published %}Publicado{% else %}Rascunho{% endif %}</p>
+            {% if can_manage or event.status == "CANCELLED" %}<p class="muted">{{ event.get_status_display }} · {% if event.is_published %}Publicado{% else %}Rascunho{% endif %}</p>{% endif %}
         </div>
         <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">{% if can_view_scale %}Ver escala{% else %}Ver evento{% endif %}</a>
     </div>

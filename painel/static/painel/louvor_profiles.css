@@ -167,3 +167,75 @@ html[data-louvor-theme="light"] .ministry-skill-team {background:#d1fae5;color:#
     .app-shell > .sidebar .side-heading {display:block;}
     .app-shell > .sidebar > .side-footer > p {display:block;}
 }
+
+/* V1.1.3: consultation-only event layout and function icons. */
+.louvor-event-read {--event-panel:var(--surface,#1e293b);--event-ink:var(--text,#f8fafc);--event-muted:var(--muted,#94a3b8);--event-border:var(--border,#334155);color:var(--event-ink);min-width:0;overflow-wrap:anywhere;}
+.louvor-event-read *, .louvor-event-manage .louvor-role-icon {box-sizing:border-box;}
+.louvor-event-read .louvor-event-summary {display:grid;gap:10px;padding:clamp(16px,3vw,28px);border:1px solid #6366f1;border-radius:18px;background:linear-gradient(135deg,#312e81,#1e293b);color:#f8fafc;min-width:0;}
+.louvor-event-read .louvor-event-summary :is(h1,p) {margin:0;line-height:1.4;}
+.louvor-event-read .louvor-event-summary h1 {font-size:clamp(1.5rem,4vw,2.1rem);}
+.louvor-event-read .louvor-event-summary .eyebrow {color:#c7d2fe;font-size:.77rem;}
+.louvor-event-church {color:#e0e7ff;font-size:.95rem;}
+.louvor-event-meta {display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;min-width:0;font-size:.95rem;}
+.louvor-event-meta span {display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
+.louvor-event-meta svg {width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#c7d2fe;}
+.louvor-event-cancelled {border:1px solid #fca5a5;border-radius:10px;background:#7f1d1d;color:#fff;padding:10px;}
+.louvor-event-jumps {display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 26px;}
+.louvor-event-read .louvor-event-button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;border-radius:12px;padding:10px 16px;text-align:center;text-decoration:none;font-size:.92rem;font-weight:700;line-height:1.4;background:linear-gradient(135deg,#6d28d9,#4338ca);border:1px solid #6366f1;color:#fff;}
+.louvor-event-read .louvor-event-button--neutral {background:#1d4ed8;border-color:#3b82f6;}
+.louvor-event-read .louvor-event-button:hover {filter:brightness(1.08);}
+.louvor-event-read :is(a,summary):focus-visible {outline:2px solid var(--primary,#818cf8);outline-offset:3px;}
+.louvor-event-section {margin:24px 0;scroll-margin-top:16px;min-width:0;}
+.louvor-event-section h2 {margin:0 0 12px;font-size:1.25rem;line-height:1.35;}
+.louvor-event-roster {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start;gap:14px;min-width:0;}
+.louvor-event-group,.louvor-event-songs,.louvor-event-empty-panel {min-width:0;max-width:100%;background:var(--event-panel);border:1px solid var(--event-border);border-radius:16px;}
+.louvor-event-group summary {display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer;min-height:52px;padding:14px 16px;font-weight:700;list-style:none;overflow-wrap:anywhere;}
+.louvor-event-group summary::-webkit-details-marker {display:none;}
+.louvor-event-group summary::after {content:"";width:8px;height:8px;border-right:2px solid var(--event-muted);border-bottom:2px solid var(--event-muted);transform:rotate(45deg);flex:none;}
+.louvor-event-group[open] summary::after {transform:rotate(225deg);}
+.louvor-event-group summary>span:first-child {min-width:0;flex:1;}
+.louvor-event-group-count {font-size:.78rem;font-weight:500;color:var(--event-muted);flex:none;}
+.louvor-event-rows,.louvor-event-songs {list-style:none;padding:0;margin:0;}
+.louvor-event-person,.louvor-event-songs li {display:flex;align-items:center;gap:12px;min-width:0;padding:12px 16px;border-top:1px solid var(--event-border);}
+.louvor-event-songs li:first-child {border-top:0;}
+.louvor-event-person-name,.louvor-event-song-info {display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere;}
+.louvor-event-person-name strong,.louvor-event-song-info strong {font-size:.98rem;line-height:1.35;}
+.louvor-event-person-name span,.louvor-event-song-info span {font-size:.85rem;color:var(--event-muted);line-height:1.4;}
+.louvor-event-photo {width:36px;height:36px;object-fit:cover;border-radius:50%;flex:none;border:1px solid var(--event-border);}
+.louvor-event-empty {color:var(--event-muted);padding:14px 16px;margin:0;font-size:.95rem;}
+.louvor-event-order {color:var(--event-muted);font-size:.85rem;font-variant-numeric:tabular-nums;flex:none;}
+.louvor-event-key {flex:none;max-width:44%;border-radius:8px;background:#312e81;color:#e0e7ff;padding:5px 8px;font-size:.82rem;line-height:1.4;overflow-wrap:anywhere;}
+.louvor-event-full-repertoire {margin-top:12px;}
+.louvor-role-icon {display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:12px;color:#e0e7ff;background:#312e81;border:1px solid #6366f1;}
+.louvor-role-icon svg {width:25px;height:25px;display:block;flex:none;}
+.louvor-role-icon--voice {color:#fce7f3;background:#831843;border-color:#be185d;}
+.louvor-role-icon--minister {color:#fef3c7;background:#78350f;border-color:#b45309;}
+.louvor-role-icon--technical {color:#ccfbf1;background:#134e4a;border-color:#0f766e;}
+.louvor-role-icon--other {color:#f1f5f9;background:#334155;border-color:#64748b;}
+html[data-louvor-theme="light"] .louvor-event-read .louvor-event-summary {background:linear-gradient(135deg,#e0e7ff,#f5f3ff);color:#172554;border-color:#a5b4fc;}
+html[data-louvor-theme="light"] .louvor-event-read .louvor-event-summary .eyebrow,html[data-louvor-theme="light"] .louvor-event-church,html[data-louvor-theme="light"] .louvor-event-meta svg {color:#3730a3;}
+html[data-louvor-theme="light"] .louvor-event-key,html[data-louvor-theme="light"] .louvor-role-icon {background:#e0e7ff;color:#3730a3;border-color:#a5b4fc;}
+html[data-louvor-theme="light"] .louvor-role-icon--voice {background:#fce7f3;color:#9d174d;border-color:#f9a8d4;}
+html[data-louvor-theme="light"] .louvor-role-icon--minister {background:#fef3c7;color:#92400e;border-color:#fcd34d;}
+html[data-louvor-theme="light"] .louvor-role-icon--technical {background:#ccfbf1;color:#115e59;border-color:#5eead4;}
+html[data-louvor-theme="light"] .louvor-role-icon--other {background:#e2e8f0;color:#334155;border-color:#94a3b8;}
+@media(max-width:767px) {
+    .louvor-event-read .louvor-event-summary {padding:16px;}
+    .louvor-event-meta {display:grid;gap:10px;grid-template-columns:minmax(0,1fr);}
+    .louvor-event-roster {grid-template-columns:minmax(0,1fr);gap:10px;}
+    .louvor-event-jumps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:20px;}
+    .louvor-event-read .louvor-event-button {padding:10px 8px;}
+    .louvor-event-full-repertoire {width:100%;}
+    .louvor-event-person,.louvor-event-songs li {gap:10px;padding:11px 12px;}
+    .louvor-event-group summary {padding:12px;}
+    .louvor-event-section {margin:22px 0;}
+    .louvor-event-read .louvor-role-icon {width:40px;height:40px;}
+    .louvor-event-read .louvor-role-icon svg {width:23px;height:23px;}
+}
+@media(max-width:360px) {
+    .louvor-event-count-label {display:none;}
+    .louvor-event-photo {width:30px;height:30px;}
+    .louvor-event-songs li {flex-wrap:wrap;}
+    .louvor-event-song-info {flex-basis:calc(100% - 42px);}
+    .louvor-event-key {margin-left:24px;max-width:calc(100% - 24px);}
+}

@@ -20,7 +20,7 @@ class MemberExperienceTests(TestCase):
         cls.leader = users.create_user(username="leader_experience")
         cls.unlinked = users.create_user(username="unlinked_experience")
         cls.inactive = users.create_user(username="inactive_experience")
-        cls.other = users.create_user(username="private_roster_member")
+        cls.other = users.create_user(username="private_roster_member", first_name="Bruno", last_name="Vocal", email="bruno@example.test")
         cls.admin = users.create_superuser(username="admin_experience", password="Test-only-873!")
         church = Church.objects.create(name="Igreja de teste")
         other_church = Church.objects.create(name="Igreja privada")
@@ -90,14 +90,23 @@ class MemberExperienceTests(TestCase):
         url = self.url("event_detail", self.event.pk)
         response = self.client.get(url)
         self.assertContains(response, self.event.title)
-        self.assertFalse(response.context["can_view_scale"])
-        self.assertEqual(response.context["groups"], [])
+        self.assertTrue(response.context["can_view_scale"])
+        self.assertFalse(response.context["management_view"])
+        self.assertContains(response, "Bruno Vocal")
+        self.assertContains(response, "louvor-role-icon--voice")
+        self.assertContains(response, self.song.title)
+        self.assertNotContains(response, "Programação publicada")
+        self.assertNotContains(response, "Adicionar integrante")
+        self.assertNotContains(response, "Coordenação:")
+        self.assertNotContains(response, self.other.email)
+        self.assertNotContains(response, "assignment-status")
         self.assertNotContains(response, self.other.username)
         self.assertNotContains(response, self.event.notes)
         self.assertEqual(self.client.post(url).status_code, 404)
         response = self.client.get(self.url("repertoire", self.event.pk))
         self.assertContains(response, self.song.title)
         self.assertFalse(response.context["can_manage"])
+        self.assertTrue(response.context["can_view_scale"])
         self.assertEqual(self.client.post(self.url("repertoire_remove", self.event.pk, self.item.pk)).status_code, 404)
         self.assertTrue(EventSong.objects.filter(pk=self.item.pk).exists())
         for event in (self.draft, self.foreign, self.cancelled):
@@ -133,3 +142,56 @@ class MemberExperienceTests(TestCase):
             self.assertNotContains(self.client.get(self.url("song_list")), self.song.title)
             self.assertEqual(self.client.get(self.url("event_detail", self.event.pk)).status_code, 404)
             self.assertContains(self.client.get(self.url("dashboard")), "Você ainda não está vinculado")
+
+    def test_read_only_roster_hides_declines_and_invalid_church_links(self):
+        from usuarios.models import MemberProfilePhoto
+        fn = MinistryFunction.objects.create(name="Bateria leitura", category=MinistryFunction.Category.INSTRUMENT)
+        declined = get_user_model().objects.create_user(username="declined_hidden", first_name="Pessoa recusada")
+        declined_link = TeamMember.objects.create(user=declined, team=self.vocal)
+        declined_link.functions.add(fn)
+        EventAssignment.objects.create(event=self.event, member=declined_link, function=fn, status=EventAssignment.Status.DECLINED)
+        foreign = get_user_model().objects.create_user(username="foreign_hidden", first_name="Pessoa de outra igreja")
+        foreign_link = TeamMember.objects.create(user=foreign, team=self.other_team)
+        foreign_link.functions.add(fn)
+        # Legacy invalid write; model full_clean is intentionally bypassed here.
+        EventAssignment.objects.create(event=self.event, member=foreign_link, function=fn)
+        EventSong.objects.create(event=self.event, song=self.private_song, position=2)
+        MemberProfilePhoto.objects.create(user=self.other, image=b"fake-photo-for-presence-test")
+        self.client.force_login(self.member)
+        response = self.client.get(self.url("event_detail", self.event.pk))
+        self.assertContains(response, "Bruno Vocal")
+        self.assertContains(response, self.url("member_profile_photo", self.other.pk))
+        self.assertNotContains(response, "Pessoa recusada")
+        self.assertNotContains(response, "Pessoa de outra igreja")
+        self.assertNotContains(response, self.private_song.title)
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_empty_event_has_clear_preparation_message(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.url("event_detail", self.own_event.pk))
+        self.assertContains(response, "Escala em preparação.")
+        self.assertContains(response, "Repertório em preparação.")
+        self.assertFalse(response.context["management_view"])
+
+    def test_manager_keeps_edit_controls_only_on_managed_event(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.url("event_detail", self.own_event.pk))
+        self.assertTrue(response.context["management_view"])
+        self.assertContains(response, "Adicionar integrante")
+        self.assertContains(response, "Editar evento")
+        response = self.client.get(self.url("event_detail", self.event.pk))
+        self.assertFalse(response.context["management_view"])
+        self.assertNotContains(response, "Adicionar integrante")
+        self.assertEqual(self.client.post(self.url("event_detail", self.event.pk)).status_code, 404)
+
+    def test_role_icons_respect_category_and_normalized_names(self):
+        from types import SimpleNamespace
+        from painel.event_presentation import role_icon
+        for name, category, expected in (
+            ("Bateria", "INSTRUMENT", "drums"), ("Violão", "INSTRUMENT", "acoustic"),
+            ("Contra Baixo", "INSTRUMENT", "bass"), ("Guitarra", "INSTRUMENT", "electric"),
+            ("Órgão", "INSTRUMENT", "keys"), ("Tenor", "VOCAL", "voice"),
+            ("Ministro", "MINISTRY", "minister"), ("Som", "TECHNICAL", "technical"),
+            ("Flauta", "INSTRUMENT", "instrument"), ("Apoio", "OTHER", "other"),
+        ):
+            self.assertEqual(role_icon(SimpleNamespace(name=name, category=category)), expected)

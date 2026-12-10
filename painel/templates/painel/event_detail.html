@@ -5,7 +5,10 @@
 
 {% block content %}
 
-<main class="container">
+{% if not management_view %}
+    {% include "painel/event_read.html" %}
+{% else %}
+<main class="container louvor-event-manage">
 
     <p class="eyebrow">AGENDA / EVENTO</p>
 
@@ -87,9 +90,7 @@
 
         <article class="assignment-card">
 
-            <div class="team-avatar">
-                {{ assignment.member.user.username|first|upper }}
-            </div>
+            {% include "painel/function_icon.html" with icon=assignment.role_icon only %}
 
             <div class="assignment-info">
 
@@ -163,5 +164,6 @@
     {% endif %}
 
 </main>
+{% endif %}
 
 {% endblock %}

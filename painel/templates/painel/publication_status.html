@@ -4,7 +4,7 @@
         <p class="muted">Esta programação foi cancelada. A escala e o repertório foram preservados para consulta, mas não exigem confirmação de presença.</p>
     {% elif event.is_published %}
         <strong>Programação publicada</strong>
-        <p class="muted">A escala e o repertório estão disponíveis aos integrantes das equipes participantes.</p>
+        <p class="muted">A escala e o repertório estão disponíveis aos integrantes ativos da mesma igreja.</p>
         {% if can_manage and event.status == 'SCHEDULED' %}
             <a class="secondary-button" href="{% url 'painel:event_remove' event.pk %}">Cancelar evento</a>
         {% endif %}

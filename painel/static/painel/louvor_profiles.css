@@ -239,3 +239,105 @@ html[data-louvor-theme="light"] .louvor-role-icon--other {background:#e2e8f0;col
     .louvor-event-song-info {flex-basis:calc(100% - 42px);}
     .louvor-event-key {margin-left:24px;max-width:calc(100% - 24px);}
 }
+
+/* V1.1.4 - Compact event workspace and calendar-first navigation. */
+.louvor-agenda-tabs {display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:16px 0 12px;padding:5px;background:var(--surface,#1e293b);border:1px solid var(--border,#334155);border-radius:12px;max-width:100%;box-sizing:border-box;}
+.louvor-agenda-tabs a {display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:44px;padding:8px 14px;flex:1;color:var(--text,#f8fafc);border-radius:8px;text-decoration:none;font-size:.9rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere;box-sizing:border-box;}
+.louvor-agenda-tabs a.is-current {background:#4f46e5;color:#fff;}
+.louvor-agenda-tabs a:hover:not(.is-current) {background:var(--background,#0f172a);}
+.louvor-agenda-tabs a:focus-visible,.louvor-event-hub :is(a,button,input,select,summary):focus-visible {outline:2px solid var(--primary,#818cf8);outline-offset:2px;}
+.louvor-agenda-description {margin:0 0 16px;}
+.louvor-event-hub {min-width:0;overflow-wrap:anywhere;color:var(--text,#f8fafc);--event-panel:var(--surface,#1e293b);--event-muted:var(--muted,#94a3b8);--event-border:var(--border,#334155);}
+.louvor-event-hub *, .louvor-event-hub *::before,.louvor-event-hub *::after {box-sizing:border-box;}
+.louvor-event-hub .louvor-hub-header {display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:clamp(14px,2.5vw,24px);border:1px solid var(--event-border);border-radius:16px;background:var(--event-panel);min-width:0;}
+.louvor-hub-title {flex:1 1 280px;min-width:0;display:grid;gap:9px;}
+.louvor-event-hub .louvor-hub-header :is(h1,p) {margin:0;line-height:1.4;}
+.louvor-hub-title-row {display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;}
+.louvor-hub-title-row h1 {font-size:clamp(1.4rem,3vw,2rem);overflow-wrap:anywhere;}
+.louvor-hub-status {font-size:.78rem;font-weight:700;border-radius:999px;padding:5px 10px;line-height:1.35;}
+.louvor-hub-status--published {background:#064e3b;color:#a7f3d0;}
+.louvor-hub-status--draft {background:#fef3c7;color:#78350f;}
+.louvor-hub-status--cancelled {background:#7f1d1d;color:#fee2e2;}
+.louvor-hub-meta {display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.9rem;color:var(--text,#f8fafc);}
+.louvor-hub-meta span {display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;}
+.louvor-hub-meta svg,.louvor-hub-icon-action svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.louvor-hub-actions,.louvor-hub-song-actions,.louvor-hub-row-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;}
+.louvor-event-hub :is(.louvor-hub-actions,.louvor-hub-song-actions,.louvor-hub-row-actions) form {margin:0;display:flex;gap:6px;flex-wrap:wrap;max-width:100%;}
+.louvor-event-hub :is(.action,.secondary-button,.danger-button,.youtube-link) {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;max-width:100%;padding:9px 12px;border-radius:9px;line-height:1.35;text-align:center;white-space:normal;font-size:.88rem;font-weight:600;cursor:pointer;overflow-wrap:anywhere;text-decoration:none;}
+.louvor-event-hub .action {background:#5b35c9;color:#fff;border:1px solid #5b35c9;}
+.louvor-event-hub .secondary-button {background:#1d4ed8;color:#fff;border:1px solid #1d4ed8;}
+.louvor-event-hub .danger-button {background:#991b1b;color:#fff;border:1px solid #991b1b;}
+.louvor-event-hub .youtube-link {background:#991b1b;color:#fff;}
+.louvor-event-hub :is(.action,.secondary-button,.danger-button,.youtube-link):hover {filter:brightness(1.1);}
+.louvor-event-hub .louvor-hub-more summary {list-style:none;cursor:pointer;background:var(--background,#0f172a);color:var(--text,#f8fafc);border-color:var(--event-border);}
+.louvor-hub-more summary::-webkit-details-marker {display:none;}
+.louvor-hub-more>div {padding-top:8px;}
+.louvor-hub-section {margin:16px 0;min-width:0;}
+.louvor-hub-section-heading,.louvor-hub-group-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;}
+.louvor-hub-section-heading {margin:0 0 12px;}
+.louvor-hub-section-heading h2,.louvor-hub-group-heading h3 {margin:0;font-size:1.1rem;}
+.louvor-hub-section-heading span {font-size:.85rem;}
+.louvor-hub-groups {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start;gap:12px;}
+.louvor-hub-panel {background:var(--event-panel);border:1px solid var(--event-border);border-radius:14px;min-width:0;max-width:100%;}
+.louvor-hub-group-heading {padding:12px 14px;}
+.louvor-hub-list {list-style:none;margin:0;padding:0;}
+.louvor-hub-row,.louvor-hub-song {display:flex;align-items:center;gap:10px;padding:12px 14px;min-width:0;border-top:1px solid var(--event-border);}
+.louvor-hub-row .louvor-role-icon {width:40px;height:40px;}
+.louvor-hub-row-info {flex:1;min-width:0;display:grid;gap:4px;}
+.louvor-hub-row-info span {font-size:.85rem;}
+.louvor-hub-row-actions {margin-left:auto;justify-content:flex-end;}
+.louvor-hub-row-actions .assignment-status {font-size:.75rem;white-space:normal;}
+.louvor-hub-icon-action {min-width:44px;}
+.louvor-hub-empty {margin:0;padding:16px;font-size:.92rem;}
+.louvor-hub-add-panel {margin:12px 0;}
+.louvor-hub-add-panel>summary {padding:14px 16px;cursor:pointer;min-height:48px;font-weight:700;color:var(--text,#f8fafc);}
+.louvor-hub-add-panel[open]>summary {border-bottom:1px solid var(--event-border);}
+.louvor-hub-inner {padding:14px 16px;display:grid;gap:12px;min-width:0;}
+.louvor-event-hub .louvor-hub-add-panel .management-form {max-width:100%;width:100%;margin:0;border:0;background:transparent;padding:14px 16px;}
+.louvor-event-hub .louvor-hub-inner .management-form {padding:0;}
+.louvor-event-hub .management-form :is(select,input:not([type=checkbox]),textarea) {width:100%;max-width:100%;min-width:0;box-sizing:border-box;}
+.louvor-event-hub .management-form p {margin:0 0 14px;}
+.louvor-hub-search {display:grid;gap:8px;}
+.louvor-hub-search label {font-size:.9rem;font-weight:600;}
+.louvor-hub-search>div {display:flex;gap:8px;min-width:0;}
+.louvor-hub-search input {flex:1;min-width:0;max-width:100%;padding:10px 12px;min-height:44px;border:1px solid var(--event-border);border-radius:9px;background:var(--background,#0f172a);color:var(--text,#f8fafc);font:inherit;}
+.louvor-hub-song {align-items:flex-start;}
+.louvor-hub-song:first-child {border-top:0;}
+.louvor-hub-order {padding:8px 0;font-size:.85rem;color:var(--event-muted);flex:none;}
+.louvor-hub-song-content {flex:1;min-width:0;display:grid;gap:7px;}
+.louvor-hub-song-content p,.louvor-hub-song-title h3 {margin:0;}
+.louvor-hub-song-content p {font-size:.88rem;}
+.louvor-hub-song-title {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;min-width:0;}
+.louvor-hub-song-title h3 {font-size:1rem;flex:1;min-width:0;}
+.louvor-hub-key {flex:none;max-width:100%;font-size:.8rem;padding:5px 8px;border-radius:8px;background:#312e81;color:#e0e7ff;}
+html[data-louvor-theme="light"] .louvor-hub-key {background:#e0e7ff;color:#3730a3;}
+.louvor-hub-unavailable {margin:0 0 12px;}
+.louvor-hub-unavailable summary {cursor:pointer;}
+@media(max-width:767px) {
+    .louvor-agenda-tabs {gap:4px;padding:4px;}
+    .louvor-agenda-tabs a {padding:7px 5px;font-size:.8rem;}
+    .louvor-hub-tabs a {font-size:.92rem;}
+    .louvor-event-hub .louvor-hub-header {padding:14px;gap:12px;}
+    .louvor-hub-title {flex-basis:100%;}
+    .louvor-hub-meta {gap:8px 12px;}
+    .louvor-hub-actions {width:100%;}
+    .louvor-hub-actions>form,.louvor-hub-actions>a {flex:1 1 auto;}
+    .louvor-hub-actions>form>button {width:100%;}
+    .louvor-hub-groups {grid-template-columns:minmax(0,1fr);}
+    .louvor-hub-row,.louvor-hub-song {gap:9px;padding:10px 12px;flex-wrap:wrap;}
+    .louvor-hub-row-actions .louvor-hub-icon-action span {display:none;}
+    .louvor-hub-row-actions .louvor-hub-icon-action {padding:8px;}
+    .louvor-hub-group-heading {padding:10px 12px;}
+    .louvor-hub-row-info {min-width:70px;}
+    .louvor-hub-row-actions {gap:5px;}
+    .louvor-hub-inner {padding:12px;}
+    .louvor-event-hub .management-form {max-width:100%;}
+    .louvor-event-hub .management-form :is(input:not([type=checkbox]),select,textarea),.louvor-hub-search input {font-size:16px;}
+    .louvor-event-hub .management-form>button.action {width:100%;}
+}
+@media(max-width:360px) {
+    .louvor-agenda-tabs a {font-size:.76rem;}
+    .louvor-hub-row-actions {flex-basis:100%;justify-content:flex-end;}
+    .louvor-hub-song-title {align-items:flex-start;}
+    .louvor-hub-song-title h3 {flex-basis:100%;}
+}

@@ -50,7 +50,7 @@
                 Início
             </a>
 
-            <a href="{% url 'painel:agenda_list' %}"
+            <a href="{% url 'painel:calendar_view' %}"
                class="{% if current_page == 'agenda_list' and request.GET.modo != 'gerenciar' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
                 Agenda
             </a>

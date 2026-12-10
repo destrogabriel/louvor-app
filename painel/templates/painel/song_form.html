@@ -11,7 +11,7 @@
     <h1>{{ page_title }}</h1>
 
     <p class="muted">
-        Igreja: {{ team.church.name }} · Equipe responsável pelo cadastro: {{ team.name }}
+        Igreja: {{ team.church.name }}{% if return_event %} · {{ return_event.title }}{% else %} · Equipe responsável pelo cadastro: {{ team.name }}{% endif %}
     </p>
 
     <form method="post" class="management-form">
@@ -23,7 +23,7 @@
         <div class="form-actions">
 
             <a class="secondary-button"
-               href="{% url 'painel:song_list' %}">
+               href="{% if return_event %}{% url 'painel:repertoire' return_event.pk %}{% else %}{% url 'painel:song_list' %}{% endif %}">
                 Cancelar
             </a>
 

@@ -4,7 +4,7 @@
     const ns = "http://www.w3.org/2000/svg";
     const routes = {
         "/": ["home", "violet"], "/dashboard/": ["home", "violet"],
-        "/agenda/": ["calendar", "blue"], "/minhas-escalas/": ["check", "green"],
+        "/agenda/": ["calendar", "blue"], "/agenda/calendario/": ["calendar", "blue"], "/minhas-escalas/": ["check", "green"],
         "/minha-disponibilidade/": ["availability", "amber"],
         "/notificacoes/": ["bell", "pink"], "/musicas/": ["music", "violet"],
         "/equipes/": ["users", "cyan"], "/integrantes/": ["users", "green"],

@@ -123,6 +123,17 @@ def event_detail(request, pk):
     can_manage_assignments = (
         event.status == Event.Status.SCHEDULED and assignment_teams.exists()
     )
+    selected_assignment_team = None
+    form_teams = assignment_teams
+    if can_manage_assignments and request.GET.get("equipe"):
+        try:
+            team_pk = int(request.GET["equipe"])
+        except (ValueError, OverflowError):
+            return HttpResponseBadRequest("Equipe inválida.")
+        if not 0 < team_pk <= 9223372036854775807:
+            return HttpResponseBadRequest("Equipe inválida.")
+        selected_assignment_team = get_object_or_404(assignment_teams, pk=team_pk)
+        form_teams = assignment_teams.filter(pk=selected_assignment_team.pk)
     form = None
     if can_manage_assignments:
         if request.method == "POST":
@@ -131,11 +142,11 @@ def event_detail(request, pk):
             except (ValueError, TypeError):
                 member_pk = None
             if member_pk is not None and 0 < member_pk <= 9223372036854775807:
-                list(TeamMember.objects.filter(pk=member_pk, team__in=assignment_teams)
+                list(TeamMember.objects.filter(pk=member_pk, team__in=form_teams)
                      .select_for_update(of=("self",)))
         form = AssignmentForm(
             request.POST if request.method == "POST" else None,
-            event=event, teams=assignment_teams,
+            event=event, teams=form_teams,
         )
         if request.method == "POST" and form.is_valid():
             form.save()
@@ -176,6 +187,8 @@ def event_detail(request, pk):
         "groups": groups,
         "can_view_scale": can_view_scale,
         "form": form,
+        "selected_assignment_team": selected_assignment_team,
+        "show_assignment_form": request.GET.get("adicionar") == "1",
         "can_manage": can_manage,
         "can_manage_assignments": can_manage_assignments,
         "management_view": management_view,

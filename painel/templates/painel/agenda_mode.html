@@ -1,18 +1,6 @@
-{% if can_create %}
-<nav class="calendar-toolbar" aria-label="Filtro da agenda">
-    {% if calendar_mode %}
-        {% url 'painel:calendar_view' as agenda_mode_url %}
-        <a class="{% if not management %}action{% else %}secondary-button{% endif %}" {% if not management %}aria-current="page"{% endif %}
-           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Calendário da igreja</a>
-        <a class="{% if management %}action{% else %}secondary-button{% endif %}" {% if management %}aria-current="page"{% endif %}
-           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}&amp;modo=gerenciar">Gerenciar eventos</a>
-    {% else %}
-        {% url 'painel:agenda_list' as agenda_mode_url %}
-        <a class="{% if not management %}action{% else %}secondary-button{% endif %}" {% if not management %}aria-current="page"{% endif %}
-           href="{{ agenda_mode_url }}">Minha agenda</a>
-        <a class="{% if management %}action{% else %}secondary-button{% endif %}" {% if management %}aria-current="page"{% endif %}
-           href="{{ agenda_mode_url }}?modo=gerenciar">Gerenciar eventos</a>
-    {% endif %}
+<nav class="louvor-agenda-tabs" aria-label="Visualização da agenda">
+    <a href="{% url 'painel:calendar_view' %}" class="{% if calendar_mode and not management %}is-current{% endif %}"{% if calendar_mode and not management %} aria-current="page"{% endif %}>Calendário</a>
+    <a href="{% url 'painel:agenda_list' %}" class="{% if not calendar_mode and not management %}is-current{% endif %}"{% if not calendar_mode and not management %} aria-current="page"{% endif %}>Meus compromissos</a>
+    {% if can_create %}<a href="{% url 'painel:agenda_list' %}?modo=gerenciar" class="{% if management %}is-current{% endif %}"{% if management %} aria-current="page"{% endif %}>Gerenciar eventos</a>{% endif %}
 </nav>
-{% endif %}
-<p class="muted">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% elif calendar_mode %}Todos os eventos publicados da sua igreja, mesmo quando você não está escalado.{% else %}Cultos e outros eventos em que você está escalado.{% endif %}</p>
+<p class="muted louvor-agenda-description">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% elif calendar_mode %}Programação publicada da sua igreja.{% else %}Eventos em que você está escalado.{% endif %}</p>

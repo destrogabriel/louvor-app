@@ -1,85 +1,54 @@
 {% extends "painel/base.html" %}
-
-{% block title %}Repertório | Louvor APP{% endblock %}
-
+{% block title %}Repertório | {{ event.title }} | Louvor APP{% endblock %}
 {% block content %}
-<main class="container">
-    <p class="eyebrow">AGENDA / REPERTÓRIO</p>
-    <div class="page-header">
-        <div>
-            <h1>{{ event.title }}</h1>
-            <p class="muted">{{ event.team_names }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
-            {% if can_manage or event.status == "CANCELLED" %}<p class="muted">{{ event.get_status_display }} · {% if event.is_published %}Publicado{% else %}Rascunho{% endif %}</p>{% endif %}
-        </div>
-        <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">{% if can_view_scale %}Ver escala{% else %}Ver evento{% endif %}</a>
-    </div>
-
-    {% for message in messages %}
-        <div class="flash-message {{ message.tags }}">{{ message }}</div>
-    {% endfor %}
-
-    <h2 class="section-title">Repertório do evento</h2>
-    <section class="event-list">
+<main class="container louvor-event-hub louvor-repertoire-hub">
+    {% include "painel/event_hub_header.html" with repertoire_tab=True %}
+    <section class="louvor-hub-section" aria-label="Repertório do evento">
+        <div class="louvor-hub-section-heading"><h2>Repertório do evento</h2><span class="muted">{{ items|length }} música{{ items|length|pluralize }}</span></div>
+        {% if can_manage %}
+        <details class="louvor-hub-panel louvor-hub-add-panel" id="adicionar-musica"{% if search or form.is_bound or not items %} open{% endif %}>
+            <summary>Adicionar música</summary>
+            <div class="louvor-hub-inner">
+                <form method="get" class="louvor-hub-search" action="{% url 'painel:repertoire' event.pk %}#adicionar-musica">
+                    <label for="repertoire-search">Buscar na biblioteca</label>
+                    <div><input type="search" id="repertoire-search" name="q" value="{{ search }}" maxlength="150" placeholder="Título ou artista"><button class="action" type="submit">Buscar</button></div>
+                    {% if search %}<a class="secondary-button" href="{% url 'painel:repertoire' event.pk %}#adicionar-musica">Limpar busca</a>{% endif %}
+                </form>
+                {% if form.is_bound or available_songs %}
+                    <form method="post" class="management-form" action="{% url 'painel:repertoire' event.pk %}#adicionar-musica">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                        <button class="action" type="submit">+ Adicionar música</button>
+                    </form>
+                {% else %}
+                    <p class="muted">{% if search %}Nenhuma música disponível para esta busca.{% else %}Todas as músicas disponíveis já foram incluídas, ou a biblioteca está vazia.{% endif %}</p>
+                {% endif %}
+                {% if new_song_team %}<a class="secondary-button" href="{% url 'painel:song_create' new_song_team.pk %}?evento={{ event.pk }}">Cadastrar nova música</a>{% endif %}
+            </div>
+        </details>
+        {% endif %}
+        <div class="louvor-hub-panel louvor-hub-songs">
         {% for item in items %}
-            <article class="assignment-card">
-                <div class="team-avatar">{{ forloop.counter|stringformat:"02d" }}</div>
-                <div class="assignment-info">
-                    <h3>{{ item.song.title }}</h3>
-                    {% if item.song.artist %}<p class="muted">{{ item.song.artist }}</p>{% endif %}
-                    <p class="muted">Tom original: {{ item.song.original_key|default:"Não informado" }}{% if item.song.bpm %} · {{ item.song.bpm }} BPM{% endif %}</p>
-                    <div class="function-tags">
-                        <span class="function-tag">Executar em: <strong>{{ item.execution_key|default:"A definir" }}</strong></span>
-                        {% if not item.song.is_active %}<span class="function-tag">Arquivada na biblioteca</span>{% endif %}
-                    </div>
+            <article class="louvor-hub-song">
+                <span class="louvor-hub-order" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+                <div class="louvor-hub-song-content">
+                    <div class="louvor-hub-song-title"><h3>{{ item.song.title }}</h3><span class="louvor-hub-key">Tom: {{ item.execution_key|default:item.song.original_key|default:"A definir" }}</span></div>
+                    {% if item.song.artist or item.song.bpm %}<p class="muted">{{ item.song.artist }}{% if item.song.bpm %}{% if item.song.artist %} · {% endif %}{{ item.song.bpm }} BPM{% endif %}</p>{% endif %}
+                    {% if not item.song.is_active and can_manage %}<p class="muted">Arquivada na biblioteca</p>{% endif %}
                     {% if item.notes %}<p>{{ item.notes|linebreaksbr }}</p>{% endif %}
-                    <div class="song-links">
-                        {% if item.song.youtube_url %}
-                            <a class="youtube-link" href="{{ item.song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ Ouvir</a>
-                        {% endif %}
-                        {% if item.song.chord_url %}
-                            <a class="secondary-button" href="{{ item.song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
+                    <div class="louvor-hub-song-actions">
+                        {% if item.song.youtube_url %}<a class="youtube-link" href="{{ item.song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ Ouvir</a>{% endif %}
+                        {% if item.song.chord_url %}<a class="secondary-button" href="{{ item.song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>{% endif %}
+                        {% if can_manage %}
+                            {% if not forloop.first or not forloop.last %}<form method="post" action="{% url 'painel:repertoire_move' event.pk item.pk %}">{% csrf_token %}{% if not forloop.first %}<button class="secondary-button" type="submit" name="direction" value="up" aria-label="Subir {{ item.song.title }}">↑</button>{% endif %}{% if not forloop.last %}<button class="secondary-button" type="submit" name="direction" value="down" aria-label="Descer {{ item.song.title }}">↓</button>{% endif %}</form>{% endif %}
+                            <a class="secondary-button" href="{% url 'painel:repertoire_edit' event.pk item.pk %}">Editar</a>
+                            <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música deste culto? A biblioteca será preservada.');">{% csrf_token %}<button class="danger-button" type="submit" aria-label="Remover {{ item.song.title }} do repertório">Remover</button></form>
                         {% endif %}
                     </div>
-                    {% if can_manage %}
-                        <div class="member-actions">
-                            {% if not forloop.first or not forloop.last %}
-                                <form method="post" action="{% url 'painel:repertoire_move' event.pk item.pk %}">
-                                    {% csrf_token %}
-                                    {% if not forloop.first %}
-                                        <button class="secondary-button" type="submit" name="direction" value="up" aria-label="Subir {{ item.song.title }}">↑ Subir</button>
-                                    {% endif %}
-                                    {% if not forloop.last %}
-                                        <button class="secondary-button" type="submit" name="direction" value="down" aria-label="Descer {{ item.song.title }}">↓ Descer</button>
-                                    {% endif %}
-                                </form>
-                            {% endif %}
-                            <a class="secondary-button" href="{% url 'painel:repertoire_edit' event.pk item.pk %}">Editar</a>
-                            <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música deste culto? A biblioteca será preservada.');">
-                                {% csrf_token %}
-                                <button class="danger-button" type="submit">Remover do repertório</button>
-                            </form>
-                        </div>
-                    {% endif %}
                 </div>
             </article>
-        {% empty %}
-            <p class="muted">Nenhuma música adicionada ao repertório.</p>
-        {% endfor %}
+        {% empty %}<p class="louvor-hub-empty muted">Repertório em preparação.</p>{% endfor %}
+        </div>
     </section>
-
-    {% if can_manage %}
-        <h2 class="section-title">Adicionar música</h2>
-        {% if not available_songs %}
-            <p class="muted">Nenhuma música ativa disponível na biblioteca da igreja, ou todas já foram incluídas neste evento.</p>
-        {% endif %}
-        <form method="post" class="management-form">
-            {% csrf_token %}
-            {{ form.as_p }}
-            <div class="form-actions">
-                <a class="secondary-button" href="{% url 'painel:song_list' %}">Biblioteca de músicas</a>
-                <button class="action" type="submit"{% if not available_songs %} disabled{% endif %}>+ Adicionar música</button>
-            </div>
-        </form>
-    {% endif %}
 </main>
 {% endblock %}

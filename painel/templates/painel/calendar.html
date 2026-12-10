@@ -7,21 +7,19 @@
     <p class="eyebrow">PROGRAMAÇÃO / AGENDA</p>
     <div class="page-header">
         <div>
-            <h1>Calendário</h1>
+            <h1>Agenda</h1>
             <p class="muted">Selecione uma data para consultar os eventos.</p>
         </div>
         {% if can_create %}
-            <a class="action" href="{% url 'painel:event_create' %}">+ Novo evento</a>
+            <div class="agenda-header-actions">
+                <a class="action" href="{% url 'painel:event_create' %}">+ Novo evento</a>
+                <a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">+ Eventos recorrentes</a>
+            </div>
         {% endif %}
     </div>
 
     {% include "painel/active_team_notice.html" %}
     {% include "painel/agenda_mode.html" with calendar_mode=True %}
-
-    <nav class="calendar-toolbar" aria-label="Visualização da agenda">
-        <a class="secondary-button" href="{% url 'painel:agenda_list' %}{% if management %}?modo=gerenciar{% endif %}">Lista</a>
-        <a class="action" aria-current="page" href="{% url 'painel:calendar_view' %}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}{% if management %}&amp;modo=gerenciar{% endif %}">Calendário</a>
-    </nav>
 
     <section class="calendar-panel" aria-label="Calendário mensal">
         <div class="calendar-toolbar calendar-month">

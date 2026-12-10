@@ -195,3 +195,71 @@ class MemberExperienceTests(TestCase):
             ("Flauta", "INSTRUMENT", "instrument"), ("Apoio", "OTHER", "other"),
         ):
             self.assertEqual(role_icon(SimpleNamespace(name=name, category=category)), expected)
+
+    def test_calendar_is_the_default_navigation_entry(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.url("dashboard"))
+        self.assertContains(response, f'href="{self.url("calendar_view")}"')
+        response = self.client.get(self.url("calendar_view"), self.query)
+        self.assertContains(response, "Meus compromissos")
+        self.assertNotContains(response, "Gerenciar eventos")
+        self.assertContains(response, 'aria-current="page">Calendário')
+
+    def test_profile_no_longer_shows_skills_disclaimer(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.url("member_public_profile", self.other.pk))
+        self.assertContains(response, "Bruno Vocal")
+        self.assertNotContains(response, "Habilidades informadas pelo próprio integrante")
+
+    def test_team_specific_assignment_form_is_scoped(self):
+        self.own_event.additional_teams.add(self.vocal)
+        self.client.force_login(self.leader)
+        url = self.url("event_detail", self.own_event.pk)
+        response = self.client.get(url, {"equipe": self.team.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_assignment_team"], self.team)
+        self.assertTrue(all(m.team_id == self.team.pk for m in response.context["form"].fields["member"].queryset))
+        self.assertEqual(self.client.get(url, {"equipe": self.vocal.pk}).status_code, 404)
+        self.assertEqual(self.client.get(url, {"equipe": self.other_team.pk}).status_code, 404)
+        self.assertEqual(self.client.post(f"{url}?equipe={self.vocal.pk}").status_code, 404)
+
+    def test_repertoire_search_only_offers_eligible_library_songs(self):
+        self.client.force_login(self.leader)
+        song = Song.objects.create(team=self.vocal, title="Busca alvo", artist="Artista teste", original_key="D")
+        Song.objects.create(team=self.other_team, title="Busca alvo outra igreja")
+        Song.objects.create(team=self.team, title="Busca alvo arquivada", is_active=False)
+        url = self.url("repertoire", self.own_event.pk)
+        response = self.client.get(url, {"q": "Artista teste"})
+        self.assertEqual(list(response.context["form"].fields["song"].queryset), [song])
+        response = self.client.get(url, {"q": "Busca alvo"})
+        self.assertEqual(list(response.context["form"].fields["song"].queryset), [song])
+        response = self.client.post(url, {"song": song.pk, "execution_key": "", "notes": ""})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertEqual(EventSong.objects.get(event=self.own_event, song=song).execution_key, "D")
+        self.assertFalse(self.client.get(url, {"q": "Busca alvo"}).context["available_songs"])
+
+    def test_new_song_returns_to_authorized_event_without_auto_linking(self):
+        self.client.force_login(self.leader)
+        create_url = self.url("song_create", self.team.pk)
+        repertoire_url = self.url("repertoire", self.own_event.pk)
+        response = self.client.get(create_url, {"evento": self.own_event.pk})
+        self.assertEqual(response.context["return_event"], self.own_event)
+        self.assertContains(response, repertoire_url)
+        response = self.client.post(f"{create_url}?evento={self.own_event.pk}", {"title": "Nova musica", "artist": "", "is_active": "on"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(repertoire_url + "?q="))
+        song = Song.objects.get(title="Nova musica", team=self.team)
+        self.assertFalse(EventSong.objects.filter(event=self.own_event, song=song).exists())
+        self.assertEqual(self.client.get(create_url, {"evento": self.foreign.pk}).status_code, 404)
+        self.assertEqual(self.client.get(create_url, {"evento": self.event.pk}).status_code, 404)
+
+    def test_event_hub_read_only_does_not_show_management_actions(self):
+        self.client.force_login(self.member)
+        response = self.client.get(self.url("event_detail", self.event.pk))
+        self.assertContains(response, 'aria-label="Seções do evento"')
+        self.assertNotContains(response, "Editar evento")
+        self.assertNotContains(response, "Publicar programação")
+        response = self.client.get(self.url("repertoire", self.event.pk))
+        self.assertNotContains(response, "Adicionar música")
+        self.assertNotContains(response, "Cadastrar nova música")
+        self.assertNotContains(response, "Mais opções</summary>")

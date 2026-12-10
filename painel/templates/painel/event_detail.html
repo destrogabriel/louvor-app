@@ -1,169 +1,54 @@
 {% extends "painel/base.html" %}
 {% load static %}
-
-{% block title %}{{ event.title }} | Louvor App{% endblock %}
-
+{% block title %}{{ event.title }} | Louvor APP{% endblock %}
 {% block content %}
-
 {% if not management_view %}
     {% include "painel/event_read.html" %}
 {% else %}
-<main class="container louvor-event-manage">
-
-    <p class="eyebrow">AGENDA / EVENTO</p>
-
-    <div class="page-header">
-
-        <div>
-            <h1>{{ event.title }}</h1>
-            <p class="muted">{{ event.team.church.name }} · {{ event.team_names }}</p>
-            <small class="muted">Coordenação: {{ event.team.name }}</small>
-        </div>
-
-        {% if can_manage %}
-            <a class="secondary-button"
-               href="{% url 'painel:event_edit' event.pk %}">
-                Editar evento
-            </a>
+<main class="container louvor-event-manage louvor-event-hub">
+    {% include "painel/event_hub_header.html" with can_edit_event=can_manage %}
+    <section aria-label="Escala do evento" class="louvor-hub-section">
+        <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{{ roster_count }} funções</span></div>
+        {% if form.unavailable_members %}
+            <details class="unavailability-warning louvor-hub-unavailable">
+                <summary>Integrantes indisponíveis ({{ form.unavailable_members|length }})</summary>
+                <ul>{% for member in form.unavailable_members %}<li>{{ member.team.name }} — {{ member.user.get_full_name|default:member.user.username }}</li>{% endfor %}</ul>
+            </details>
         {% endif %}
-
-    </div>
-
-    <section class="featured">
-
-        <p class="eyebrow">
-            {{ event.get_event_type_display }}
-        </p>
-
-        <h2>{{ event.start_at|date:"d/m/Y" }}</h2>
-
-        <p>
-            {{ event.start_at|time:"H:i" }} até
-            {{ event.end_at|time:"H:i" }}
-        </p>
-
-        <p>{{ event.location }}</p>
-        {% if can_view_scale %}<p>{{ event.notes }}</p>{% endif %}
-        <p>{{ event.get_status_display }}</p>
-
-    </section>
-
-    <div class="member-actions">
-
-        <a class="action"
-        href="{% url 'painel:repertoire' event.pk %}">
-            Repertório do evento
-        </a>
-
-    </div>
-
-    {% if can_view_scale %}
-    <h2 class="section-title">Escala do evento</h2>
-
-    {% include "painel/publication_status.html" %}
-
-    {% if form.unavailable_members %}
-
-        <div class="unavailability-warning">
-
-            <strong>Integrantes indisponíveis neste evento</strong>
-
-            <ul>
-                {% for member in form.unavailable_members %}
-
-                    <li>
-                        {{ member.team.name }} — {{ member.user.get_full_name|default:member.user.username }}
-                    </li>
-
-                {% endfor %}
-            </ul>
-
+        <div class="louvor-hub-groups">
+            {% for group in groups %}
+                <section class="louvor-hub-panel" aria-label="Escala de {{ group.team.name }}">
+                    <div class="louvor-hub-group-heading"><h3>{{ group.team.name }}</h3>{% if group.can_manage %}<a class="secondary-button louvor-hub-add" href="{% url 'painel:event_detail' event.pk %}?equipe={{ group.team.pk }}#adicionar-integrante">+ Integrante</a>{% endif %}</div>
+                    <ul class="louvor-hub-list">
+                    {% for assignment in group.assignments %}
+                        <li class="louvor-hub-row">
+                            {% include "painel/function_icon.html" with icon=assignment.role_icon only %}
+                            <div class="louvor-hub-row-info"><strong>{{ assignment.function.name }}</strong><span class="muted">{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}</span></div>
+                            <div class="louvor-hub-row-actions">
+                                <span class="assignment-status {{ assignment.status|lower }}">{{ assignment.get_status_display }}</span>
+                                {% if group.can_manage %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
+                            </div>
+                        </li>
+                    {% empty %}<li class="louvor-hub-empty muted">Escala em preparação.</li>{% endfor %}
+                    </ul>
+                </section>
+            {% endfor %}
         </div>
-
-    {% endif %}
-
-    {% for group in groups %}
-    <h3 class="section-title">{{ group.team.name }}</h3>
-    <section class="event-list" aria-label="Escala de {{ group.team.name }}">
-
-        {% for assignment in group.assignments %}
-
-        <article class="assignment-card">
-
-            {% include "painel/function_icon.html" with icon=assignment.role_icon only %}
-
-            <div class="assignment-info">
-
-                <h3>{{ assignment.function.name }}</h3>
-
-                <p class="muted">
-                    {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}
-                </p>
-
-            </div>
-
-            <span class="assignment-status {{ assignment.status|lower }}">
-                {{ assignment.get_status_display }}
-            </span>
-
-            {% if group.can_manage %}
-
-                <form method="post"
-                      action="{% url 'painel:assignment_remove' assignment.pk %}"
-                      onsubmit="return confirm('Remover esta escalação?');">
-
-                    {% csrf_token %}
-
-                    <button class="danger-button" type="submit">
-                        Remover
-                    </button>
-
-                </form>
-
-            {% endif %}
-
-        </article>
-
-        {% empty %}
-
-            <p class="muted">
-                Nenhum integrante escalado.
-            </p>
-
-        {% endfor %}
-
     </section>
-    {% endfor %}
-
     {% if can_manage_assignments %}
-
-        <h2 class="section-title">
-            Adicionar integrante
-        </h2>
-
-        <form method="post" class="management-form" id="louvor-assignment-form">
-
-            {% csrf_token %}
-
-            <p class="muted">Escolha um integrante.</p>
-            {{ form.as_p }}
-            <noscript><p class="muted">Ative o JavaScript para atualizar as funções ao selecionar um integrante.</p></noscript>
-
-            <button class="action" type="submit">
-                + Adicionar à escala
-            </button>
-
-        </form>
+        <details class="louvor-hub-panel louvor-hub-add-panel" id="adicionar-integrante"{% if form.is_bound or selected_assignment_team or show_assignment_form %} open{% endif %}>
+            <summary>Adicionar integrante{% if selected_assignment_team %} · {{ selected_assignment_team.name }}{% endif %}</summary>
+            <form method="post" class="management-form" id="louvor-assignment-form" action="{% url 'painel:event_detail' event.pk %}{% if selected_assignment_team %}?equipe={{ selected_assignment_team.pk }}{% endif %}#adicionar-integrante">
+                {% csrf_token %}
+                {% if selected_assignment_team %}<a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}?adicionar=1#adicionar-integrante">Todas as equipes que gerencio</a>{% endif %}
+                {{ form.as_p }}
+                <noscript><p class="muted">Ative o JavaScript para atualizar as funções ao selecionar um integrante.</p></noscript>
+                <button class="action" type="submit">Adicionar à escala</button>
+            </form>
+        </details>
         {{ form.member_functions|json_script:"louvor-member-functions" }}
         <script src="{% static 'painel/louvor_assignment_functions.js' %}" defer></script>
-
     {% endif %}
-
-    {% else %}
-        <p class="muted">Você pode consultar a programação e o repertório deste evento. A escala completa é reservada às equipes participantes.</p>
-    {% endif %}
-
 </main>
 {% endif %}
-
 {% endblock %}

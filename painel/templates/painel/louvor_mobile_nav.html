@@ -5,7 +5,7 @@
         <svg class="louvor-nav-icon louvor-icon-violet" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#home"/></svg>
         <span>Início</span>
     </a>
-    <a href="{% url 'painel:agenda_list' %}" {% if page == 'agenda_list' or page == 'calendar_view' or page == 'event_detail' or page == 'event_create' or page == 'event_edit' or page == 'repertoire' or page == 'repertoire_edit' %}aria-current="page"{% endif %}>
+    <a href="{% url 'painel:calendar_view' %}" {% if page == 'agenda_list' or page == 'calendar_view' or page == 'event_detail' or page == 'event_create' or page == 'event_edit' or page == 'repertoire' or page == 'repertoire_edit' %}aria-current="page"{% endif %}>
         <svg class="louvor-nav-icon louvor-icon-blue" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="{% static sprite %}#calendar"/></svg>
         <span>Agenda</span>
     </a>

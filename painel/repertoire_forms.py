@@ -46,7 +46,7 @@ class RepertoireForm(forms.ModelForm):
     @staticmethod
     def song_label(song):
         title = f"{song.title} — {song.artist}" if song.artist else song.title
-        return f"{title} ({song.team.name})"
+        return title
 
     def clean(self):
         data = super().clean()

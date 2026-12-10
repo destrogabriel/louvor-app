@@ -10,9 +10,9 @@
 
     <div class="page-header">
         <div>
-            <h1>Agenda</h1>
+            <h1>{% if management %}Gerenciar eventos{% else %}Agenda{% endif %}</h1>
             <p class="muted">
-                Organize seus cultos e ensaios.
+                {% if management %}Organize os cultos e ensaios.{% else %}Acompanhe seus compromissos.{% endif %}
             </p>
         </div>
 
@@ -34,20 +34,6 @@
     </div>
 
     {% include "painel/agenda_mode.html" %}
-
-    <nav class="calendar-toolbar" aria-label="Visualização da agenda">
-
-        <a class="action"
-           href="{% url 'painel:agenda_list' %}{% if management %}?modo=gerenciar{% endif %}" aria-current="page">
-            Lista
-        </a>
-
-        <a class="secondary-button"
-           href="{% url 'painel:calendar_view' %}{% if management %}?modo=gerenciar{% endif %}">
-            Calendário
-        </a>
-
-    </nav>
 
     <section class="event-list">
 
@@ -95,6 +81,8 @@
         {% endfor %}
 
     </section>
+
+    {% include "painel/list_pagination.html" %}
 
 </main>
 

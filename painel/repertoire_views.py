@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import HttpResponseBadRequest
 from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from equipe.permissions import teams_for
+from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
 from escalas.publication import visible_events_for, manageable_events_for, managed_participants, readable_events_for
 from musicas.permissions import library_for
@@ -49,6 +49,7 @@ def next_position(event):
 @require_http_methods(["GET", "POST"])
 def repertoire(request, event_pk):
     form = None
+    search = request.GET.get("q", "").strip()[:150]
     if request.method == "POST":
         try:
             with transaction.atomic():
@@ -75,11 +76,21 @@ def repertoire(request, event_pk):
         if can_manage:
             form = RepertoireForm(event=event, user=request.user)
 
+    # Restrict the displayed choices, not the POST authorization queryset.
+    # A search never changes which songs the user is allowed to add.
+    if form is not None and request.method == "GET" and search:
+        field = form.fields["song"]
+        field.queryset = field.queryset.filter(Q(title__icontains=search) | Q(artist__icontains=search))
+    new_song_team = managed_participants(request.user, event).order_by("pk").first() if can_manage else None
     return render(request, "painel/repertoire.html", {
         "event": event,
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
+        "management_view": can_manage,
+        "can_edit_event": event.status == Event.Status.SCHEDULED and can_manage_team(request.user, event.team),
+        "new_song_team": new_song_team,
+        "search": search,
         "can_view_scale": True,  # same authorized read scope as event details
         "available_songs": (
             form.fields["song"].queryset.exists() if form is not None else False

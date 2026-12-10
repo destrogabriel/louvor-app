@@ -1,14 +1,21 @@
+from urllib.parse import urlencode
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from .list_pagination import render_song_list
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponseBadRequest
+from django.urls import reverse
+from django.contrib import messages
 
 from equipe.permissions import teams_for
 from musicas.models import Song
 from musicas.permissions import library_for
 from igrejas.models import Church
+from escalas.models import Event
+from escalas.publication import manageable_events_for, managed_participants
 
 from .music_forms import SongForm
 
@@ -18,18 +25,9 @@ def song_list(request):
 
     search = request.GET.get("q", "").strip()
 
-    teams = teams_for(request.user)
-
-    managed_teams = teams_for(
-        request.user,
-        leaders_only=True
-    )
-
-    managed_ids = list(
-        managed_teams.values_list("id", flat=True)
-    )
-
-    managed_church_ids = set(managed_teams.values_list("church_id", flat=True))
+    managed_teams = list(teams_for(request.user, leaders_only=True).select_related("church"))
+    managed_ids = [team.pk for team in managed_teams]
+    managed_church_ids = {team.church_id for team in managed_teams}
     songs = library_for(request.user)
 
     if search:
@@ -77,6 +75,21 @@ def song_form(request, team_id=None, pk=None):
             pk=team_id
         )
 
+    return_event = None
+    if pk is None and request.GET.get("evento"):
+        try:
+            event_id = int(request.GET["evento"])
+        except (ValueError, OverflowError):
+            return HttpResponseBadRequest("Evento inválido.")
+        if not 0 < event_id <= 9223372036854775807:
+            return HttpResponseBadRequest("Evento inválido.")
+        return_event = get_object_or_404(
+            manageable_events_for(request.user), pk=event_id,
+            status=Event.Status.SCHEDULED, team__church_id=team.church_id,
+        )
+        if not managed_participants(request.user, return_event).filter(pk=team.pk).exists():
+            raise PermissionDenied
+
     form = SongForm(
         request.POST if request.method == "POST" else None,
         instance=song,
@@ -89,7 +102,11 @@ def song_form(request, team_id=None, pk=None):
                 # Serialize library creations/renames in the same church.
                 Church.objects.select_for_update().get(pk=team.church_id)
                 if form.is_valid():
-                    form.save()
+                    saved_song = form.save()
+                    if return_event is not None:
+                        messages.success(request, "Música cadastrada na biblioteca. Selecione-a para incluir no repertório.")
+                        url = reverse("painel:repertoire", kwargs={"event_pk": return_event.pk})
+                        return redirect(url + "?" + urlencode({"q": saved_song.title[:150]}) + "#adicionar-musica")
                     return redirect("painel:song_list")
         except IntegrityError:
             form.add_error(None, "Não foi possível salvar a música.")
@@ -97,6 +114,7 @@ def song_form(request, team_id=None, pk=None):
     return render(request, "painel/song_form.html", {
         "form": form,
         "team": team,
+        "return_event": return_event,
         "page_title": (
             "Editar música" if song else "Nova música"
         ),

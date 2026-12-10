@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#edf1f8;font-family:Arial,sans-serif;color:#152039;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf1f8;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #d4dbe8;border-radius:18px;overflow:hidden;">
+<tr><td style="background:#1e2551;padding:26px 28px;color:#ffffff;"><div style="font-size:24px;font-weight:bold;">Louvor <span style="color:#c4b5fd;">APP</span></div><div style="font-size:13px;color:#dbe3f5;margin-top:6px;">SEU MINISTÉRIO EM UM SÓ LUGAR</div></td></tr>
+<tr><td style="padding:28px;">
+<p style="margin:0 0 10px;font-size:12px;font-weight:bold;letter-spacing:1.5px;color:#5145b6;">{% if confirmation %}ACESSO SEGURO{% else %}CONVITE ESPECIAL{% endif %}</p>
+<h1 style="font-size:27px;line-height:1.2;margin:0 0 16px;">{% if confirmation %}Confirme seu e-mail{% else %}Você foi convidado!{% endif %}</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 20px;">{% if confirmation %}Confirme seu e-mail para continuar seu cadastro no Louvor APP.{% else %}Seu líder convidou você para fazer parte da equipe no Louvor APP. Acompanhe escalas, cultos e repertórios em um só lugar.{% endif %}</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f4fc;border-radius:12px;"><tr><td style="padding:16px;line-height:1.6;word-break:break-word;"><span style="font-size:12px;color:#4a5773;">IGREJA</span><br><strong>{{ invitation.team.church.name }}</strong><br><span style="font-size:12px;color:#4a5773;">EQUIPE</span><br><strong>{{ invitation.team.name }}</strong></td></tr></table>
+<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" style="padding:24px 0;"><a href="{{ link }}" style="display:inline-block;background:#5b35c9;color:#ffffff;padding:15px 26px;border-radius:11px;font-size:16px;font-weight:bold;text-decoration:none;">{% if confirmation %}Confirmar e-mail{% else %}Aceitar convite{% endif %}</a></td></tr></table>
+<p style="font-size:14px;line-height:1.6;color:#45536b;margin:0 0 12px;">{% if confirmation %}O link de confirmação vale por uma hora, respeitando a validade do convite original.{% else %}Este convite individual é válido por sete dias.{% endif %} Não compartilhe o link. Se não esperava esta mensagem, ignore-a.</p>
+<p style="font-size:13px;line-height:1.5;color:#45536b;">Se o botão não funcionar, copie o link completo abaixo e abra-o no navegador:</p>
+<p style="font-size:12px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;"><a href="{{ link }}" style="color:#4338ca;">{{ link }}</a></p>
+</td></tr><tr><td align="center" style="background:#f2f4fc;padding:18px;font-size:12px;color:#45536b;">Louvor APP · Gestão ministerial</td></tr>
+</table></td></tr></table>
+</body></html>

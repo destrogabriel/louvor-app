@@ -1,0 +1,51 @@
+/* Isolated invitation and CSRF screens; no changes to the app shell. */
+:root {
+    color-scheme: dark;
+    --iv-bg: #101728; --iv-card: #1b273b; --iv-panel: #111b2c;
+    --iv-text: #f8fafc; --iv-muted: #c3cee0; --iv-border: #53647d;
+    --iv-accent: #c4b5fd; --iv-error-bg: #501d2b; --iv-error: #fecdd3;
+}
+:root[data-louvor-theme="light"] {
+    color-scheme: light;
+    --iv-bg: #edf1f8; --iv-card: #fff; --iv-panel: #f1f4fb;
+    --iv-text: #142039; --iv-muted: #465572; --iv-border: #a2afc2;
+    --iv-accent: #5134b5; --iv-error-bg: #fee2e2; --iv-error: #991b1b;
+}
+* { box-sizing: border-box; }
+body.invite-page {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    background: radial-gradient(ellipse at top, #6755d528, transparent 60%), var(--iv-bg);
+    color: var(--iv-text); font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.invite-shell { width: 100%; max-width: 510px; margin: 0 auto; min-width: 0; }
+.invite-brand { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; }
+.invite-brand img { border-radius: 12px; flex: none; }
+.invite-brand strong { font-size: 22px; font-weight: 750; display: block; line-height: 1.2; }
+.invite-brand strong span, .invite-kicker { color: var(--iv-accent); }
+.invite-brand small, .invite-footer { color: var(--iv-muted); font-size: 13px; }
+.invite-card { background: var(--iv-card); border: 1px solid var(--iv-border); border-radius: 22px; padding: clamp(18px, 5vw, 32px); box-shadow: 0 18px 48px #0002; min-width: 0; overflow-wrap: anywhere; }
+.invite-card .invite-kicker { font-size: 12px; font-weight: 750; letter-spacing: 1.6px; margin: 0 0 10px; }
+.invite-card h1 { font-size: clamp(25px, 6vw, 34px); letter-spacing: -.03em; line-height: 1.15; margin: 0 0 14px; }
+.invite-card h2 { font-size: 20px; margin: 24px 0 12px; }
+.invite-card p { margin: 0 0 16px; color: var(--iv-muted); }
+.invite-details { margin: 20px 0; padding: 14px 16px; background: var(--iv-panel); border: 1px solid var(--iv-border); border-radius: 14px; }
+.invite-details > div + div { margin-top: 12px; }
+.invite-details dt { color: var(--iv-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .7px; }
+.invite-details dd { margin: 2px 0 0; font-weight: 650; }
+.invite-card label { display: block; margin: 0 0 6px; color: var(--iv-text); font-weight: 650; font-size: 14px; }
+.invite-card input:not([type="hidden"]) { width: 100%; min-width: 0; max-width: 100%; min-height: 48px; border: 1px solid var(--iv-border); background: var(--iv-panel); color: var(--iv-text); border-radius: 12px; font: inherit; font-size: 16px; padding: 12px; }
+.invite-card .password-field { position: relative; min-width: 0; }
+.invite-card .password-field input { padding-right: 88px; }
+.invite-card .password-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 9px; background: transparent; color: var(--iv-accent); border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.invite-card .helptext { display: block; color: var(--iv-muted); font-size: 13px; margin: 6px 0; }
+.invite-card ul { padding-left: 20px; font-size: 13px; }
+.invite-card .errorlist, .invite-card .invite-error { color: var(--iv-error); background: var(--iv-error-bg); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.invite-card .errorlist { padding-left: 30px; }
+.invite-button { display: flex; width: 100%; align-items: center; justify-content: center; min-height: 48px; margin: 16px 0; padding: 12px 16px; background: linear-gradient(135deg,#5b21b6,#4338ca); color: white; font: inherit; font-weight: 700; text-align: center; text-decoration: none; border: 1px solid transparent; border-radius: 12px; cursor: pointer; }
+.invite-button.invite-positive { background: #047857; }
+.invite-card .invite-note { border: 1px solid var(--iv-border); background: var(--iv-panel); color: var(--iv-muted); border-radius: 12px; padding: 13px; font-size: 14px; margin-top: 16px; }
+.invite-back { display: block; text-align: center; padding: 10px 0 0; color: var(--iv-accent); font-weight: 650; text-underline-offset: 3px; }
+.invite-card :focus-visible { outline: 3px solid var(--iv-accent); outline-offset: 3px; }
+.invite-footer { text-align: center; margin-top: 18px; }
+@media (min-width: 768px) { .invite-shell { margin-top: 24px; } }

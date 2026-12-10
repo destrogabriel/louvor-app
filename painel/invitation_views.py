@@ -9,6 +9,7 @@ from django.db import transaction, IntegrityError
 from django.db.models import Value
 from django.db.models.functions import Lower
 from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import (
@@ -102,7 +103,7 @@ def invitation_list(request):
             body = (
                 "Olá!\n\n"
                 f"Você foi convidado para integrar a equipe "
-                f"{team.name} no Louvor App.\n\n"
+                f"{team.name}, da igreja {team.church.name}, no Louvor APP.\n\n"
                 f"Acesse o link abaixo:\n\n"
                 f"{link}\n\n"
                 "Este convite é individual e possui "
@@ -118,7 +119,11 @@ def invitation_list(request):
                     body,
                     None,
                     [email],
-                    fail_silently=False
+                    fail_silently=False,
+                    html_message=render_to_string(
+                        "painel/emails/invitation.html",
+                        {"invitation": invitation, "link": link, "confirmation": False},
+                    ),
                 )
 
                 if sent != 1:
@@ -257,7 +262,9 @@ def invitation_response(request, context):
         context
     )
 
-    response["Referrer-Policy"] = "no-referrer"
+    # Send only the origin, never the invitation URL or token. A no-referrer
+    # policy on a form document can produce Origin: null on a native POST.
+    response["Referrer-Policy"] = "strict-origin"
 
     return response
 

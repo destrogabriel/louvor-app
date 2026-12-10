@@ -1,129 +1,49 @@
-{% extends "painel/base.html" %}
-
-{% block title %}Convite | Louvor App{% endblock %}
-
-{% block content %}
-
-<main class="login-page">
-
-    <section class="login-card">
-
-        <h1>Louvor App</h1>
-
-        {% if completed %}
-
-            <h2>Bem-vindo à equipe!</h2>
-
-            <p class="muted">
-                Seu convite foi aceito com sucesso.
-                Você já pode acessar o aplicativo.
-            </p>
-
-            <a class="action" href="{% url 'painel:dashboard' %}">
-                Acessar Louvor App
-            </a>
-
-        {% elif valid %}
-
-            <h2>Você foi convidado!</h2>
-
-            <p class="muted">
-                Equipe: {{ invitation.team.name }}
-            </p>
-
-            <p class="muted">
-                E-mail: {{ invitation.email }}
-            </p>
-
-            {% if error %}
-                <div class="flash-message error">
-                    {{ error }}
-                </div>
-            {% endif %}
-
-            {% if wrong_account %}
-
-                <p class="muted">
-                    Você está conectado com outra conta.
-                    Saia e abra novamente o link recebido.
-                </p>
-
-                <form method="post"
-                      action="{% url 'painel:logout' %}">
-
-                    {% csrf_token %}
-
-                    <button class="primary-button" type="submit">
-                        Sair da conta
-                    </button>
-
-                </form>
-
-            {% elif needs_login %}
-
-                <p class="muted">
-                    Você já possui uma conta.
-                    Entre para aceitar o convite.
-                </p>
-
-                <a class="action"
-                   href="{% url 'painel:login' %}?next={% url 'painel:invitation_register' %}">
-                    Entrar na minha conta
-                </a>
-
-            {% elif matching %}
-
-                <form method="post">
-
-                    {% csrf_token %}
-
-                    <button class="primary-button" type="submit">
-                        Aceitar convite
-                    </button>
-
-                </form>
-
-            {% else %}
-
-                <form method="post">
-
-                    {% csrf_token %}
-
-                    {{ form.as_p }}
-
-                    <button class="primary-button" type="submit">
-                        Criar minha conta
-                    </button>
-
-                </form>
-
-            {% endif %}
-
+{% extends "painel/invitation_public_base.html" %}
+{% block invite_content %}
+    {% if completed %}
+        <p class="invite-kicker">CONVITE ACEITO</p>
+        <h1 id="invite-title">Bem-vindo à equipe!</h1>
+        <p>Seu convite foi aceito com sucesso. Você já pode acessar o aplicativo.</p>
+        <a class="invite-button" href="{% url 'painel:dashboard' %}">Acessar Louvor APP</a>
+    {% elif valid %}
+        <p class="invite-kicker">FAÇA PARTE DA EQUIPE</p>
+        <h1 id="invite-title">Você foi convidado!</h1>
+        <p>Organize suas escalas, acompanhe os cultos e consulte o repertório em um só lugar.</p>
+        <dl class="invite-details">
+            <div><dt>Igreja</dt><dd>{{ invitation.team.church.name }}</dd></div>
+            <div><dt>Equipe</dt><dd>{{ invitation.team.name }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ invitation.email }}</dd></div>
+            <div><dt>Validade</dt><dd>{{ invitation.expires_at|date:"d/m/Y H:i" }}</dd></div>
+        </dl>
+        {% if error %}<p class="invite-error" role="alert">{{ error }}</p>{% endif %}
+        {% if wrong_account %}
+            <p class="invite-note">Você está conectado com outra conta. Saia e abra novamente o link recebido.</p>
+            <form method="post" action="{% url 'painel:logout' %}">
+                {% csrf_token %}
+                <button class="invite-button" type="submit">Sair da conta</button>
+            </form>
+        {% elif needs_login %}
+            <p>Você já possui uma conta. Entre para aceitar o convite.</p>
+            <a class="invite-button" href="{% url 'painel:login' %}?next={% url 'painel:invitation_register' %}">Entrar na minha conta</a>
+        {% elif matching %}
+            <form method="post" action="{% url 'painel:invitation_register' %}">
+                {% csrf_token %}
+                <button class="invite-button invite-positive" type="submit">Aceitar convite</button>
+            </form>
         {% else %}
-
-            <h2>Convite indisponível</h2>
-
-            <p class="muted">
-                Este convite é inválido, expirou,
-                foi cancelado ou já foi utilizado.
-            </p>
-
-            <p class="muted">
-                Solicite um novo convite ao seu líder.
-            </p>
-
+            <h2>Crie sua conta</h2>
+            <form method="post" action="{% url 'painel:invitation_register' %}">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button class="invite-button" type="submit">Criar minha conta</button>
+            </form>
         {% endif %}
-
-        <div class="auth-footer">
-
-            <a href="{% url 'painel:login' %}">
-                Voltar para o login
-            </a>
-
-        </div>
-
-    </section>
-
-</main>
-
+        <p class="invite-note">Convite individual. Não compartilhe o link de cadastro ou confirmação.</p>
+    {% else %}
+        <p class="invite-kicker">CONVITE</p>
+        <h1 id="invite-title">Convite indisponível</h1>
+        <p>Este convite é inválido, expirou, foi cancelado ou já foi utilizado.</p>
+        <p>Se ainda não se cadastrou, abra o link original recebido. Se necessário, solicite um novo convite ao seu líder.</p>
+    {% endif %}
+    <a class="invite-back" href="{% url 'painel:login' %}">Voltar para o login</a>
 {% endblock %}

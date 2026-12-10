@@ -1,0 +1,23 @@
+{% extends "painel/invitation_public_base.html" %}
+{% block invite_content %}
+    <p class="invite-kicker">CONVITE · ACESSO SEGURO</p>
+    {% if stage == "request" %}
+        <h1 id="invite-title">Você foi convidado!</h1>
+        <p>Informe o e-mail utilizado pelo seu líder. Enviaremos um link de confirmação para você continuar o cadastro.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button class="invite-button" type="submit">Enviar confirmação</button>
+        </form>
+        <p class="invite-note">A confirmação por e-mail protege o acesso à sua conta.</p>
+    {% elif stage == "sent" %}
+        <h1 id="invite-title">Confira seu e-mail</h1>
+        <p>Se o convite e o e-mail forem válidos e houver envios disponíveis, você receberá um link de confirmação.</p>
+        <p>Abra a mensagem no navegador para continuar. Confira também a caixa de spam.</p>
+        <p class="invite-note">Caso não receba, aguarde cinco minutos antes de tentar novamente ou fale com seu líder.</p>
+    {% else %}
+        <h1 id="invite-title">Convite indisponível</h1>
+        <p>O link é inválido, expirou, foi cancelado ou já foi utilizado. Solicite um novo convite ao seu líder.</p>
+    {% endif %}
+    <a class="invite-back" href="{% url 'painel:login' %}">Voltar para o login</a>
+{% endblock %}

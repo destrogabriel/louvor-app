@@ -1,0 +1,12 @@
+{% extends "painel/invitation_public_base.html" %}
+{% block title %}Não foi possível continuar | Louvor APP{% endblock %}
+{% block invite_content %}
+    <p class="invite-kicker">SEGURANÇA DO APLICATIVO · 403</p>
+    <h1 id="invite-title">Não foi possível continuar</h1>
+    <p>Não conseguimos validar a segurança deste formulário. Nenhuma ação foi concluída por esta solicitação.</p>
+    <div class="invite-note">
+        Se estiver aceitando um convite, abra novamente o link original recebido, no mesmo navegador. Se estiver usando o aplicativo, volte à tela anterior, recarregue a página e preencha o formulário novamente.
+    </div>
+    <p>Permita os cookies do site. Caso o problema continue, fale com seu líder ou suporte.</p>
+    <a class="invite-button" href="{% url 'painel:login' %}">Voltar para o aplicativo</a>
+{% endblock %}

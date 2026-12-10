@@ -8,6 +8,7 @@ from django.core import signing
 from django.core.mail import send_mail
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac, constant_time_compare
@@ -69,8 +70,14 @@ def _resolve(code, salt, max_age, lock=False):
 
 
 def _response(request, **context):
-    response = render(request, "painel/invitation_share.html", context)
-    response["Referrer-Policy"] = "no-referrer"
+    template = (
+        "painel/invitation_share.html"
+        if context.get("stage") == "share" or context.get("manager")
+        else "painel/invitation_share_public.html"
+    )
+    response = render(request, template, context)
+    # Keep the signed code out of Referer while allowing same-origin POSTs.
+    response["Referrer-Policy"] = "strict-origin"
     return response
 
 
@@ -152,6 +159,10 @@ def invitation_share_request(request, code):
                 None,
                 [recipient],
                 fail_silently=False,
+                html_message=render_to_string(
+                    "painel/emails/invitation.html",
+                    {"invitation": invitation, "link": link, "confirmation": True},
+                ),
             )
             if sent != 1:
                 logger.warning("Invitation confirmation not accepted: id=%s", invitation_id)

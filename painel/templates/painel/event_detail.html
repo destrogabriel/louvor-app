@@ -17,8 +17,17 @@
         {% endif %}
         <div class="louvor-hub-groups">
             {% for group in groups %}
-                <section class="louvor-hub-panel" aria-label="Escala de {{ group.team.name }}">
-                    <div class="louvor-hub-group-heading"><h3>{{ group.team.name }}</h3>{% if group.can_manage %}<a class="secondary-button louvor-hub-add" href="{% url 'painel:event_detail' event.pk %}?equipe={{ group.team.pk }}#adicionar-integrante">+ Integrante</a>{% endif %}</div>
+                <section class="louvor-hub-panel{% if group.show_add_form %} louvor-hub-panel--adding{% endif %}" id="equipe-{{ group.team.pk }}" aria-label="Escala de {{ group.team.name }}">
+                    <div class="louvor-hub-group-heading">
+                        <h3>{{ group.team.name }}</h3>
+                        {% if group.can_manage %}
+                            {% if group.show_add_form %}
+                                <a class="secondary-button louvor-hub-add-close" href="{% url 'painel:event_detail' event.pk %}#equipe-{{ group.team.pk }}">Fechar</a>
+                            {% else %}
+                                <a class="action louvor-hub-add" href="{% url 'painel:event_detail' event.pk %}?equipe={{ group.team.pk }}#adicionar-integrante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/></svg><span>Adicionar integrante</span></a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
                     <ul class="louvor-hub-list">
                     {% for assignment in group.assignments %}
                         <li class="louvor-hub-row">
@@ -31,21 +40,22 @@
                         </li>
                     {% empty %}<li class="louvor-hub-empty muted">Escala em preparação.</li>{% endfor %}
                     </ul>
+                    {% if group.show_add_form %}
+                        <div class="louvor-hub-team-form" id="adicionar-integrante">
+                            <h4>Adicionar integrante{% if not selected_assignment_team %} · equipes que você gerencia{% endif %}</h4>
+                            <form method="post" class="management-form" id="louvor-assignment-form" action="{% url 'painel:event_detail' event.pk %}{% if selected_assignment_team %}?equipe={{ selected_assignment_team.pk }}{% endif %}#adicionar-integrante">
+                                {% csrf_token %}
+                                {{ form.as_p }}
+                                <noscript><p class="muted">Ative o JavaScript para atualizar as funções ao selecionar um integrante.</p></noscript>
+                                <button class="action" type="submit">Adicionar à escala</button>
+                            </form>
+                        </div>
+                    {% endif %}
                 </section>
             {% endfor %}
         </div>
     </section>
-    {% if can_manage_assignments %}
-        <details class="louvor-hub-panel louvor-hub-add-panel" id="adicionar-integrante"{% if form.is_bound or selected_assignment_team or show_assignment_form %} open{% endif %}>
-            <summary>Adicionar integrante{% if selected_assignment_team %} · {{ selected_assignment_team.name }}{% endif %}</summary>
-            <form method="post" class="management-form" id="louvor-assignment-form" action="{% url 'painel:event_detail' event.pk %}{% if selected_assignment_team %}?equipe={{ selected_assignment_team.pk }}{% endif %}#adicionar-integrante">
-                {% csrf_token %}
-                {% if selected_assignment_team %}<a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}?adicionar=1#adicionar-integrante">Todas as equipes que gerencio</a>{% endif %}
-                {{ form.as_p }}
-                <noscript><p class="muted">Ative o JavaScript para atualizar as funções ao selecionar um integrante.</p></noscript>
-                <button class="action" type="submit">Adicionar à escala</button>
-            </form>
-        </details>
+    {% if form_group_id %}
         {{ form.member_functions|json_script:"louvor-member-functions" }}
         <script src="{% static 'painel/louvor_assignment_functions.js' %}" defer></script>
     {% endif %}

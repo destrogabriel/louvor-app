@@ -263,3 +263,37 @@ class MemberExperienceTests(TestCase):
         self.assertNotContains(response, "Adicionar música")
         self.assertNotContains(response, "Cadastrar nova música")
         self.assertNotContains(response, "Mais opções</summary>")
+
+    def test_assignment_form_only_inside_selected_team_card(self):
+        self.own_event.additional_teams.add(self.vocal)
+        self.client.force_login(self.admin)
+        url = self.url("event_detail", self.own_event.pk)
+        response = self.client.get(url)
+        self.assertNotContains(response, 'id="louvor-assignment-form"')
+        self.assertContains(response, "Adicionar integrante", count=2)
+        response = self.client.get(url, {"equipe": self.vocal.pk})
+        self.assertContains(response, 'id="louvor-assignment-form"', count=1)
+        self.assertEqual(response.context["form_group_id"], self.vocal.pk)
+        groups = response.context["groups"]
+        self.assertEqual([g["team"].pk for g in groups if g["show_add_form"]], [self.vocal.pk])
+        self.assertTrue(all(m.team_id == self.vocal.pk for m in response.context["form"].fields["member"].queryset))
+        response = self.client.post(f"{url}?equipe={self.vocal.pk}", {"member": self.link.pk, "function": "", "notes": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="louvor-assignment-form"', count=1)
+        self.assertTrue(response.context["form"].errors)
+        self.assertEqual(response.context["form_group_id"], self.vocal.pk)
+        self.assertFalse(EventAssignment.objects.filter(event=self.own_event, member=self.link).exists())
+
+    def test_assignment_form_legacy_invalid_post_keeps_errors_visible(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(self.url("event_detail", self.own_event.pk), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertContains(response, 'id="louvor-assignment-form"', count=1)
+        self.assertEqual(response.context["form_group_id"], self.team.pk)
+
+    def test_more_options_uses_shared_dropdown_in_both_tabs(self):
+        self.client.force_login(self.leader)
+        for view in ("event_detail", "repertoire"):
+            response = self.client.get(self.url(view, self.own_event.pk))
+            self.assertContains(response, 'class="louvor-hub-more-menu"', count=1)

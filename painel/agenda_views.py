@@ -182,8 +182,20 @@ def event_detail(request, pk):
         "assignments": by_team.get(team.pk, []),
         "can_manage": team.pk in managed_ids,
     } for team in event.participating_teams if management_view or team.is_active]
+    # The assignment form belongs to the selected team card. Keep support for
+    # older unscoped URLs and invalid legacy POSTs without rendering two forms.
+    form_group_id = None
+    if can_manage_assignments and form is not None:
+        if selected_assignment_team is not None:
+            form_group_id = selected_assignment_team.pk
+        elif form.is_bound or request.GET.get("adicionar") == "1":
+            form_group_id = next((group["team"].pk for group in groups if group["can_manage"]), None)
+    for group in groups:
+        group["show_add_form"] = group["can_manage"] and group["team"].pk == form_group_id
+
     return render(request, "painel/event_detail.html", {
         "event": event,
+        "form_group_id": form_group_id,
         "groups": groups,
         "can_view_scale": can_view_scale,
         "form": form,

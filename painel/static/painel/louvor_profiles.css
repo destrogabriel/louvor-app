@@ -341,3 +341,33 @@ html[data-louvor-theme="light"] .louvor-hub-key {background:#e0e7ff;color:#3730a
     .louvor-hub-song-title {align-items:flex-start;}
     .louvor-hub-song-title h3 {flex-basis:100%;}
 }
+
+/* V1.1.5 - Stable event actions and team-local assignment form. */
+.louvor-event-hub .louvor-hub-header,.louvor-event-hub .louvor-hub-actions {overflow:visible;}
+.louvor-event-hub .louvor-hub-more {position:relative;flex:0 0 auto;align-self:flex-start;min-width:0;max-width:100%;}
+.louvor-event-hub .louvor-hub-more summary {white-space:normal;}
+.louvor-hub-more summary svg,.louvor-hub-more-menu svg,.louvor-hub-add svg {width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.louvor-hub-more[open] summary svg {transform:rotate(180deg);}
+.louvor-event-hub .louvor-hub-more-menu {position:absolute;top:calc(100% + 8px);right:0;z-index:30;width:210px;max-width:calc(100vw - 40px);padding:8px;background:var(--event-panel);border:1px solid var(--event-border);border-radius:12px;box-shadow:0 10px 24px #0003;}
+.louvor-event-hub .louvor-hub-more-menu .danger-button {width:100%;justify-content:flex-start;}
+.louvor-hub-group-heading h3 {flex:1 1 130px;min-width:0;overflow-wrap:anywhere;}
+.louvor-event-hub .louvor-hub-add.action {background:#5b35c9;color:#fff;border-color:#5b35c9;flex:0 1 auto;}
+.louvor-hub-panel--adding {border-color:var(--primary,#818cf8);}
+.louvor-hub-team-form {padding:14px;min-width:0;border-top:1px solid var(--event-border);scroll-margin-top:16px;}
+.louvor-hub-team-form h4 {font-size:.95rem;margin:0 0 12px;}
+.louvor-event-hub .louvor-hub-team-form .management-form {width:100%;max-width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
+.louvor-event-hub .louvor-hub-team-form .management-form>button.action {width:100%;}
+.louvor-event-hub .louvor-hub-team-form .helptext {display:block;font-size:.82rem;line-height:1.45;color:var(--event-muted);overflow-wrap:anywhere;}
+.louvor-event-hub .louvor-hub-team-form .errorlist {max-width:100%;overflow-wrap:anywhere;}
+.louvor-event-hub .louvor-hub-panel {scroll-margin-top:16px;}
+@media(max-width:767px) {
+    .louvor-event-hub .louvor-hub-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+    .louvor-event-hub .louvor-hub-actions>form {grid-column:1/-1;}
+    .louvor-event-hub .louvor-hub-actions>a,.louvor-event-hub .louvor-hub-more,.louvor-event-hub .louvor-hub-more summary {width:100%;min-width:0;}
+    .louvor-event-hub .louvor-hub-add.action {min-height:44px;}
+    .louvor-hub-team-form {padding:12px;}
+}
+@media(max-width:360px) {
+    .louvor-hub-group-heading h3 {flex-basis:100%;}
+    .louvor-event-hub .louvor-hub-add.action,.louvor-event-hub .louvor-hub-add-close {width:100%;}
+}

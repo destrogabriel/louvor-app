@@ -24,6 +24,28 @@ def visible_events_for(user):
     return accessible.filter(Q(is_published=True) | Q(pk__in=managed))
 
 
+def church_calendar_events_for(user):
+    """Publicada para integrantes ativos da mesma igreja, sem escala pessoal."""
+    churches = teams_for(user).order_by().values("church_id")
+    return Event.objects.filter(
+        team__church_id__in=churches,
+        team__church__is_active=True,
+        status=Event.Status.SCHEDULED,
+        is_published=True,
+    )
+
+
+def readable_events_for(user):
+    """Consulta geral: eventos publicados da igreja e acesso preexistente.
+
+    Nao usar esta selecao para autorizar alteracoes ou exibir escalas privadas.
+    """
+    return Event.objects.filter(
+        Q(pk__in=visible_events_for(user).order_by().values("pk"))
+        | Q(pk__in=church_calendar_events_for(user).order_by().values("pk"))
+    )
+
+
 def manageable_events_for(user):
     """Leaders of any participating team can manage their own assignments."""
     return events_for_teams(teams_for(user, leaders_only=True))

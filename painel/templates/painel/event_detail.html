@@ -40,7 +40,7 @@
         </p>
 
         <p>{{ event.location }}</p>
-        <p>{{ event.notes }}</p>
+        {% if can_view_scale %}<p>{{ event.notes }}</p>{% endif %}
         <p>{{ event.get_status_display }}</p>
 
     </section>
@@ -54,6 +54,7 @@
 
     </div>
 
+    {% if can_view_scale %}
     <h2 class="section-title">Escala do evento</h2>
 
     {% include "painel/publication_status.html" %}
@@ -155,6 +156,10 @@
         {{ form.member_functions|json_script:"louvor-member-functions" }}
         <script src="{% static 'painel/louvor_assignment_functions.js' %}" defer></script>
 
+    {% endif %}
+
+    {% else %}
+        <p class="muted">Você pode consultar a programação e o repertório deste evento. A escala completa é reservada às equipes participantes.</p>
     {% endif %}
 
 </main>

@@ -1,0 +1,6 @@
+{% if not louvor_has_active_team and not user.is_superuser %}
+<section class="team-card" aria-label="Vínculo com a equipe" style="margin: 16px 0;">
+    <strong>Você ainda não está vinculado a uma equipe ativa.</strong>
+    <p class="muted">Abra o convite recebido e conclua a aceitação. Se já aceitou, peça à liderança para conferir seu vínculo.</p>
+</section>
+{% endif %}

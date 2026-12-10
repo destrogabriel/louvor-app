@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponseBadRequest
@@ -13,21 +14,25 @@ from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import (
     visible_events_for, manageable_events_for, managed_participants,
-    own_future_assignments, valid_assignments, agenda_events_for,
+    own_future_assignments, valid_assignments, agenda_events_for, readable_events_for,
 )
 from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
 from .agenda_forms import AssignmentForm, EventForm
+from .list_pagination import pagination_context
 
 
 @login_required
 def agenda_list(request):
     can_create = teams_for(request.user, leaders_only=True).exists()
     management = can_create and request.GET.get("modo") == "gerenciar"
+    scoped_events = agenda_events_for(request.user, management=management).order_by("start_at", "pk")
+    # Count and paginate the authorized event queryset before adding joins
+    # for card statistics. Only fetch the data needed by the current page.
+    page = Paginator(scoped_events, 20).get_page(request.GET.get("page"))
     events = (
-        agenda_events_for(request.user, management=management)
-        .select_related("team").prefetch_related("additional_teams")
+        page.object_list.select_related("team").prefetch_related("additional_teams")
         .annotate(
             total_assignments=Count("assignments"),
             confirmed_count=Count(
@@ -35,12 +40,13 @@ def agenda_list(request):
                 filter=Q(assignments__status=EventAssignment.Status.CONFIRMED),
             ),
         )
-        .order_by("start_at", "pk")
     )
+    page.object_list = events
     return render(request, "painel/agenda.html", {
         "events": events,
         "can_create": can_create,
         "management": management,
+        **pagination_context(request, page),
     })
 
 
@@ -93,10 +99,14 @@ def event_form(request, pk=None):
 @login_required
 @transaction.atomic
 def event_detail(request, pk):
-    events = visible_events_for(request.user).select_related("team")
+    # General calendar readers may see published event information, not
+    # private team rosters. POST retains the original participant scope.
     if request.method == "POST":
-        events = events.select_for_update(of=("self",))
+        events = visible_events_for(request.user).select_related("team").select_for_update(of=("self",))
+    else:
+        events = readable_events_for(request.user).select_related("team")
     event = get_object_or_404(events, pk=pk)
+    can_view_scale = visible_events_for(request.user).filter(pk=event.pk).exists()
 
     can_manage = (
         can_manage_team(request.user, event.team)
@@ -128,16 +138,17 @@ def event_detail(request, pk):
 
     assignments = list(valid_assignments(event.assignments.all()).select_related(
         "member__user", "member__team", "function"
-    ).order_by("function__name", "pk"))
+    ).order_by("function__name", "pk")) if can_view_scale else []
     managed_ids = set(assignment_teams.values_list("pk", flat=True)) if can_manage_assignments else set()
     groups = [{
         "team": team,
         "assignments": [a for a in assignments if a.member.team_id == team.pk],
         "can_manage": team.pk in managed_ids,
-    } for team in event.participating_teams]
+    } for team in event.participating_teams] if can_view_scale else []
     return render(request, "painel/event_detail.html", {
         "event": event,
         "groups": groups,
+        "can_view_scale": can_view_scale,
         "form": form,
         "can_manage": can_manage,
         "can_manage_assignments": can_manage_assignments,

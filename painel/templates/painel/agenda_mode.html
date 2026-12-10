@@ -3,7 +3,7 @@
     {% if calendar_mode %}
         {% url 'painel:calendar_view' as agenda_mode_url %}
         <a class="{% if not management %}action{% else %}secondary-button{% endif %}" {% if not management %}aria-current="page"{% endif %}
-           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Minha agenda</a>
+           href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Calendário da igreja</a>
         <a class="{% if management %}action{% else %}secondary-button{% endif %}" {% if management %}aria-current="page"{% endif %}
            href="{{ agenda_mode_url }}?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}&amp;modo=gerenciar">Gerenciar eventos</a>
     {% else %}
@@ -15,4 +15,4 @@
     {% endif %}
 </nav>
 {% endif %}
-<p class="muted">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% else %}Cultos e outros eventos em que você está escalado.{% endif %}</p>
+<p class="muted">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% elif calendar_mode %}Todos os eventos publicados da sua igreja, mesmo quando você não está escalado.{% else %}Cultos e outros eventos em que você está escalado.{% endif %}</p>

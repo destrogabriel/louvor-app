@@ -9,7 +9,7 @@ from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
 from escalas.models import Event
-from escalas.publication import agenda_events_for
+from escalas.publication import agenda_events_for, church_calendar_events_for
 
 
 MONTH_NAMES = (
@@ -84,9 +84,13 @@ def calendar_view(request):
 
     can_create = teams_for(request.user, leaders_only=True).exists()
     management = can_create and request.GET.get("modo") == "gerenciar"
-    # O calendário segue a mesma seleção da lista da agenda.
-    # A condição de sobreposição também inclui eventos iniciados antes do mês.
-    events = agenda_events_for(request.user, management=management).filter(
+    # O calendario geral inclui eventos publicados de toda a igreja.
+    # O modo de gerenciamento continua restrito as equipes lideradas.
+    scoped_events = (
+        agenda_events_for(request.user, management=True)
+        if management else church_calendar_events_for(request.user)
+    )
+    events = scoped_events.filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
     ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")

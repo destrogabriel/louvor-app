@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from equipe.permissions import teams_for
 from escalas.models import Event
-from escalas.publication import visible_events_for, manageable_events_for, managed_participants
+from escalas.publication import visible_events_for, manageable_events_for, managed_participants, readable_events_for
 from musicas.permissions import library_for
 from musicas.models import EventSong
 from notificacoes.services import notify_repertoire
@@ -18,7 +18,7 @@ from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
 
 
 def get_event(request, event_pk, *, manage=False, lock=False):
-    events = visible_events_for(request.user).select_related("team")
+    events = (visible_events_for(request.user) if manage else readable_events_for(request.user)).select_related("team")
     if manage:
         events = events.filter(
             pk__in=manageable_events_for(request.user),
@@ -80,6 +80,7 @@ def repertoire(request, event_pk):
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
+        "can_view_scale": visible_events_for(request.user).filter(pk=event.pk).exists(),
         "available_songs": (
             form.fields["song"].queryset.exists() if form is not None else False
         ),

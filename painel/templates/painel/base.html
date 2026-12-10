@@ -79,6 +79,7 @@
                 Repertório
             </a>
 
+            {% if louvor_can_manage %}
             <small class="side-heading">GERENCIAMENTO</small>
 
             {% if user.is_superuser %}
@@ -107,6 +108,7 @@
                 <a href="{% url 'admin:index' %}">
                     Administração
                 </a>
+            {% endif %}
             {% endif %}
 
         </nav>

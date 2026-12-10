@@ -239,7 +239,7 @@ class IntegratedEventTests(TestCase):
         managed = self.client.get(url, {"modo": "gerenciar"})
         self.assertIn(extra, managed.context["events"])
 
-    def test_calendar_matches_personal_and_management_agenda(self):
+    def test_calendar_shows_church_events_and_preserves_management_scope(self):
         self.add_assignment()
         self.publish()
         Event.objects.create(team=self.vocal, title="Sem escala", event_type="SERVICE", start_at=self.start,
@@ -249,9 +249,10 @@ class IntegratedEventTests(TestCase):
         url = reverse("painel:calendar_view")
         self.client.force_login(self.singer)
         response = self.client.get(url, query)
-        self.assertEqual([event.pk for event in response.context["selected_events"]], [self.event.pk])
+        self.assertEqual(len(response.context["selected_events"]), 2)
+        self.assertIn(self.event, response.context["selected_events"])
         self.client.force_login(self.vocal_leader)
-        self.assertEqual(self.client.get(url, query).context["selected_events"], [])
+        self.assertEqual(len(self.client.get(url, query).context["selected_events"]), 2)
         response = self.client.get(url, dict(query, modo="gerenciar"))
         self.assertEqual(len(response.context["selected_events"]), 2)
         self.assertContains(response, "modo=gerenciar")

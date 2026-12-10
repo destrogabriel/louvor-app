@@ -11,7 +11,7 @@
             <p class="muted">{{ event.team_names }} · {{ event.start_at|date:"d/m/Y" }} às {{ event.start_at|time:"H:i" }}</p>
             <p class="muted">{{ event.get_status_display }} · {% if event.is_published %}Publicado{% else %}Rascunho{% endif %}</p>
         </div>
-        <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Ver escala</a>
+        <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">{% if can_view_scale %}Ver escala{% else %}Ver evento{% endif %}</a>
     </div>
 
     {% for message in messages %}

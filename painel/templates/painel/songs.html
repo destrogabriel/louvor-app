@@ -8,6 +8,8 @@
     <h1>Biblioteca de músicas</h1>
     <p class="muted">Biblioteca compartilhada entre as equipes da mesma igreja.</p>
 
+    {% include "painel/active_team_notice.html" %}
+
     <div class="member-actions">
         {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:song_create" button_label="Nova música" only %}
     </div>

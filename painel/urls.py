@@ -324,6 +324,7 @@ if settings.PASSWORD_RESET_ENABLED:
                 form_class=account_views.SafePasswordResetForm,
                 template_name="painel/password_reset.html",
                 email_template_name="painel/password_reset_email.txt",
+                html_email_template_name="painel/emails/password_reset.html",
                 subject_template_name="painel/password_reset_subject.txt",
                 success_url=reverse_lazy(
                     "painel:password_reset_done"

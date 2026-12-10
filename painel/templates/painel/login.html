@@ -24,7 +24,7 @@
             {% csrf_token %}
 
             <label for="{{ form.username.id_for_label }}">
-                Usuário
+                Nome de usuário
             </label>
             {{ form.username }}
 
@@ -44,7 +44,7 @@
         {% url 'painel:password_reset' as reset_url %}
         {% if reset_url %}
             <div class="auth-footer">
-                <a class="secondary-button" href="{{ reset_url }}">Esqueci minha senha</a>
+                <a class="secondary-button" href="{{ reset_url }}">Esqueci meu usuário ou senha</a>
             </div>
         {% else %}
             <p class="auth-footer muted">Recuperação de senha temporariamente indisponível. Procure o suporte.</p>

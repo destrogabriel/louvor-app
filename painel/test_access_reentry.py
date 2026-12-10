@@ -31,7 +31,8 @@ class AccessReentryTests(TestCase):
         response = self.client.get(reverse("painel:login"))
         self.assertContains(response, '<div class="brand">Louvor <span>APP</span></div>', html=True)
         self.assertContains(response, reverse("painel:password_reset"))
-        self.assertContains(response, "Esqueci minha senha")
+        self.assertContains(response, "Esqueci meu usuário ou senha")
+        self.assertContains(response, "Nome de usuário")
 
     def test_existing_account_invite_has_password_reset_link(self):
         response = self.client.get(self.invite(), follow=True)
@@ -41,19 +42,27 @@ class AccessReentryTests(TestCase):
         self.assertNotContains(response, "Gestão ministerial")
 
     def test_reset_and_accept_new_invite_using_existing_account(self):
-        self.client.get(self.invite(), follow=True)
+        invite_url = self.invite()
+        self.client.get(invite_url, follow=True)
+        response = self.client.get(reverse("painel:password_reset"))
+        self.assertNotContains(response, "Voltar ao convite")
         response = self.client.post(reverse("painel:password_reset"), {"email": self.member.email})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         response = self.client.get(response.url)
-        self.assertContains(response, "Voltar ao convite")
+        self.assertNotContains(response, "Voltar ao convite")
+        self.assertContains(response, "Voltar para o login")
         reset_path = urlsplit(re.search(r"http://testserver/redefinir-senha/[^\s]+", mail.outbox[0].body).group()).path
         response = self.client.get(reset_path, follow=True)
         self.assertContains(response, "Crie uma nova senha")
+        self.assertNotContains(response, "Voltar ao convite")
         response = self.client.post(response.redirect_chain[-1][0], {"new_password1": "New-long-pass-853!", "new_password2": "New-long-pass-853!"})
         self.assertEqual(response.status_code, 302)
-        self.assertContains(self.client.get(response.url), "Voltar ao convite")
-        response = self.client.get(reverse("painel:invitation_register"))
+        response = self.client.get(response.url)
+        self.assertNotContains(response, "Voltar ao convite")
+        self.assertContains(response, "Voltar para o login")
+        self.assertContains(response, "abra novamente o link original recebido")
+        response = self.client.get(invite_url, follow=True)
         self.assertContains(response, "Entrar na minha conta")
         self.assertTrue(self.client.login(username=self.member.username, password="New-long-pass-853!"))
         response = self.client.post(reverse("painel:invitation_register"))
@@ -67,3 +76,37 @@ class AccessReentryTests(TestCase):
         response = self.client.post(reverse("painel:password_reset"), {"email": self.member.email})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_reset_email_has_username_and_matching_html_and_text_links(self):
+        response = self.client.post(reverse("painel:password_reset"), {"email": self.member.email}, secure=True)
+        self.assertRedirects(response, reverse("painel:password_reset_done"), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, [self.member.email])
+        self.assertEqual(email.subject, "Louvor APP - Recuperação de acesso")
+        self.assertIn(self.member.get_username(), email.body)
+        reset_url = re.search(r"https://testserver/redefinir-senha/[^\s]+", email.body).group()
+        html = [part[0] for part in email.alternatives if part[1] == "text/html"]
+        self.assertEqual(len(html), 1)
+        self.assertIn(self.member.get_username(), html[0])
+        self.assertIn("Redefinir minha senha", html[0])
+        self.assertIn(f'href="{reset_url}"', html[0])
+        response = self.client.get(response.url, secure=True)
+        self.assertNotContains(response, self.member.get_username())
+        self.assertNotContains(response, "Voltar ao convite")
+
+    def test_unknown_and_inactive_accounts_keep_generic_response(self):
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        for address in ("unknown@example.com", self.member.email):
+            with self.subTest(address=address):
+                response = self.client.post(reverse("painel:password_reset"), {"email": address})
+                self.assertRedirects(response, reverse("painel:password_reset_done"))
+                self.assertEqual(len(mail.outbox), 0)
+                self.assertNotContains(self.client.get(response.url), self.member.get_username())
+
+    def test_my_account_displays_login_username(self):
+        self.client.force_login(self.member)
+        response = self.client.get(reverse("painel:account"))
+        self.assertContains(response, "Nome de usuário para login:")
+        self.assertContains(response, self.member.get_username())

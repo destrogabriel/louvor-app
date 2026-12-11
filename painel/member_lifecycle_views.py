@@ -15,6 +15,7 @@ from escalas.publication import valid_assignments
 from notificacoes.services import notify_removal
 from usuarios.models import TeamInvitation
 from .member_transfer_views import open_assignments
+from .audit import audited_update
 
 
 def removable_memberships(actor):
@@ -32,11 +33,11 @@ def revoke_pending_member_invitations(member):
     """Called inside the team-locked transaction before deactivation/deletion."""
     if member.user.email:
         now = timezone.now()
-        TeamInvitation.objects.filter(
+        audited_update(TeamInvitation.objects.filter(
             team_id=member.team_id, email__iexact=member.user.email,
             accepted_at__isnull=True, revoked_at__isnull=True,
             expires_at__gt=now,
-        ).update(revoked_at=now)
+        ), revoked_at=now)
 
 
 def has_history(member):
@@ -89,8 +90,8 @@ def member_remove(request, pk):
                         notify_removal(assignment.event, assignment)
                     removed_count = len(assignments)
                     assignment_ids = [item.pk for item in assignments]
-                    SubstitutionRequest.objects.filter(assignment_id__in=assignment_ids,
-                        status=SubstitutionRequest.Status.PENDING).update(
+                    audited_update(SubstitutionRequest.objects.filter(assignment_id__in=assignment_ids,
+                        status=SubstitutionRequest.Status.PENDING),
                         status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now())
                     EventAssignment.objects.filter(pk__in=assignment_ids).delete()
                 revoke_pending_member_invitations(member)

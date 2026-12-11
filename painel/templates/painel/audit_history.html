@@ -1,0 +1,48 @@
+{% extends "painel/base.html" %}
+{% load static %}
+{% block title %}Histórico e auditoria | Louvor APP{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'painel/louvor_audit.css' %}">
+<main class="container louvor-audit">
+    <p class="eyebrow">ADMINISTRAÇÃO · ACESSO RESTRITO</p>
+    <h1>Histórico e auditoria</h1>
+    <p class="muted">Consulte alterações registradas a partir da ativação da auditoria. Os registros são somente para leitura.</p>
+    <form method="get" class="louvor-audit-filters" aria-label="Filtrar histórico">
+        {{ form.non_field_errors }}
+        {% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+        <div class="louvor-card-actions louvor-audit-filter-actions">
+            <button class="action" type="submit">Filtrar</button>
+            <a class="secondary-button" href="{% url 'painel:audit_history' %}">Limpar</a>
+        </div>
+    </form>
+    <p class="muted" role="status">{{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize }} encontrado{{ page_obj.paginator.count|pluralize }}.</p>
+    <section class="louvor-audit-list" aria-label="Registros de auditoria">
+        {% for entry in entries %}
+        <article class="team-card louvor-audit-entry">
+            <div class="louvor-audit-heading">
+                <div>
+                    <p class="eyebrow">{{ entry.get_action_display }}</p>
+                    <h2>{{ entry.target_label }} #{{ entry.target_id }}{% if entry.current_name %} · {{ entry.current_name }}{% endif %}</h2>
+                    <p class="muted">{{ entry.actor_name }} · Usuário #{{ entry.actor_id }}</p>
+                </div>
+                <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d/m/Y H:i:s" }}</time>
+            </div>
+            {% if entry.display_refs %}<div class="louvor-audit-refs" aria-label="Referências">{% for name, value in entry.display_refs %}<span>{{ name }}: {{ value }}</span>{% endfor %}</div>{% endif %}
+            <details>
+                <summary>Detalhes da {{ entry.get_action_display|lower }}{% if entry.display_changes %} ({{ entry.display_changes|length }}){% endif %}</summary>
+                <dl class="louvor-audit-changes">
+                    {% for change in entry.display_changes %}
+                    <div><dt>{{ change.label }}</dt>
+                        {% if change.redacted %}<dd class="muted">Conteúdo registrado/alterado sem copiar o valor.</dd>
+                        {% else %}<dd><span>Antes: {{ change.before }}</span><span>Depois: {{ change.after }}</span></dd>{% endif %}
+                    </div>
+                    {% empty %}<p class="muted">Registro de criação/exclusão sem campos adicionais.</p>{% endfor %}
+                </dl>
+            </details>
+        </article>
+        {% empty %}<div class="team-card"><h2>Nenhum registro encontrado</h2><p class="muted">Novas alterações nas áreas auditadas aparecerão aqui.</p></div>{% endfor %}
+    </section>
+    {% include "painel/list_pagination.html" %}
+    <p class="muted louvor-audit-footnote">As referências identificam o registro histórico; nomes exibidos ao lado do ID são os nomes atuais. Credenciais, conteúdo de cifras, mensagens privadas e tokens não são copiados. Operações anteriores à implantação não são reconstruídas.</p>
+</main>
+{% endblock %}

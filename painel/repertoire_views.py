@@ -220,9 +220,11 @@ def repertoire_move(request, event_pk, pk):
         original = item.position
         target = neighbor.position
         # Posição temporária livre para não violar a restrição de unicidade.
-        EventSong.objects.filter(pk=item.pk).update(position=next_position(event))
-        EventSong.objects.filter(pk=neighbor.pk).update(position=original)
-        EventSong.objects.filter(pk=item.pk).update(position=target)
+        from .audit import audit_queryset_changes
+        with audit_queryset_changes(EventSong.objects.filter(pk__in=[item.pk, neighbor.pk])):
+            EventSong.objects.filter(pk=item.pk).update(position=next_position(event))
+            EventSong.objects.filter(pk=neighbor.pk).update(position=original)
+            EventSong.objects.filter(pk=item.pk).update(position=target)
         notify_repertoire(event)
 
     return redirect("painel:repertoire", event_pk=event.pk)

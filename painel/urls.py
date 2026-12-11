@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import views
+from . import views, audit_views
 from . import agenda_views, event_coordination, event_reuse, report_views, smart_roster_views, monthly_roster_views
 from . import member_views
 from . import music_views
@@ -28,6 +28,7 @@ app_name = "painel"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("administracao/auditoria/", audit_views.audit_history, name="audit_history"),
     path("mural/", announcement_views.announcement_list, name="announcement_list"),
     path("mural/novo/", announcement_views.announcement_create, name="announcement_create"),
     path("mural/<int:pk>/", announcement_views.announcement_detail, name="announcement_detail"),

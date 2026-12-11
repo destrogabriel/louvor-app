@@ -198,14 +198,14 @@ def invitation_revoke(request, pk):
         )
     )
 
-    updated = TeamInvitation.objects.filter(
+    from .audit import audited_update
+
+    updated = audited_update(TeamInvitation.objects.filter(
         pk=invitation.pk,
         accepted_at__isnull=True,
         revoked_at__isnull=True,
         expires_at__gt=timezone.now()
-    ).update(
-        revoked_at=timezone.now()
-    )
+    ), revoked_at=timezone.now())
 
     if updated:
         messages.success(

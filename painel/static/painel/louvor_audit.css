@@ -1,0 +1,20 @@
+.louvor-audit-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:1rem; align-items:end; margin:1.4rem 0; }
+.louvor-audit-filters > div { min-width:0; }
+.louvor-audit-filters label { display:block; margin-bottom:.45rem; font-weight:600; }
+.louvor-audit-filters input,.louvor-audit-filters select { width:100%; min-width:0; box-sizing:border-box; }
+.louvor-audit-filter-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.65rem; }
+.louvor-audit-list { display:grid; gap:1rem; }
+.louvor-audit-entry { min-width:0; overflow-wrap:anywhere; }
+.louvor-audit-heading { display:flex; gap:.8rem 1.2rem; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+.louvor-audit-heading h2 { margin:.35rem 0; font-size:1.15rem; }
+.louvor-audit-heading time { color:var(--muted); font-size:.85rem; font-variant-numeric:tabular-nums; }
+.louvor-audit-refs { display:flex; flex-wrap:wrap; gap:.4rem; margin:.9rem 0; }
+.louvor-audit-refs span { border:1px solid var(--border); border-radius:.45rem; padding:.3rem .5rem; color:var(--muted); font-size:.8rem; }
+.louvor-audit-entry details { border-top:1px solid var(--border); padding-top:.8rem; margin-top:.8rem; }
+.louvor-audit-entry summary { cursor:pointer; font-weight:600; padding:.25rem 0; }
+.louvor-audit-changes { margin:1rem 0 0; }
+.louvor-audit-changes > div { display:grid; gap:.35rem; padding:.65rem 0; border-bottom:1px solid var(--border); }
+.louvor-audit-changes > div:last-child { border-bottom:0; }
+.louvor-audit-changes dt { font-weight:600; font-size:.85rem; }
+.louvor-audit-changes dd { margin:0; display:flex; flex-wrap:wrap; gap:.4rem 1rem; font-size:.9rem; }
+.louvor-audit-footnote { font-size:.85rem; margin-top:1.4rem; }

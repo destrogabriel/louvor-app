@@ -13,6 +13,7 @@ from escalas.models import Event, EventAssignment, SubstitutionRequest
 from escalas.publication import valid_assignments
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
+from .audit import audited_update
 
 
 def available_operation(event):
@@ -101,7 +102,7 @@ def event_remove(request, pk):
 
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status"])
-        SubstitutionRequest.objects.filter(event=event, status=SubstitutionRequest.Status.PENDING).update(
+        audited_update(SubstitutionRequest.objects.filter(event=event, status=SubstitutionRequest.Status.PENDING),
             status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now(),
         )
         notify_cancellation(event)

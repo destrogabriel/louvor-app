@@ -78,6 +78,7 @@ def eligible_replacements(item):
 def close_pending_for_assignment(assignment):
     # A refusal withdraws a pending substitution; a later reconfirmation must
     # be followed by a fresh request, rather than reopening the old request.
-    return SubstitutionRequest.objects.filter(
+    from painel.audit import audited_update
+    return audited_update(SubstitutionRequest.objects.filter(
         assignment=assignment, status=SubstitutionRequest.Status.PENDING,
-    ).update(status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now())
+    ), status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now())

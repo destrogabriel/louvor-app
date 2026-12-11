@@ -29,6 +29,7 @@ app_name = "painel"
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("administracao/auditoria/", audit_views.audit_history, name="audit_history"),
+    path("administracao/diagnostico-notificacoes/", preference_views.notification_diagnostics, name="notification_diagnostics"),
     path("mural/", announcement_views.announcement_list, name="announcement_list"),
     path("mural/novo/", announcement_views.announcement_create, name="announcement_create"),
     path("mural/<int:pk>/", announcement_views.announcement_detail, name="announcement_detail"),

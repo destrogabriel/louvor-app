@@ -3,12 +3,13 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Max, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
 from .models import PushCronState, PushDelivery, PushSubscription, ReminderPreference
 from .push_config import push_enabled
@@ -44,13 +45,22 @@ def reminder_preferences(request):
             return redirect(f"{reverse('painel:notification_list')}?filtro={read_filter}&preferencias=1#configuracoes-notificacoes")
         return redirect("painel:reminder_preferences")
 
-    own_devices = PushSubscription.objects.filter(user=request.user)
-    context = {"form": form, "diagnostics": delivery_summary(own_devices),
-               "push_configured": push_enabled()}
-    if request.user.is_superuser:
-        # The app's global administrator may see system-wide aggregate counts,
-        # not private subscription keys, endpoint URLs or another user's settings.
-        context.update({"admin_diagnostics": delivery_summary(PushSubscription.objects.all()),
-                        "cron_configured": bool(cron_token()),
-                        "cron_state": PushCronState.objects.filter(pk=1).first()})
-    return render(request, "painel/reminder_preferences.html", context)
+    return render(request, "painel/reminder_preferences.html", {"form": form})
+
+
+@never_cache
+@login_required
+@require_safe
+def notification_diagnostics(request):
+    # Match the global administrator permission used by the audit page.
+    # Do not query system-wide diagnostics for unauthorized users.
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    return render(request, "painel/notification_diagnostics.html", {
+        "diagnostics": delivery_summary(PushSubscription.objects.filter(user=request.user)),
+        "push_configured": push_enabled(),
+        "admin_diagnostics": delivery_summary(PushSubscription.objects.all()),
+        "cron_configured": bool(cron_token()),
+        "cron_state": PushCronState.objects.filter(pk=1).first(),
+    })

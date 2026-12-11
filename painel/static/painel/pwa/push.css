@@ -16,7 +16,6 @@
 .louvor-notification-preferences .management-form .form-actions {margin-top:16px;}
 .louvor-notification-preferences .notice-reminder-option label {align-items:flex-start;}
 .louvor-notification-preferences .notice-reminder-option label input {margin:2px 0 0;}
-.louvor-notification-diagnostics {display:inline-block; font-size:.85rem; text-decoration:underline; text-underline-offset:3px; color:var(--muted); margin-top:8px;}
 @media(max-width:767px) {
     .louvor-notification-preferences > summary {width:100%;}
     .louvor-notification-preferences .form-actions button {width:100%;}

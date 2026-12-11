@@ -112,11 +112,12 @@ class ReminderTests(TestCase):
         client.force_login(self.user)
         self.assertEqual(client.post(self.url, {}).status_code, 403)
         self.assertEqual(client.put(self.url, {}).status_code, 403)
-        self.assertEqual(client.get(self.url).status_code, 200)
+        response = client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
         csrf_token = client.cookies["csrftoken"].value
         self.assertEqual(client.put(self.url, {}, HTTP_X_CSRFTOKEN=csrf_token).status_code, 405)
         self.assertFalse(ReminderPreference.objects.exists())
-        self.assertIn("no-store", client.get(self.url)["Cache-Control"])
 
     @patch("notificacoes.push_dispatch.send_payload")
     def test_pending_confirmation_followup_after_24h_reminder(self, send):
@@ -324,27 +325,64 @@ class ReminderTests(TestCase):
         self.assertIsNone(device.next_attempt_at)
         self.assertEqual(send.call_count, 1)
 
-    def test_diagnostics_only_expose_own_aggregates_to_members_and_leaders(self):
+    def test_diagnostics_are_exclusive_to_global_admin(self):
         own = self.device(self.user, "own-private-endpoint")
         other = self.device(self.foreign, "foreign-private-endpoint")
         PushDelivery.objects.create(subscription=own, notice_key="p:1234")
         PushDelivery.objects.create(subscription=other, notice_key="p:5678")
         PushSubscription.objects.filter(pk=own.pk).update(next_attempt_at=self.now+timedelta(minutes=15))
-        for user, count in ((self.user, 1), (self.leader, 0)):
-            self.client.force_login(user)
-            response = self.client.get(self.url)
-            self.assertEqual(response.context["diagnostics"]["registered"], count)
-            self.assertEqual(response.context["diagnostics"]["recent_keys"], count)
-            self.assertEqual(response.context["diagnostics"]["retry_pending"], count)
-            self.assertNotContains(response, "Diagnóstico geral — Administração")
-            self.assertNotContains(response, own.endpoint)
-            self.assertNotContains(response, other.endpoint)
+        diagnostics_url = reverse("painel:notification_diagnostics")
+        staff = get_user_model().objects.create_user(username="reminder_staff", is_staff=True)
+        for user in (self.user, self.leader, self.foreign, staff):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                with patch("notificacoes.preference_views.delivery_summary") as summary:
+                    response = self.client.get(self.url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("diagnostics", response.context)
+                    self.assertNotIn("admin_diagnostics", response.context)
+                    self.assertNotContains(response, "Diagnóstico de notificações")
+                    self.assertNotContains(response, diagnostics_url)
+                    self.assertNotContains(response, own.endpoint)
+                    self.assertNotContains(response, other.endpoint)
+                    self.assertEqual(self.client.get(diagnostics_url).status_code, 403)
+                    summary.assert_not_called()
+                inbox = self.client.get(reverse("painel:notification_list"))
+                self.assertContains(inbox, "Personalizar notificações")
+                self.assertNotContains(inbox, diagnostics_url)
         self.client.force_login(self.admin)
-        response = self.client.get(self.url)
+        response = self.client.get(diagnostics_url)
         self.assertEqual(response.context["admin_diagnostics"]["registered"], 2)
         self.assertEqual(response.context["admin_diagnostics"]["recent_keys"], 2)
+        self.assertEqual(response.context["admin_diagnostics"]["retry_pending"], 1)
         self.assertContains(response, "Diagnóstico geral — Administração")
+        self.assertNotContains(response, own.endpoint)
         self.assertNotContains(response, other.endpoint)
+        self.assertIn("no-store", response["Cache-Control"])
+        inbox = self.client.get(reverse("painel:notification_list"))
+        self.assertContains(inbox, 'href="' + diagnostics_url + '"', count=1)
+        self.assertNotContains(inbox, 'class="louvor-notification-diagnostics"')
+        preferences = self.client.get(self.url)
+        self.assertNotIn("admin_diagnostics", preferences.context)
+        self.assertNotContains(preferences, "Diagnóstico geral — Administração")
+
+    def test_diagnostics_require_login_and_are_read_only(self):
+        diagnostics_url = reverse("painel:notification_diagnostics")
+        self.assertEqual(self.client.get(diagnostics_url).status_code, 302)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(diagnostics_url).status_code, 200)
+        self.assertEqual(self.client.head(diagnostics_url).status_code, 200)
+        self.assertEqual(self.client.post(diagnostics_url, {}).status_code, 405)
+        self.assertEqual(self.client.put(diagnostics_url, {}).status_code, 405)
+
+    def test_dashboard_greeting_without_redundant_eyebrow(self):
+        for user in (self.user, self.leader, self.admin):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse("painel:dashboard"))
+                self.assertContains(response, "Olá,")
+                self.assertContains(response, "Acompanhe a programação da sua equipe.")
+                self.assertNotContains(response, "PAINEL DO MINISTÉRIO")
 
     @override_settings(LOUVOR_PUSH_CRON_ENABLED=True, LOUVOR_PUSH_CRON_TOKEN="a"*64,
                        LOUVOR_PUSH_ENABLED=True, LOUVOR_VAPID_PUBLIC_KEY=PUBLIC)
@@ -361,4 +399,4 @@ class ReminderTests(TestCase):
         self.assertEqual(state.last_run_summary["failed"], 1)
         self.assertNotIn(device.endpoint, str(state.last_run_summary))
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(self.url), "Último lote automático concluído")
+        self.assertContains(self.client.get(reverse("painel:notification_diagnostics")), "Último lote automático concluído")

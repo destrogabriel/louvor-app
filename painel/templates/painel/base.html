@@ -116,6 +116,10 @@
                     Histórico e auditoria
                 </a>
 
+                <a href="{% url 'painel:notification_diagnostics' %}" class="{% if current_page == 'notification_diagnostics' %}active{% endif %}"{% if current_page == 'notification_diagnostics' %} aria-current="page"{% endif %}>
+                    Diagnóstico de notificações
+                </a>
+
                 <a href="{% url 'painel:church_list' %}"
                    class="{% if current_page == 'church_list' or current_page == 'church_create' or current_page == 'church_edit' or current_page == 'church_logo_manage' %}active{% endif %}">
                     Igrejas

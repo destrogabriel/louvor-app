@@ -1,0 +1,35 @@
+{% extends "painel/base.html" %}
+{% block title %}Regras de escala | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-reuse-page">
+    <header class="louvor-hub-header">
+        <div class="louvor-hub-title"><p class="eyebrow">ADMINISTRAÇÃO · ESCALAS</p><h1>Regras de escala</h1><p class="muted">Configure o rodízio semanal da igreja uma vez.</p></div>
+        <a class="secondary-button" href="{% url 'painel:rotation_month' %}">Montar por rodízio</a>
+    </header>
+    <section class="louvor-hub-panel louvor-reuse-panel">
+        {% if has_churches %}<form method="get" class="management-form">{{ scope.as_p }}<button class="secondary-button" type="submit">Selecionar igreja</button></form>
+        {% else %}<p>Cadastre uma igreja ativa antes de configurar o rodízio.</p>{% endif %}
+    </section>
+    {% if form %}
+    <section class="louvor-hub-panel louvor-reuse-panel">
+        <h2>{{ church.name }}</h2>
+        <p class="muted">Segunda a domingo: uma base por semana, sem reiniciar na mudança de mês.</p>
+        <ul class="louvor-hub-list">
+            <li class="louvor-hub-row">Sexta-feira: base da semana.</li>
+            <li class="louvor-hub-row">Sábado e domingo (EBD e culto): louvor + base da semana.</li>
+            <li class="louvor-hub-row">Ensaios e eventos especiais: escolha as equipes manualmente.</li>
+        </ul>
+        {% if leadership %}<h3>Liderança das equipes</h3><ul class="louvor-hub-list">{% for item in leadership %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ item.team.name }}</strong><span>{{ item.leaders|join:", "|default:"Nenhum líder cadastrado" }}</span></div></li>{% endfor %}</ul><p class="muted">Em Gerenciar integrantes, defina o nível de acesso Líder no vínculo de cada equipe.</p>{% endif %}
+        <form method="post" class="management-form">
+            {% csrf_token %}{{ form.non_field_errors }}
+            <h3>Equipes e semana inicial</h3>
+            {% for field in form %}{% if forloop.counter == 5 %}<h3>Formação vocal · 1 integrante por função</h3>{% elif forloop.counter == 9 %}<h3>Formação instrumental · 1 integrante por função</h3>{% endif %}
+                <p>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</p>
+            {% endfor %}
+            <p class="muted">As funções selecionadas precisam estar cadastradas nos vínculos dos integrantes. Nenhum evento será alterado ao salvar a configuração.</p>
+            <button class="action" type="submit">Salvar regras de escala</button>
+        </form>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

@@ -73,6 +73,7 @@
 
         <div class="calendar-legend" aria-label="Legenda">
             <span><i class="calendar-dot service"></i>Culto</span>
+            <span><i class="calendar-dot communion"></i>Santa Ceia</span>
             <span><i class="calendar-dot rehearsal"></i>Ensaio</span>
             <span><i class="calendar-dot special"></i>Especial</span>
             <span><i class="calendar-dot other"></i>Outros</span>
@@ -88,6 +89,8 @@
                     <div class="calendar-event-info">
                         <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}{% if not event.is_published %} · Rascunho{% endif %}</small>
                         <h3>{{ event.title }}</h3>
+                        {% if event.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
+                        {% if event.rehearsal_start_at %}<p class="muted">Ensaio: {{ event.rehearsal_start_at|time:"H:i" }}</p>{% endif %}
                         <p>{{ event.team_names }}</p>
                         <p class="muted">{{ event.start_at|date:'d/m H:i' }} — {{ event.end_at|date:'d/m H:i' }}</p>
                         {% if event.location %}<p class="muted">{{ event.location }}</p>{% endif %}

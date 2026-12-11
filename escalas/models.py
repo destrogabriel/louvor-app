@@ -75,6 +75,21 @@ class Event(models.Model):
         "Término"
     )
 
+    regular_key = models.CharField("Identificador da programação regular", max_length=32, blank=True, default="", editable=False)
+    is_communion = models.BooleanField("Santa Ceia do Senhor", default=False)
+    rehearsal_start_at = models.DateTimeField("Horário do ensaio (opcional)", null=True, blank=True)
+
+    @property
+    def arrival_at(self):
+        return self.rehearsal_start_at or self.start_at
+
+    def clean(self):
+        super().clean()
+        if self.rehearsal_start_at and self.start_at:
+            if (self.rehearsal_start_at >= self.start_at or
+                    timezone.localtime(self.rehearsal_start_at).date() != timezone.localtime(self.start_at).date()):
+                raise ValidationError({"rehearsal_start_at": "O ensaio deve começar antes do culto, no mesmo dia."})
+
     location = models.CharField(
         "Local",
         max_length=150,
@@ -201,6 +216,15 @@ class EventAssignment(models.Model):
             function__category=MinistryFunction.Category.INSTRUMENT,
         )
 
+    @classmethod
+    def overlapping(cls, event):
+        return cls.objects.filter(
+            event__status=Event.Status.SCHEDULED, event__end_at__gt=event.arrival_at,
+        ).filter(
+            models.Q(event__rehearsal_start_at__lt=event.end_at) |
+            models.Q(event__rehearsal_start_at__isnull=True, event__start_at__lt=event.end_at)
+        ).exclude(event_id=event.pk).exclude(status=cls.Status.DECLINED)
+
     def clean(self):
         super().clean()
 
@@ -292,16 +316,7 @@ class EventAssignment(models.Model):
                 )
             })
 
-        conflict = EventAssignment.objects.filter(
-            member__user_id=member.user_id,
-            event__status=Event.Status.SCHEDULED,
-            event__start_at__lt=event.end_at,
-            event__end_at__gt=event.start_at
-        ).exclude(
-            event_id=event.pk
-        ).exclude(
-            status=self.Status.DECLINED
-        ).exists()
+        conflict = EventAssignment.overlapping(event).filter(member__user_id=member.user_id).exists()
 
         if conflict:
             raise ValidationError({
@@ -353,3 +368,72 @@ class SubstitutionRequest(models.Model):
             fields=["assignment"], condition=models.Q(status="PENDING"),
             name="unique_pending_substitution",
         )]
+
+
+class WeeklyRotation(models.Model):
+    """One explicitly configured weekly rotation per church."""
+    church = models.OneToOneField("igrejas.Church", on_delete=models.PROTECT,
+                                 related_name="weekly_rotation", verbose_name="Igreja")
+    worship_team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+", verbose_name="Equipe de louvor")
+    first_base = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+", verbose_name="Base da semana inicial")
+    second_base = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+", verbose_name="Outra base")
+    anchor_monday = models.DateField("Segunda-feira inicial do rodízio")
+    soprano = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Soprano')
+    contralto = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Contralto')
+    tenor = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Tenor')
+    minister = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Ministro de louvor')
+    guitar = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Guitarra')
+    drums = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Bateria')
+    keys = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Teclado')
+    bass = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Contrabaixo')
+    acoustic = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Violão (opcional)', blank=True, null=True)
+
+    ROLE_SPECS = (
+        ('soprano', 'Soprano', MinistryFunction.Category.VOCAL, ('soprano',)),
+        ('contralto', 'Contralto', MinistryFunction.Category.VOCAL, ('contralto',)),
+        ('tenor', 'Tenor', MinistryFunction.Category.VOCAL, ('tenor',)),
+        ('minister', 'Ministro de louvor', MinistryFunction.Category.MINISTRY, ('ministro de louvor', 'ministro')),
+        ('guitar', 'Guitarra', MinistryFunction.Category.INSTRUMENT, ('guitarra',)),
+        ('drums', 'Bateria', MinistryFunction.Category.INSTRUMENT, ('bateria',)),
+        ('keys', 'Teclado', MinistryFunction.Category.INSTRUMENT, ('teclado',)),
+        ('bass', 'Contrabaixo', MinistryFunction.Category.INSTRUMENT, ('contrabaixo', 'contra baixo', 'baixo')),
+        ('acoustic', 'Violão (opcional)', MinistryFunction.Category.INSTRUMENT, ('violão', 'violao')),
+    )
+
+    class Meta:
+        verbose_name = "Rodízio semanal"
+        verbose_name_plural = "Rodízios semanais"
+
+    def __str__(self):
+        return f"Rodízio semanal — {self.church}"
+
+    @property
+    def team_ids(self):
+        return (self.worship_team_id, self.first_base_id, self.second_base_id)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.anchor_monday and self.anchor_monday.weekday() != 0:
+            errors["anchor_monday"] = "Informe uma segunda-feira."
+        fields = ("worship_team", "first_base", "second_base")
+        ids = [getattr(self, field + "_id") for field in fields]
+        if all(ids) and len(set(ids)) != 3:
+            errors["second_base"] = "Selecione três equipes distintas."
+        teams = Team.objects.in_bulk([pk for pk in ids if pk is not None])
+        for field, pk in zip(fields, ids):
+            if pk is not None and (pk not in teams or not teams[pk].is_active
+                    or teams[pk].church_id != self.church_id):
+                errors[field] = "Selecione uma equipe ativa da mesma igreja."
+        seen = set()
+        for field, _, category, _ in self.ROLE_SPECS:
+            pk = getattr(self, field + "_id")
+            if pk is None:
+                continue
+            if pk in seen:
+                errors[field] = "Cada vaga deve utilizar uma função distinta."
+            elif not MinistryFunction.objects.filter(pk=pk, is_active=True, category=category).exists():
+                errors[field] = "Selecione uma função ativa da categoria correta."
+            seen.add(pk)
+        if errors:
+            raise ValidationError(errors)

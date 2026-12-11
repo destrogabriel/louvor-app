@@ -66,6 +66,7 @@ def event_form(request, pk=None):
         raise PermissionDenied
 
     event = None
+    shared_edit = False
 
     if pk is not None:
         events = Event.objects.all()
@@ -73,21 +74,25 @@ def event_form(request, pk=None):
             events = events.select_for_update(of=("self",))
         event = get_object_or_404(
             events,
+            Q(team__in=teams) | Q(pk__in=manageable_events_for(request.user).exclude(regular_key="").values("pk")),
             pk=pk,
-            team__in=teams,
             status=Event.Status.SCHEDULED,
         )
+        shared_edit = not can_manage_team(request.user, event.team)
+        if request.method == "POST" and event.regular_key:
+            users = event.assignments.order_by().values("member__user_id")
+            list(TeamMember.objects.filter(user_id__in=users).order_by("pk").select_for_update(of=("self",)))
 
     form = EventForm(
         request.POST if request.method == "POST" else None,
         instance=event,
-        teams=teams,
+        teams=teams, shared_edit=shared_edit,
     )
 
     if request.method == "POST" and form.is_valid():
         editing = event is not None
         changed = set(form.changed_data) & {
-            "title", "event_type", "start_at", "end_at", "location", "notes", "additional_teams",
+            "title", "event_type", "start_at", "end_at", "rehearsal_start_at", "is_communion", "location", "notes", "additional_teams",
         }
         event = form.save()
         if editing and changed:
@@ -100,6 +105,7 @@ def event_form(request, pk=None):
     return render(request, "painel/event_form.html", {
         "form": form,
         "page_title": "Editar evento" if event else "Novo evento",
+        "shared_edit": shared_edit,
     })
 
 
@@ -213,6 +219,7 @@ def event_detail(request, pk):
         "selected_assignment_team": selected_assignment_team,
         "show_assignment_form": request.GET.get("adicionar") == "1",
         "can_manage": can_manage,
+        "can_edit_regular": bool(event.regular_key and can_manage_assignments),
         "can_manage_assignments": can_manage_assignments,
         "can_reuse_programming": can_reuse(event, can_manage_assignments),
         "management_view": management_view,

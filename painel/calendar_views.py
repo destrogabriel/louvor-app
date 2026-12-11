@@ -38,6 +38,8 @@ def next_month(month):
 def event_kind(event):
     if event.status == Event.Status.CANCELLED:
         return "cancelled"
+    if event.is_communion:
+        return "communion"
     return {
         "SERVICE": "service",
         "REHEARSAL": "rehearsal",

@@ -1,0 +1,218 @@
+"""Review regular calendar creation and explicitly selected test draft cleanup."""
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError, RestrictedError
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from escalas.models import Event, EventAssignment, SubstitutionRequest, WeeklyRotation
+from escalas.regular_program import DEFAULTS, SLOTS, monthly_services
+from igrejas.models import Church
+from musicas.models import EventSong
+from notificacoes.models import EventUpdateNotice
+from .rotation_views import ChurchScope, RotationScope, rotation_churches, managed_rotation_ids, require_admin
+from .smart_roster_views import MAX_AGE
+
+SALT = "louvor.regular-program.v1"
+
+
+class ProgramForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for key, _, label in SLOTS:
+            for bound, display in (("start", "início"), ("end", "término")):
+                field = f"{key}_{bound}"
+                self.fields[field] = forms.TimeField(label=f"{label} — {display}",
+                    input_formats=["%H:%M", "%H:%M:%S"], initial=DEFAULTS[field],
+                    widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
+        self.fields["rehearsal_minutes"] = forms.IntegerField(label="Ensaio antes dos cultos de domingo (minutos)",
+            min_value=0, max_value=180, initial=60, help_text="Informe 0 se não houver ensaio.")
+
+    def clean(self):
+        data = super().clean()
+        for slot, weekday, _ in SLOTS:
+            start, end = data.get(f"{slot}_start"), data.get(f"{slot}_end")
+            if start is not None and end is not None and end <= start:
+                self.add_error(f"{slot}_end", "O término deve ser posterior ao início.")
+            if weekday == 6 and start is not None and data.get("rehearsal_minutes", 0) > start.hour * 60 + start.minute:
+                self.add_error("rehearsal_minutes", "O ensaio precisa começar no mesmo dia do culto.")
+        if all(data.get(k) is not None for k in ("ebd_end", "evening_start", "rehearsal_minutes")):
+            end, start = data["ebd_end"], data["evening_start"]
+            if end.hour*60+end.minute > start.hour*60+start.minute-data["rehearsal_minutes"]:
+                self.add_error("evening_start", "O culto da noite e seu ensaio não podem coincidir com a EBD.")
+        return data
+
+
+def preview_program(rule, month, settings):
+    events = Event.objects.filter(team__church_id=rule.church_id)
+    results = []
+    for row in monthly_services(month, settings, rule.anchor_monday, *rule.team_ids):
+        for field in ("start", "end", "rehearsal"):
+            if row[field] is not None:
+                row[field] = timezone.make_aware(row[field])
+        if (row["rehearsal"] or row["start"]) <= timezone.now():
+            continue
+        existing = events.filter(regular_key=row["key"]).order_by("pk").first()
+        # Do not silently replace an existing service, rehearsal or congress.
+        overlap = events.filter(status=Event.Status.SCHEDULED,
+                                end_at__gt=row["rehearsal"] or row["start"]).filter(
+            Q(rehearsal_start_at__lt=row["end"]) | Q(rehearsal_start_at__isnull=True, start_at__lt=row["end"])
+        ).order_by("pk").first()
+        row["existing"] = existing or overlap
+        row["team_names"] = " + ".join({t.pk: t.name for t in (rule.worship_team, rule.first_base, rule.second_base)}[pk] for pk in row["teams"])
+        results.append(row)
+    return results
+
+
+def signature(rule, month, user, form, rows):
+    settings = {k: v if isinstance(v, int) else v.strftime("%H:%M") for k,v in form.cleaned_data.items()}
+    return {"rule": rule.pk, "church": rule.church_id, "month": month.isoformat(), "user": user.pk,
+            "settings": settings, "rows": [[r["key"], r["title"], r["start"].isoformat(), r["end"].isoformat(),
+                r["rehearsal"].isoformat() if r["rehearsal"] else None, r["communion"], list(r["teams"]),
+                r["existing"].pk if r["existing"] else None] for r in rows]}
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def regular_program(request):
+    churches = rotation_churches(request.user)
+    first = churches.first()
+    if not first and not request.user.is_superuser:
+        raise PermissionDenied
+    scope = RotationScope(request.GET or ({"church": first.pk, "month": timezone.localdate().strftime("%Y-%m")} if first else {}), churches=churches)
+    context = {"scope": scope, "has_churches": first is not None}
+    if not first or not scope.is_valid():
+        return render(request, "painel/regular_program.html", context)
+    church, month = scope.cleaned_data["church"], scope.cleaned_data["month"]
+    rule = get_object_or_404(WeeklyRotation.objects.select_for_update(of=("self",)), church=church)
+    if not managed_rotation_ids(request.user, rule):
+        raise PermissionDenied
+    context.update({"rule": rule, "month": month})
+    try:
+        rule.full_clean()
+    except ValidationError:
+        context["error"] = "Revise as regras do rodízio: existem equipes ou funções inválidas."
+        return render(request, "painel/regular_program.html", context)
+    data = None
+    approved = None
+    if request.method == "POST":
+        if request.POST.get("action") == "preview":
+            data = request.POST
+        elif request.POST.get("action") == "apply":
+            try:
+                approved = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=MAX_AGE)
+                if (approved["rule"], approved["church"], approved["month"], approved["user"]) != (rule.pk, church.pk, month.isoformat(), request.user.pk):
+                    raise signing.BadSignature
+                data = approved["settings"]
+            except (signing.BadSignature, KeyError, ValueError, TypeError):
+                return HttpResponseBadRequest("Prévia inválida ou expirada.")
+        else:
+            return HttpResponseBadRequest("Ação inválida.")
+    form = ProgramForm(data)
+    context["form"] = form
+    if not form.is_bound or not form.is_valid():
+        return render(request, "painel/regular_program.html", context)
+    rows = preview_program(rule, month, form.cleaned_data)
+    current = signature(rule, month, request.user, form, rows)
+    context.update({"rows": rows, "count": sum(not r["existing"] for r in rows)})
+    if approved is not None:
+        if approved != current:
+            context["error"] = "A programação mudou. Revise a nova prévia."
+        else:
+            try:
+                with transaction.atomic():
+                    for row in rows:
+                        if row["existing"]:
+                            continue
+                        event = Event(team_id=row["teams"][0], title=row["title"],
+                            event_type=Event.EventType.SERVICE, start_at=row["start"], end_at=row["end"],
+                            rehearsal_start_at=row["rehearsal"], regular_key=row["key"], is_communion=row["communion"])
+                        event.full_clean(); event.save()
+                        event.additional_teams.set(row["teams"][1:])
+            except (ValidationError, IntegrityError):
+                context["error"] = "Não foi possível criar a programação. Nenhum evento foi salvo."
+                return render(request, "painel/regular_program.html", context)
+            messages.success(request, f"{context['count']} culto(s) criado(s) em rascunho. Revise as escalas antes de publicar.")
+            return redirect(reverse("painel:rotation_month") + f"?church={church.pk}&month={month:%Y-%m}")
+    if context["count"]:
+        context["token"] = signing.dumps(current, salt=SALT, compress=True)
+    return render(request, "painel/regular_program.html", context)
+
+
+def cleanable_events(church):
+    # Never infer which existing events are tests. Only selected legacy drafts
+    # without evidence of publication, response or substitution can be removed.
+    return Event.objects.filter(team__church=church, is_published=False, regular_key="",
+        status=Event.Status.SCHEDULED).exclude(pk__in=EventUpdateNotice.objects.values("event_id")).exclude(
+        pk__in=EventAssignment.objects.exclude(status=EventAssignment.Status.PENDING).values("event_id")).exclude(
+        pk__in=EventAssignment.objects.filter(notice_read__isnull=False).values("event_id")).exclude(
+        pk__in=SubstitutionRequest.objects.values("event_id")).order_by("start_at", "pk")
+
+
+class CleanupForm(forms.Form):
+    events = forms.ModelMultipleChoiceField(label="Rascunhos de teste a excluir", queryset=Event.objects.none(),
+        widget=forms.CheckboxSelectMultiple)
+    confirm = forms.CharField(label="Digite EXCLUIR para confirmar", max_length=20)
+
+    def __init__(self, *args, events, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["events"].queryset = events
+        self.fields["events"].label_from_instance = lambda e: f"#{e.pk} · {timezone.localtime(e.start_at):%d/%m/%Y %H:%M} · {e.title} · {e.team.name}"
+
+    def clean_confirm(self):
+        if self.cleaned_data["confirm"] != "EXCLUIR":
+            raise forms.ValidationError("Digite EXCLUIR exatamente.")
+        return "EXCLUIR"
+
+    def clean_events(self):
+        events = self.cleaned_data["events"]
+        if len(events) > 100:
+            raise forms.ValidationError("Selecione até 100 rascunhos por vez.")
+        return events
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def cleanup_test_events(request):
+    require_admin(request.user)
+    churches = Church.objects.filter(is_active=True).order_by("name", "pk")
+    first = churches.first()
+    scope = ChurchScope(request.GET or ({"church": first.pk} if first else {}), churches=churches)
+    context = {"scope": scope, "has_churches": first is not None}
+    if not first or not scope.is_valid():
+        return render(request, "painel/cleanup_test_events.html", context)
+    church = scope.cleaned_data["church"]
+    events = cleanable_events(church).select_related("team")
+    form = CleanupForm(request.POST if request.method == "POST" else None, events=events)
+    context.update({"form": form, "church": church, "has_events": events.exists()})
+    if form.is_bound and form.is_valid():
+        ids = list(form.cleaned_data["events"].values_list("pk", flat=True))
+        locked = list(Event.objects.filter(pk__in=ids).order_by("pk").select_for_update(of=("self",)))
+        if len(locked) != len(ids) or set(cleanable_events(church).filter(pk__in=ids).values_list("pk", flat=True)) != set(ids):
+            context["error"] = "A situação dos eventos mudou. Nada foi excluído."
+        else:
+            try:
+                with transaction.atomic():
+                    for event in locked:
+                        EventSong.objects.filter(event=event).delete()
+                        EventAssignment.objects.filter(event=event).delete()
+                        event.delete()
+            except (ProtectedError, RestrictedError, IntegrityError):
+                context["error"] = "Existem registros protegidos. Nenhum evento foi excluído."
+            else:
+                messages.success(request, f"{len(ids)} rascunho(s) excluído(s). Histórico e biblioteca preservados.")
+                return redirect(reverse("painel:cleanup_test_events") + f"?church={church.pk}")
+    return render(request, "painel/cleanup_test_events.html", context)

@@ -111,3 +111,5 @@
     .calendar-dot { width: 5px; height: 5px; }
     .calendar-dots { gap: 2px; }
 }
+
+.calendar-dot.communion, .calendar-event-bar.communion { background: #d97706; }

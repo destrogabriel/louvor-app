@@ -1,0 +1,333 @@
+"""Regression checks for the administrator's weekly rotation and roster preview."""
+from datetime import datetime, time, timedelta
+from urllib.parse import urlencode
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import Client, TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from equipe.models import MinistryFunction, Team, TeamMember, Unavailability
+from escalas.models import Event, EventAssignment, WeeklyRotation
+from escalas.rotation_logic import week_start
+from escalas.rotation_roster import plan_rotation
+from igrejas.models import Church
+from painel.models import AuditEntry
+
+
+class RotationRosterTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.church = Church.objects.create(name="Igreja rodízio")
+        cls.worship = Team.objects.create(church=cls.church, name="Louvor")
+        cls.base_x = Team.objects.create(church=cls.church, name="Base X")
+        cls.base_y = Team.objects.create(church=cls.church, name="Base Y")
+        cls.special = Team.objects.create(church=cls.church, name="Congresso")
+        cls.foreign = Team.objects.create(church=Church.objects.create(name="Outra igreja rodízio"), name="Outra")
+        users = get_user_model().objects
+        cls.admin = users.create_superuser(username="rotation_admin", password="test-only")
+        cls.leader = users.create_user(username="rotation_leader")
+        TeamMember.objects.create(team=cls.worship, user=cls.leader, access_level="LEADER")
+        fields = {}
+        for name, label, category, aliases in WeeklyRotation.ROLE_SPECS:
+            fields[name] = MinistryFunction.objects.create(name=label + " teste rodízio", category=category)
+        cls.roles = fields
+        cls.month = (timezone.localdate().replace(day=1) + timedelta(days=32)).replace(day=1)
+        # Choose the first whole Friday/Sunday weekend of the next month.
+        cls.friday = cls.month + timedelta(days=(4-cls.month.weekday()) % 7)
+        if cls.friday + timedelta(days=2) >= (cls.month + timedelta(days=32)).replace(day=1):
+            raise AssertionError("Expected a weekend in the next month")
+        cls.sunday = cls.friday + timedelta(days=2)
+        cls.rule = WeeklyRotation.objects.create(church=cls.church, worship_team=cls.worship,
+            first_base=cls.base_x, second_base=cls.base_y, anchor_monday=week_start(cls.friday), **fields)
+        cls.x_members, cls.y_members, cls.vocal_members = {}, {}, {}
+        for team, target, prefix, names in (
+            (cls.base_x, cls.x_members, "x", ("guitar", "drums", "keys", "bass")),
+            (cls.base_y, cls.y_members, "y", ("guitar", "drums", "keys", "bass")),
+            (cls.worship, cls.vocal_members, "v", ("soprano", "contralto", "tenor", "minister")),
+        ):
+            for role in names:
+                member = TeamMember.objects.create(team=team, user=users.create_user(username=f"rotation_{prefix}_{role}"))
+                member.functions.add(fields[role]); target[role] = member
+        # Same person is able to play drums and sing tenor. There is also a
+        # dedicated tenor, so the dual member should stay in the base.
+        cls.dual = TeamMember.objects.create(team=cls.worship, user=cls.x_members["drums"].user)
+        cls.dual.functions.add(fields["tenor"])
+        cls.friday_event = cls.event(cls.friday, 19, cls.worship)
+        cls.ebd = cls.event(cls.sunday, 9, cls.worship)
+        cls.evening = cls.event(cls.sunday, 18, cls.worship)
+        cls.next_sunday = cls.event(cls.sunday+timedelta(days=7), 18, cls.worship)
+
+    @classmethod
+    def event(cls, day, hour, team, **kwargs):
+        start = timezone.make_aware(datetime.combine(day, time(hour)))
+        return Event.objects.create(team=team, title=kwargs.pop("title", f"Culto {day} {hour}"),
+                                    event_type=kwargs.pop("event_type", "SERVICE"), start_at=start,
+                                    end_at=start+timedelta(hours=2), **kwargs)
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def url(self):
+        return reverse("painel:rotation_month") + "?" + urlencode({"church": self.church.pk, "month": self.month.strftime("%Y-%m")})
+
+    def preview(self, events=None, acoustic=True):
+        data = {"action": "preview", "events": [e.pk for e in (events if events is not None else [self.friday_event, self.ebd, self.evening])]}
+        if acoustic:
+            data["include_acoustic"] = "on"
+        return self.client.post(self.url(), data)
+
+    def test_admin_only(self):
+        client = Client()
+        self.assertEqual(client.get(self.url()).status_code, 302)
+        client.force_login(self.leader)
+        self.assertEqual(client.get(self.url()).status_code, 200)
+        route = reverse("painel:rotation_settings")
+        self.assertEqual(client.get(route).status_code, 403)
+        self.assertEqual(client.post(route, {"action": "preview"}).status_code, 403)
+        client.force_login(self.vocal_members["tenor"].user)
+        self.assertEqual(client.get(self.url()).status_code, 403)
+
+    def test_configuration_cannot_use_other_church_or_duplicate_teams(self):
+        self.rule.first_base = self.foreign
+        with self.assertRaises(ValidationError):
+            self.rule.full_clean()
+        self.rule.first_base = self.worship
+        with self.assertRaises(ValidationError):
+            self.rule.full_clean()
+
+    def test_configuration_requires_monday_and_correct_categories(self):
+        self.rule.anchor_monday += timedelta(days=1)
+        self.rule.tenor = self.roles["drums"]
+        with self.assertRaises(ValidationError) as caught:
+            self.rule.full_clean()
+        self.assertIn("anchor_monday", caught.exception.message_dict)
+        self.assertIn("tenor", caught.exception.message_dict)
+
+    def test_configuration_save_is_audited_without_changing_events(self):
+        data = {"worship_team": self.worship.pk, "first_base": self.base_y.pk, "second_base": self.base_x.pk,
+                "anchor_monday": self.rule.anchor_monday.isoformat(), **{name: fn.pk for name, fn in self.roles.items()}}
+        response = self.client.post(reverse("painel:rotation_settings") + f"?church={self.church.pk}", data)
+        self.assertEqual(response.status_code, 302)
+        self.rule.refresh_from_db(); self.friday_event.refresh_from_db()
+        self.assertEqual(self.rule.first_base_id, self.base_y.pk)
+        self.assertEqual(self.friday_event.team_id, self.worship.pk)
+        self.assertTrue(AuditEntry.objects.filter(target_type="escalas.weeklyrotation", target_id=self.rule.pk).exists())
+
+    def test_friday_base_only_sunday_both_and_alternate_next_week(self):
+        result = plan_rotation(self.rule, [self.friday_event, self.ebd, self.next_sunday])
+        formations = [i["formation"]["team_ids"] for i in result["events"]]
+        self.assertEqual(formations, [(self.base_x.pk,), (self.worship.pk, self.base_x.pk), (self.worship.pk, self.base_y.pk)])
+        self.assertEqual(result["additions"], 20)
+        self.assertEqual(result["missing"], 0)
+        self.assertFalse(EventAssignment.objects.exists())
+
+    def test_dual_member_never_suggested_in_both_teams_same_day(self):
+        result = plan_rotation(self.rule, [self.ebd, self.evening])
+        rows = [r for item in result["events"] for r in item["rows"] if r["member"].user_id == self.dual.user_id]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r["member"].team_id for r in rows}, {self.base_x.pk})
+        self.assertEqual(result["missing"], 0)
+
+    def test_same_day_existing_vocal_assignment_blocks_base(self):
+        EventAssignment.objects.create(event=self.ebd, member=self.dual, function=self.roles["tenor"])
+        result = plan_rotation(self.rule, [self.evening])
+        self.assertFalse(any(r["member"].pk == self.x_members["drums"].pk for r in result["events"][0]["rows"]))
+        self.assertEqual(result["missing"], 1)
+
+    def test_unavailability_on_either_membership_and_mandatory_gap(self):
+        Unavailability.objects.create(member=self.dual, start_date=self.sunday, end_date=self.sunday)
+        result = plan_rotation(self.rule, [self.ebd])
+        self.assertEqual(result["missing"], 1)
+        self.assertFalse(any(r["member"].user_id == self.dual.user_id for r in result["events"][0]["rows"]))
+
+    def test_optional_acoustic_does_not_count_as_missing_or_steal_required(self):
+        self.x_members["guitar"].functions.add(self.roles["acoustic"])
+        result = plan_rotation(self.rule, [self.ebd])
+        self.assertEqual(result["missing"], 0)
+        self.assertEqual(result["additions"], 8)
+        optional = [r for r in result["events"][0]["summary"] if r["optional"]]
+        self.assertEqual(len(optional), 1); self.assertTrue(optional[0]["missing"])
+
+    def test_optional_acoustic_can_be_disabled_per_batch(self):
+        extra = TeamMember.objects.create(team=self.base_x, user=get_user_model().objects.create_user(username="rotation_acoustic"))
+        extra.functions.add(self.roles["acoustic"])
+        self.assertEqual(plan_rotation(self.rule, [self.ebd])["additions"], 9)
+        self.assertEqual(plan_rotation(self.rule, [self.ebd], include_acoustic=False)["additions"], 8)
+
+    def test_preserves_special_teams_and_populated_incompatible_drafts(self):
+        self.ebd.additional_teams.add(self.special)
+        EventAssignment.objects.create(event=self.friday_event, member=self.vocal_members["tenor"], function=self.roles["tenor"])
+        result = plan_rotation(self.rule, [self.ebd, self.friday_event])
+        self.assertEqual(result["skipped"], 2)
+        self.assertEqual(result["additions"], 0)
+        self.assertEqual(self.preview([self.ebd]).status_code, 200)
+        self.assertTrue(self.ebd.additional_teams.filter(pk=self.special.pk).exists())
+
+    def test_special_and_published_events_are_not_selectable(self):
+        special = self.event(self.sunday, 12, self.worship, event_type="SPECIAL")
+        published = self.event(self.sunday, 13, self.worship, is_published=True)
+        foreign = self.event(self.sunday, 15, self.foreign)
+        for event in (special, published, foreign):
+            response = self.preview([event])
+            self.assertFalse(response.context.get("token"))
+        self.assertFalse(EventAssignment.objects.exists())
+
+    def test_preview_and_apply_only_create_pending_drafts(self):
+        response = self.preview()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["result"]["additions"], 20)
+        self.assertFalse(EventAssignment.objects.exists())
+        token = response.context["token"]
+        applied = self.client.post(self.url(), {"action": "apply", "token": token})
+        self.assertEqual(applied.status_code, 302)
+        self.assertEqual(EventAssignment.objects.filter(status=EventAssignment.Status.PENDING).count(), 20)
+        self.friday_event.refresh_from_db(); self.ebd.refresh_from_db()
+        self.assertEqual(self.friday_event.team_id, self.base_x.pk)
+        self.assertTrue(self.ebd.includes_team(self.base_x.pk)); self.assertFalse(self.ebd.is_published)
+        # A stale token cannot duplicate assignments or overwrite the result.
+        self.client.post(self.url(), {"action": "apply", "token": token})
+        self.assertEqual(EventAssignment.objects.count(), 20)
+
+    def test_availability_change_requires_new_preview(self):
+        response = self.preview([self.ebd]); token = response.context["token"]
+        Unavailability.objects.create(member=self.x_members["drums"], start_date=self.sunday, end_date=self.sunday)
+        applied = self.client.post(self.url(), {"action": "apply", "token": token})
+        self.assertEqual(applied.status_code, 200)
+        self.assertIn("mudou", applied.context["error"])
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertFalse(self.ebd.additional_teams.exists())
+
+    def test_forged_token_cannot_apply(self):
+        self.assertEqual(self.client.post(self.url(), {"action": "apply", "token": "forged"}).status_code, 400)
+        self.assertFalse(EventAssignment.objects.exists())
+
+    def test_leader_can_apply_only_own_rotation_team(self):
+        self.ebd.additional_teams.add(self.base_x)
+        self.client.force_login(self.leader)
+        response = self.preview([self.ebd])
+        self.assertEqual(response.context["result"]["additions"], 4)
+        self.assertTrue(all(row["member"].team_id == self.worship.pk for row in response.context["result"]["events"][0]["rows"]))
+        self.assertEqual(self.client.post(self.url(), {"action": "apply", "token": response.context["token"]}).status_code, 302)
+        self.assertEqual(EventAssignment.objects.filter(event=self.ebd, member__team=self.worship).count(), 4)
+        self.assertFalse(EventAssignment.objects.filter(event=self.ebd, member__team=self.base_x).exists())
+        base_leader = self.x_members["drums"]
+        base_leader.access_level = "LEADER"; base_leader.save()
+        self.client.force_login(base_leader.user)
+        response = self.preview([self.ebd])
+        self.assertEqual(response.context["result"]["additions"], 4)
+        self.assertEqual(self.client.post(self.url(), {"action": "apply", "token": response.context["token"]}).status_code, 302)
+        self.assertEqual(EventAssignment.objects.filter(event=self.ebd).count(), 8)
+
+    def test_leader_cannot_reconfigure_incompatible_formation(self):
+        self.client.force_login(self.leader)
+        self.assertFalse(self.preview([self.ebd]).context.get("token"))
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertFalse(self.ebd.additional_teams.exists())
+
+    def test_rehearsal_conflict_blocks_suggestions(self):
+        from escalas.smart_roster import eligible_members
+        self.ebd.additional_teams.add(self.base_x)
+        self.ebd.rehearsal_start_at = self.ebd.start_at - timedelta(hours=1)
+        self.ebd.save()
+        early = self.event(self.sunday, 7, self.base_x, event_type="SPECIAL")
+        EventAssignment.objects.create(event=early, member=self.x_members["drums"], function=self.roles["drums"])
+        self.assertFalse(eligible_members(self.ebd, self.base_x).filter(pk=self.x_members["drums"].pk).exists())
+
+    def program_url(self):
+        return reverse("painel:regular_program") + "?" + urlencode({"church": self.church.pk, "month": self.month.strftime("%Y-%m")})
+
+    def program_data(self):
+        from escalas.regular_program import DEFAULTS
+        return {"action": "preview", **{k: v if isinstance(v, int) else v.strftime("%H:%M") for k, v in DEFAULTS.items()}}
+
+    def test_regular_program_leader_preview_and_create_preserves_existing_events(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(self.program_url(), self.program_data())
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(response.context["count"], 0)
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+        count = response.context["count"]
+        token = response.context["token"]
+        self.assertEqual(self.client.post(self.program_url(), {"action": "apply", "token": token}).status_code, 302)
+        self.assertEqual(Event.objects.exclude(regular_key="").count(), count)
+        self.assertTrue(Event.objects.filter(pk=self.ebd.pk).exists())
+        self.assertFalse(Event.objects.exclude(regular_key="").filter(is_published=True).exists())
+        self.client.post(self.program_url(), {"action": "apply", "token": token})
+        self.assertEqual(Event.objects.exclude(regular_key="").count(), count)
+        response = self.client.post(self.program_url(), self.program_data())
+        self.assertEqual(response.context["count"], 0)
+
+    def test_regular_program_rejects_invalid_hours_and_nonleader(self):
+        data = self.program_data(); data["ebd_end"] = "08:00"
+        response = self.client.post(self.program_url(), data)
+        self.assertTrue(response.context["form"].errors)
+        self.assertFalse(response.context.get("token"))
+        self.client.force_login(self.vocal_members["tenor"].user)
+        self.assertEqual(self.client.get(self.program_url()).status_code, 403)
+        self.assertEqual(self.client.post(self.program_url(), self.program_data()).status_code, 403)
+
+    def test_regular_program_revalidates_changed_preview(self):
+        response = self.client.post(self.program_url(), self.program_data())
+        row = next(row for row in response.context["rows"] if not row["existing"])
+        Event.objects.create(team=self.worship, title="Evento novo", event_type="SPECIAL", start_at=row["start"], end_at=row["end"])
+        applied = self.client.post(self.program_url(), {"action": "apply", "token": response.context["token"]})
+        self.assertContains(applied, "A programação mudou")
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+
+    def test_cleanup_requires_admin_explicit_selection_and_confirmation(self):
+        url = reverse("painel:cleanup_test_events") + f"?church={self.church.pk}"
+        published = self.event(self.sunday, 12, self.worship, is_published=True)
+        self.client.force_login(self.leader)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.admin)
+        self.client.post(url, {"events": [self.ebd.pk], "confirm": "NAO"})
+        self.assertTrue(Event.objects.filter(pk=self.ebd.pk).exists())
+        self.client.post(url, {"events": [self.ebd.pk, published.pk], "confirm": "EXCLUIR"})
+        self.assertTrue(Event.objects.filter(pk=self.ebd.pk).exists())
+        response = self.client.post(url, {"events": [self.ebd.pk], "confirm": "EXCLUIR"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Event.objects.filter(pk=self.ebd.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=published.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=self.evening.pk).exists())
+
+    def test_participating_base_leader_can_edit_regular_service_not_teams(self):
+        self.ebd.regular_key = f"{self.sunday}:ebd"; self.ebd.save()
+        self.ebd.additional_teams.add(self.base_x)
+        member = self.x_members["drums"]
+        member.access_level = "LEADER"; member.save()
+        self.client.force_login(member.user)
+        url = reverse("painel:event_edit", args=[self.ebd.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        start = timezone.localtime(self.ebd.start_at) + timedelta(minutes=15)
+        end = timezone.localtime(self.ebd.end_at) + timedelta(minutes=15)
+        response = self.client.post(url, {"title": "EBD atualizada", "team": self.base_y.pk,
+            "additional_teams": [self.base_y.pk], "event_type": "SPECIAL", "start_at": start.strftime("%Y-%m-%dT%H:%M"),
+            "end_at": end.strftime("%Y-%m-%dT%H:%M"), "rehearsal_start_at": (start-timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")})
+        self.assertEqual(response.status_code, 302)
+        self.ebd.refresh_from_db()
+        self.assertEqual(self.ebd.title, "EBD atualizada")
+        self.assertEqual(self.ebd.team_id, self.worship.pk)
+        self.assertEqual(self.ebd.event_type, "SERVICE")
+        self.assertEqual(set(self.ebd.additional_teams.values_list("pk", flat=True)), {self.base_x.pk})
+        self.assertEqual(self.ebd.start_at, start)
+
+    def test_regular_reschedule_with_assignments_rejects_rehearsal_conflict(self):
+        self.ebd.regular_key = f"{self.sunday}:ebd"; self.ebd.save()
+        self.ebd.additional_teams.add(self.base_x)
+        member = self.x_members["drums"]
+        EventAssignment.objects.create(event=self.ebd, member=member, function=self.roles["drums"])
+        early = self.event(self.sunday, 7, self.base_x, event_type="SPECIAL")
+        EventAssignment.objects.create(event=early, member=member, function=self.roles["drums"])
+        start = timezone.localtime(self.ebd.start_at)
+        end = timezone.localtime(self.ebd.end_at)
+        url = reverse("painel:event_edit", args=[self.ebd.pk])
+        response = self.client.post(url, {"title": self.ebd.title, "team": self.worship.pk,
+            "additional_teams": [self.base_x.pk], "event_type": "SERVICE",
+            "start_at": start.strftime("%Y-%m-%dT%H:%M"), "end_at": end.strftime("%Y-%m-%dT%H:%M"),
+            "rehearsal_start_at": (start-timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("coincide", str(response.context["form"].errors))
+        self.ebd.refresh_from_db()
+        self.assertIsNone(self.ebd.rehearsal_start_at)

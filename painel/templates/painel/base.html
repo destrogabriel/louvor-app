@@ -112,6 +112,10 @@
             </a>
 
             {% if user.is_superuser %}
+                <a href="{% url 'painel:rotation_settings' %}" class="{% if current_page == 'rotation_settings' or current_page == 'rotation_month' %}active{% endif %}">
+                    Regras de escala
+                </a>
+
                 <a href="{% url 'painel:audit_history' %}" class="{% if current_page == 'audit_history' %}active{% endif %}">
                     Histórico e auditoria
                 </a>

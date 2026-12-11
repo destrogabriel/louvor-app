@@ -1,0 +1,34 @@
+import unittest
+from datetime import date, time, timedelta
+from .regular_program import DEFAULTS, monthly_services
+
+
+class RegularProgramLogicTests(unittest.TestCase):
+    def rows(self, month=date(2027, 1, 1), **settings):
+        return list(monthly_services(month, {**DEFAULTS, **settings}, date(2026, 12, 28), "L", "X", "Y"))
+
+    def test_january_has_three_services_per_weekend(self):
+        rows = self.rows()
+        self.assertEqual(len(rows), 15)
+        self.assertEqual({r["start"].weekday() for r in rows}, {4, 6})
+        self.assertEqual(len({r["key"] for r in rows}), 15)
+
+    def test_communion_first_sunday_evening_and_third_friday(self):
+        self.assertEqual([r["key"] for r in self.rows() if r["communion"]], ["2027-01-03:evening", "2027-01-15:friday"])
+
+    def test_hours_and_rehearsal(self):
+        friday, morning, evening = self.rows()[:3]
+        self.assertEqual((friday["start"].time(), friday["end"].time(), friday["rehearsal"]), (time(19), time(21), None))
+        self.assertEqual((morning["start"].time(), morning["end"].time(), morning["rehearsal"].time()), (time(9), time(11,30), time(8)))
+        self.assertEqual((evening["start"].time(), evening["end"].time(), evening["rehearsal"].time()), (time(18), time(20), time(17)))
+
+    def test_alternates_across_month_and_preserves_worship(self):
+        rows = self.rows() + self.rows(date(2027,2,1))
+        for r in rows:
+            week = ((r["start"].date()-date(2026,12,28)).days//7)%2
+            base = ("X", "Y")[week]
+            self.assertEqual(r["teams"], (base,) if r["start"].weekday()==4 else ("L",base))
+
+    def test_custom_time_and_no_rehearsal(self):
+        self.assertEqual(self.rows(ebd_start=time(10), rehearsal_minutes=0)[1]["start"].time(),time(10))
+        self.assertTrue(all(r["rehearsal"] is None for r in self.rows(rehearsal_minutes=0)))

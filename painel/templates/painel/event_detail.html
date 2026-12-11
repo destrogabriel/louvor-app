@@ -7,6 +7,7 @@
 {% else %}
 <main class="container louvor-event-manage louvor-event-hub">
     {% include "painel/event_hub_header.html" with can_edit_event=can_manage %}
+    {% if can_edit_regular and not can_manage %}<p><a class="secondary-button" href="{% url 'painel:event_edit' event.pk %}">Editar programação do culto</a></p>{% endif %}
     {% if coordination %}{% include "painel/event_confirmation_panel.html" %}{% endif %}
     {% if can_manage_assignments and event.is_published %}<p><a class="secondary-button" href="{% url 'painel:substitution_manage' %}">Gerenciar substituições</a></p>{% endif %}
     <section id="escala" aria-label="Escala do evento" class="louvor-hub-section">

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from copy import copy
 
 from django import forms
 from django.db.models import Exists, OuterRef, Prefetch, Q
@@ -26,6 +27,8 @@ class EventForm(forms.ModelForm):
             "event_type",
             "start_at",
             "end_at",
+            "rehearsal_start_at",
+            "is_communion",
             "location",
             "notes",
         ]
@@ -40,12 +43,14 @@ class EventForm(forms.ModelForm):
                 format="%Y-%m-%dT%H:%M",
                 attrs={"type": "datetime-local"}
             ),
+            "rehearsal_start_at": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
-    def __init__(self, *args, teams, **kwargs):
+    def __init__(self, *args, teams, shared_edit=False, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.fields["rehearsal_start_at"].help_text = "Quando houver ensaio, informe o início (normalmente uma hora antes do culto)."
         self.fields["team"].queryset = teams.select_related("church")
         self.fields["team"].label = "Equipe principal (coordenação)"
         self.fields["additional_teams"].help_text = (
@@ -57,12 +62,23 @@ class EventForm(forms.ModelForm):
         )
         if self.instance.pk:
             self.fields["team"].disabled = True
+            # A participating leader may edit shared programming, never the
+            # coordinator or participating teams unless they manage the primary.
+            if shared_edit:
+                self.fields["team"].queryset = Team.objects.filter(pk=self.instance.team_id)
+                self.fields["additional_teams"].disabled = True
+                self.fields["event_type"].disabled = True
             choices = Team.objects.filter(church_id=self.instance.team.church_id).filter(
                 Q(is_active=True) | Q(additional_events=self.instance)
             ).exclude(pk=self.instance.team_id)
-            if self.instance.assignments.exists() or self.instance.is_published:
+            # Regular services allow rescheduling within the same day, with
+            # conflict revalidation and change notices. Preserve old locking
+            # for other types and for events already started.
+            self.edit_regular_times = bool(self.instance.regular_key and self.instance.arrival_at and self.instance.arrival_at > timezone.now())
+            if (self.instance.assignments.exists() or self.instance.is_published) and not self.edit_regular_times:
                 self.fields["start_at"].disabled = True
                 self.fields["end_at"].disabled = True
+                self.fields["rehearsal_start_at"].disabled = True
         self.fields["additional_teams"].queryset = choices.select_related("church").distinct()
 
     def clean(self):
@@ -82,6 +98,22 @@ class EventForm(forms.ModelForm):
                 or self.instance.assignments.filter(member__team__in=removed).exists()
             ):
                 self.add_error("additional_teams", "Não é possível retirar equipes com escalações ou de eventos publicados.")
+        if self.instance.pk and getattr(self, "edit_regular_times", False):
+            start, end = data.get("start_at"), data.get("end_at")
+            if start and end:
+                if timezone.localtime(start).date() != timezone.localtime(self.instance.start_at).date():
+                    self.add_error("start_at", "Para trocar a data de um culto regular, revise a programação com o administrador.")
+                elif start <= timezone.now():
+                    self.add_error("start_at", "Informe um horário futuro.")
+                else:
+                    proposed = copy(self.instance)
+                    proposed.start_at, proposed.end_at = start, end
+                    proposed.rehearsal_start_at = data.get("rehearsal_start_at")
+                    if proposed.arrival_at <= timezone.now():
+                        self.add_error("rehearsal_start_at", "O início da programação precisa ser futuro.")
+                    users = self.instance.assignments.exclude(status=EventAssignment.Status.DECLINED).values("member__user_id")
+                    if EventAssignment.overlapping(proposed).filter(member__user_id__in=users).exists():
+                        self.add_error("start_at", "O novo horário coincide com outra escala de um integrante.")
         return data
 
 

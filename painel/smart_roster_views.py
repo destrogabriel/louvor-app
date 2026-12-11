@@ -46,7 +46,7 @@ class RosterRequestForm(forms.Form):
 def snapshot(event, team, user, quotas, plan):
     return {
         "event": event.pk, "team": team.pk, "user": user.pk,
-        "start": event.start_at.isoformat(), "end": event.end_at.isoformat(),
+        "start": event.start_at.isoformat(), "end": event.end_at.isoformat(), "arrival": event.arrival_at.isoformat(),
         "quotas": [[pk, count] for pk, count in sorted(quotas.items())],
         "rows": [[row["member"].pk, row["function"].pk] for row in plan["rows"]],
         "summary": [[row["function"].pk, row["existing"], row["suggested"], row["missing"]] for row in plan["summary"]],

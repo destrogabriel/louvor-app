@@ -55,10 +55,7 @@ def eligible_replacements(item):
         member__team__church__is_active=True,
         start_date__lte=end, end_date__gte=start,
     )
-    conflict = EventAssignment.objects.filter(
-        member__user_id=OuterRef("user_id"), event__status=Event.Status.SCHEDULED,
-        event__start_at__lt=event.end_at, event__end_at__gt=event.start_at,
-    ).exclude(event=event).exclude(status=EventAssignment.Status.DECLINED)
+    conflict = EventAssignment.overlapping(event).filter(member__user_id=OuterRef("user_id"))
     duplicate = EventAssignment.objects.filter(
         event=event, function_id=item.function_id, member__user_id=OuterRef("user_id"),
     )

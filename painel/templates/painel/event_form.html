@@ -1,4 +1,5 @@
 {% extends "painel/base.html" %}
+{% load static %}
 
 {% block title %}{{ page_title }} | Louvor APP{% endblock %}
 
@@ -19,6 +20,9 @@
         {% csrf_token %}
 
         {{ form.as_p }}
+        {% if not form.rehearsal_start_at.field.disabled %}
+        <p><button type="button" class="secondary-button" id="suggest-rehearsal" data-new-event="{% if form.instance.pk %}no{% else %}yes{% endif %}">Sugerir ensaio uma hora antes</button></p>
+        {% endif %}
 
         <div class="form-actions">
 
@@ -35,7 +39,7 @@
 
     </form>
 
-    {% if form.instance.pk and form.instance.status == 'SCHEDULED' %}
+    {% if not shared_edit and form.instance.pk and form.instance.status == 'SCHEDULED' %}
 
         <section style="margin-top: 24px;" aria-label="Gerenciamento do evento">
             <h2 class="section-title">Gerenciar evento</h2>
@@ -75,5 +79,6 @@
     {% endif %}
 
 </main>
+<script src="{% static 'painel/louvor_event_rehearsal.js' %}" defer></script>
 
 {% endblock %}

@@ -79,10 +79,7 @@ def eligible_members(event, team):
         member__team__church__is_active=True,
         start_date__lte=end, end_date__gte=start,
     )
-    conflicts = EventAssignment.objects.filter(
-        member__user_id=OuterRef("user_id"), event__status=Event.Status.SCHEDULED,
-        event__start_at__lt=event.end_at, event__end_at__gt=event.start_at,
-    ).exclude(event=event).exclude(status=EventAssignment.Status.DECLINED)
+    conflicts = EventAssignment.overlapping(event).filter(member__user_id=OuterRef("user_id"))
     return TeamMember.objects.filter(
         team=team, is_active=True, removed_at__isnull=True, user__is_active=True,
         team__is_active=True, team__church__is_active=True,
@@ -104,7 +101,7 @@ def plan_roster(event, team, functions, quotas, *, projected=()):
     # Earlier batch suggestions are not in the database yet. Treat them as
     # occupied time slots so two overlapping events cannot suggest one person.
     blocked = {user_id for prior, users in projected
-               if prior.start_at < event.end_at and prior.end_at > event.start_at
+               if prior.arrival_at < event.end_at and prior.end_at > event.arrival_at
                for user_id in users}
     members = [member for member in eligible_members(event, team) if member.user_id not in blocked]
     by_user = {member.user_id: member for member in members}

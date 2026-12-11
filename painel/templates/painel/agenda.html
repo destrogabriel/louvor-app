@@ -29,6 +29,7 @@
                     + Eventos recorrentes
                 </a>
 
+                {% if louvor_can_rotate %}<a class="secondary-button" href="{% url 'painel:regular_program' %}">Gerar programação regular</a>{% endif %}
                 <a class="secondary-button"
                    href="{% url 'painel:monthly_roster' %}">
                     Montar escalas do mês
@@ -60,6 +61,8 @@
                 </small>
 
                 <h3>{{ event.title }}</h3>
+                {% if event.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
+                {% if event.rehearsal_start_at %}<p class="muted">Ensaio: {{ event.rehearsal_start_at|time:"H:i" }}</p>{% endif %}
 
                 <p class="muted">
                     {{ event.team_names }} ·

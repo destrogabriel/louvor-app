@@ -17,7 +17,7 @@
         <form method="post" class="management-form">
             {% csrf_token %}
             {{ form.as_p }}
-            <p class="muted">As datas inicial e final estão incluídas no período. Se já estiver escalado, responda primeiro em <a href="{% url 'painel:my_assignments' %}">Minhas escalas</a>.</p>
+            <p class="muted">As datas inicial e final estão incluídas no período. Para repetir semanalmente, escolha os dias da semana (até 366 dias). Se já estiver escalado, responda primeiro em <a href="{% url 'painel:my_assignments' %}">Minhas escalas</a>.</p>
             <button type="submit" class="action">Registrar indisponibilidade</button>
         </form>
     {% else %}
@@ -26,6 +26,28 @@
 
     <h2 class="section-title">Minhas indisponibilidades atuais e futuras</h2>
     <section class="event-list">
+        {% for group in recurring_groups %}
+            <article class="assignment-card">
+                <div class="assignment-info">
+                    <h3>Indisponibilidade semanal · {{ group.rows|length }} data(s)</h3>
+                    <p class="muted">{{ group.first.member.team.name }} · {{ group.first.start_date|date:"d/m/Y" }} a {{ group.last.end_date|date:"d/m/Y" }}</p>
+                    <details>
+                        <summary>Ver datas e remover individualmente</summary>
+                        {% for period in group.rows %}
+                            <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover somente esta data?');">
+                                {% csrf_token %}
+                                <span>{{ period.start_date|date:"l, d/m/Y" }}</span>
+                                <button type="submit" class="secondary-button" name="scope" value="single">Remover data</button>
+                            </form>
+                        {% endfor %}
+                    </details>
+                    <form method="post" action="{% url 'painel:availability_remove' group.first.pk %}" onsubmit="return confirm('Remover todas as datas atuais e futuras desta recorrência?');">
+                        {% csrf_token %}
+                        <button type="submit" class="danger-button" name="scope" value="series">Remover recorrência</button>
+                    </form>
+                </div>
+            </article>
+        {% endfor %}
         {% for period in periods %}
             <article class="assignment-card">
                 <div class="team-avatar">{{ period.start_date|date:"d" }}</div>
@@ -39,7 +61,7 @@
                 </form>
             </article>
         {% empty %}
-            <p class="muted">Nenhuma indisponibilidade atual ou futura registrada.</p>
+            {% if not recurring_groups %}<p class="muted">Nenhuma indisponibilidade atual ou futura registrada.</p>{% endif %}
         {% endfor %}
     </section>
 </main>

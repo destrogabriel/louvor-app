@@ -130,6 +130,7 @@ class Unavailability(models.Model):
 
     start_date = models.DateField("Data inicial")
     end_date = models.DateField("Data final")
+    series_id = models.UUIDField("Série semanal", null=True, blank=True, editable=False, db_index=True)
 
     created_at = models.DateTimeField(
         auto_now_add=True

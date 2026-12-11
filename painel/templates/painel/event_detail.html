@@ -24,6 +24,7 @@
                     <div class="louvor-hub-group-heading">
                         <h3>{{ group.team.name }}</h3>
                         {% if group.can_manage %}
+                            {% if can_reuse_programming %}<a class="secondary-button" href="{% url 'painel:smart_roster' event.pk group.team.pk %}">Gerar sugestão</a>{% endif %}
                             {% if group.show_add_form %}
                                 <a class="secondary-button louvor-hub-add-close" href="{% url 'painel:event_detail' event.pk %}#equipe-{{ group.team.pk }}">Fechar</a>
                             {% else %}

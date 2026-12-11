@@ -1,0 +1,62 @@
+{% extends "painel/base.html" %}
+{% block title %}Sugestão de escala | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-reuse-page">
+    <header class="louvor-hub-header">
+        <div class="louvor-hub-title">
+            <p class="eyebrow">RASCUNHO · ESCALA INTELIGENTE</p>
+            <h1>Gerar sugestão de escala</h1>
+            <p class="muted">{{ event.title }} · {{ event.start_at|date:"d/m/Y H:i" }} · {{ team.name }}</p>
+        </div>
+        <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}#equipe-{{ team.pk }}">Voltar à escala</a>
+    </header>
+    <section class="louvor-hub-panel louvor-reuse-panel">
+        <h2>Quantos integrantes por função?</h2>
+        <p class="muted">Informe o total desejado para cada função. As escalações existentes serão mantidas. Deixe em branco ou zero para não solicitar aquela função.</p>
+        <p class="muted">Consideramos integrantes habilitados e disponíveis, conflitos de horário e participação nos 90 dias anteriores ao evento, inclusive escalas já programadas. O sistema busca preencher as vagas e prioriza quem foi escalado menos vezes.</p>
+        {% if standard_roles or missing_standard_roles %}
+        <p><strong>Formação padrão:</strong> 1 tenor, 1 soprano, 1 contralto e 1 ministro de louvor nas equipes vocais. As quantidades iniciais são sugestões; ajuste conforme o evento. Cada vaga exige a função específica no vínculo do integrante. Uma voz genérica não substitui outra classificação.</p>
+        {% endif %}
+        {% if missing_standard_roles %}<p role="alert" class="unavailability-warning">Funções ausentes ou inativas no catálogo: {{ missing_standard_roles|join:", " }}. Solicite ao administrador o cadastro/ativação e vincule as funções corretas aos integrantes.</p>{% endif %}
+        {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
+        {% if has_functions %}
+        <form method="post" class="management-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button class="action" type="submit" name="action" value="preview">Gerar sugestão</button>
+        </form>
+        {% else %}<p class="muted">Nenhuma função ativa vinculada à equipe. Cadastre as funções dos integrantes antes de gerar uma sugestão.</p>{% endif %}
+    </section>
+    {% if plan %}
+    <section class="louvor-hub-panel louvor-reuse-panel" aria-label="Prévia da sugestão">
+        <h2>Revise a sugestão</h2>
+        <div class="louvor-reuse-stats">
+            <div class="louvor-reuse-count"><strong>{{ plan.rows|length }}</strong><span>Novas escalações</span></div>
+            <div class="louvor-reuse-count louvor-reuse-count--skipped"><strong>{{ plan.missing }}</strong><span>Vagas sem integrante</span></div>
+        </div>
+        <ul class="louvor-reuse-list">
+            {% for row in plan.summary %}
+            <li class="louvor-reuse-row"><div><strong>{{ row.function.name }}</strong><span class="muted">{{ row.desired }} desejada(s) · {{ row.existing }} existente(s) · {{ row.suggested }} sugerida(s)</span></div>
+                {% if row.missing %}<span class="louvor-reuse-status is-skipped">Faltam {{ row.missing }}</span>{% else %}<span class="louvor-reuse-status is-ready">Atendida</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <h3>Integrantes sugeridos</h3>
+        <ul class="louvor-hub-list">
+            {% for row in plan.rows %}
+            <li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ row.function.name }}</strong><span>{{ row.member.user.get_full_name|default:row.member.user.username }}</span></div></li>
+            {% empty %}<li class="louvor-hub-empty muted">Nenhuma nova escalação elegível para as quantidades informadas.</li>{% endfor %}
+        </ul>
+        {% if plan.missing %}<p class="muted">As vagas sem integrante não serão preenchidas automaticamente. Você pode ajustar as quantidades ou resolver as pendências manualmente.</p>{% endif %}
+        {% if token %}
+        <form method="post" class="louvor-reuse-confirm">
+            {% csrf_token %}
+            <input type="hidden" name="token" value="{{ token }}">
+            <p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados ao aplicar. A escala continuará como rascunho; nenhum comunicado será enviado agora.</p>
+            <button class="action" type="submit" name="action" value="apply">Aplicar sugestão</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "painel/base.html" %}
+{% block title %}Escalas mensais | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-reuse-page">
+    <header class="louvor-hub-header">
+        <div class="louvor-hub-title">
+            <p class="eyebrow">PROGRAMAÇÃO · ESCALA INTELIGENTE</p>
+            <h1>Montar escalas do mês</h1>
+            <p class="muted">Planeje vários cultos e ensaios em uma única revisão.</p>
+        </div>
+        <a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar aos eventos</a>
+    </header>
+    <section class="louvor-hub-panel louvor-reuse-panel">
+        <h2>Equipe e período</h2>
+        <form method="get" action="{% url 'painel:monthly_roster' %}" class="management-form">
+            {{ scope.as_p }}
+            <button type="submit" class="secondary-button">Consultar eventos</button>
+        </form>
+    </section>
+    {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
+    {% if team %}
+    <section class="louvor-hub-panel louvor-reuse-panel">
+        <h2>Formação da equipe</h2>
+        <p class="muted">{{ team.name }} · {{ month|date:"F/Y" }}. Selecione até {{ max_events }} eventos futuros em rascunho e informe os totais por função. Limite de {{ max_slots }} vagas somadas por lote.</p>
+        <p class="muted">As sugestões são geradas em ordem cronológica, considerando a participação nos 90 dias anteriores, as sugestões anteriores deste lote, as funções e as indisponibilidades. Nenhuma escalação existente será alterada.</p>
+        {% if standard_roles or missing_standard_roles %}<p><strong>Formação vocal padrão:</strong> 1 tenor, 1 soprano, 1 contralto e 1 ministro de louvor, quando aplicável à equipe. Ajuste os totais se necessário.</p>{% endif %}
+        {% if missing_standard_roles %}<p role="alert" class="unavailability-warning">Funções ausentes ou inativas no catálogo: {{ missing_standard_roles|join:", " }}. Solicite o cadastro e vincule-as aos integrantes habilitados.</p>{% endif %}
+        {% if has_events and has_functions %}
+        <form method="post" class="management-form monthly-roster-form">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <fieldset class="ministry-skill-fieldset"><legend>{{ form.events.label }}</legend>{{ form.events.errors }}{{ form.events }}</fieldset>
+            {% for field in form %}{% if field.name != 'events' %}<p>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</p>{% endif %}{% endfor %}
+            <button class="action" type="submit" name="action" value="preview">Gerar sugestões do mês</button>
+        </form>
+        {% elif not has_events %}<p class="muted">Nenhum evento futuro em rascunho nesta equipe e neste mês. Crie os eventos na agenda antes de montar as escalas.</p>
+        {% else %}<p class="muted">Nenhuma função ativa vinculada à equipe.</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if result %}
+    <section class="louvor-hub-panel louvor-reuse-panel" aria-label="Prévia das escalas mensais">
+        <h2>Revise as sugestões</h2>
+        <div class="louvor-reuse-stats">
+            <div class="louvor-reuse-count"><strong>{{ result.events|length }}</strong><span>Eventos</span></div>
+            <div class="louvor-reuse-count"><strong>{{ result.additions }}</strong><span>Novas escalações</span></div>
+            <div class="louvor-reuse-count louvor-reuse-count--skipped"><strong>{{ result.missing }}</strong><span>Vagas sem integrante</span></div>
+        </div>
+        {% for item in result.events %}
+        <section class="monthly-roster-event">
+            <h3>{{ item.event.title }} · {{ item.event.start_at|date:"d/m H:i" }}</h3>
+            <p class="muted">{{ item.plan.rows|length }} nova(s) escalação(ões) · {{ item.plan.missing }} vaga(s) pendente(s)</p>
+            <ul class="louvor-reuse-list">
+                {% for row in item.plan.summary %}
+                <li class="louvor-reuse-row"><div><strong>{{ row.function.name }}</strong><span class="muted">{{ row.desired }} desejada(s) · {{ row.existing }} existente(s) · {{ row.suggested }} sugerida(s)</span></div>
+                    {% if row.missing %}<span class="louvor-reuse-status is-skipped">Faltam {{ row.missing }}</span>{% else %}<span class="louvor-reuse-status is-ready">Atendida</span>{% endif %}</li>
+                {% endfor %}
+            </ul>
+            <ul class="louvor-hub-list">
+                {% for row in item.plan.rows %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ row.function.name }}</strong><span>{{ row.member.user.get_full_name|default:row.member.user.username }}</span></div></li>
+                {% empty %}<li class="louvor-hub-empty muted">Nenhuma nova escalação sugerida.</li>{% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+        {% if result.missing %}<p class="muted">As vagas pendentes ficarão em aberto. Você poderá completar a formação manualmente.</p>{% endif %}
+        {% if token %}
+        <form method="post" class="louvor-reuse-confirm">
+            {% csrf_token %}
+            <input type="hidden" name="token" value="{{ token }}">
+            <p class="muted">A prévia expira em 30 minutos. Todos os eventos serão revalidados. As escalas continuarão como rascunho, sem disparar notificações.</p>
+            <button class="action" type="submit" name="action" value="apply">Aplicar sugestões do mês</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

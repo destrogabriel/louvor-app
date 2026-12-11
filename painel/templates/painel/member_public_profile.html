@@ -6,8 +6,9 @@
     <section class="ministry-person-card ministry-profile-summary">
         <div class="ministry-profile-head">
             {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo large=True only %}
-            <div><h1>{{ person.get_full_name|default:"Integrante" }}</h1><p class="muted">Perfil do integrante</p>{% if person.public_status %}<p class="ministry-person-status">{{ person.public_status }}</p>{% endif %}</div>
+            <div><h1>{{ person.get_full_name|default:"Integrante" }}</h1><p class="muted">Perfil do integrante</p></div>
         </div>
+        {% include "painel/profile_status.html" with status=person.public_status only %}
         <h2>Equipes</h2>
         <div class="ministry-skill-tags">
             {% for membership in person.directory_memberships %}<span class="ministry-skill ministry-skill-team">{{ membership.team.name }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}{% if membership.access_level == 'LEADER' %} · Líder{% endif %}</span>{% endfor %}

@@ -1,7 +1,7 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
-from . import agenda_views, event_coordination, event_reuse, report_views
+from . import agenda_views, event_coordination, event_reuse, report_views, smart_roster_views, monthly_roster_views
 from . import member_views
 from . import music_views
 from . import account_views
@@ -37,6 +37,8 @@ urlpatterns = [
     path("escalas/<int:pk>/substituir/", substitution_views.substitution_create, name="substitution_create"),
     path("substituicoes/<int:pk>/analisar/", substitution_views.substitution_review, name="substitution_review"),
     path("substituicoes/<int:pk>/cancelar/", substitution_views.substitution_cancel, name="substitution_cancel"),
+    path("agenda/escala-mensal/", monthly_roster_views.monthly_roster, name="monthly_roster"),
+    path("agenda/<int:pk>/sugerir/<int:team_id>/", smart_roster_views.smart_roster, name="smart_roster"),
     path("relatorios/", report_views.ministry_reports, name="ministry_reports"),
 
     path(

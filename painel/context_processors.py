@@ -1,5 +1,29 @@
+from base64 import b64encode
+from functools import lru_cache
+from io import BytesIO
+
+from PIL import Image
+
+from igrejas.models import ChurchLogo
 from equipe.permissions import teams_for
 from notificacoes.views import unread_total
+
+
+@lru_cache(maxsize=64)
+def shell_logo_data(church_id, updated_at):
+    # The calling context processor checks current access on every page.
+    # The version key makes replacements/removals immediately visible.
+    raw = ChurchLogo.objects.filter(church_id=church_id, updated_at=updated_at).values_list("image", flat=True).first()
+    if not raw:
+        return ""
+    try:
+        with Image.open(BytesIO(bytes(raw)), formats=["PNG"]) as image:
+            image.thumbnail((96, 96), Image.Resampling.LANCZOS)
+            buffer = BytesIO()
+            image.convert("RGBA").save(buffer, format="PNG", optimize=True)
+        return "data:image/png;base64," + b64encode(buffer.getvalue()).decode("ascii")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return ""
 
 
 def louvor_shell(request):
@@ -22,4 +46,5 @@ def louvor_shell(request):
         context["louvor_church_name"] = name
         if updated_at is not None:
             context["louvor_church_logo_id"] = pk
+            context["louvor_church_logo_data"] = shell_logo_data(pk, updated_at)
     return context

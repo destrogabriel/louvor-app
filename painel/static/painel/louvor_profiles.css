@@ -642,3 +642,16 @@ html[data-louvor-theme="dark"] .louvor-report-kpis .is-declined {background:#472
 .notice-reminder-option label {display:flex;align-items:center;gap:10px;cursor:pointer;}
 .notice-reminder-option label input[type="checkbox"] {flex:none;}
 .notice-reminder-option p {margin:0 0 4px 28px;}
+
+/* A personal recado, separate from identity and role labels. */
+.ministry-profile-status {box-sizing:border-box;min-width:0;padding:12px 16px;background:#f4f2ff;border:1px solid #e4defa;border-inline-start:4px solid #6952b5;border-radius:10px;}
+.ministry-profile-status-label {display:block;font-size:.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#59439b;margin-bottom:5px;}
+.ministry-profile-status p {margin:0;line-height:1.55;font-size:1rem;font-style:italic;color:var(--text);overflow-wrap:anywhere;white-space:pre-wrap;}
+html[data-louvor-theme="dark"] .ministry-profile-status {background:#25243b;border-color:#484166;border-inline-start-color:#aa9de9;}
+html[data-louvor-theme="dark"] .ministry-profile-status-label {color:#d0c6ff;}
+@media(max-width:600px) {.ministry-profile-status {padding:10px 12px;}.ministry-profile-status p {font-size:.94rem;}}
+.monthly-roster-event {display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--border);min-width:0;overflow-wrap:anywhere;}
+.monthly-roster-event h3,.monthly-roster-event p {margin:0;}
+.monthly-roster-form fieldset {min-width:0;}
+.monthly-roster-form fieldset label {display:flex;align-items:flex-start;gap:8px;min-height:36px;overflow-wrap:anywhere;}
+.monthly-roster-form fieldset input[type=checkbox] {flex:none;width:auto;min-height:0;}

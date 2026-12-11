@@ -226,3 +226,16 @@ class MemberProfileTests(TestCase):
         response = self.client.get(self.url("account"))
         self.assertNotContains(response, status)
         self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+
+
+    def test_status_has_own_panel_and_is_hidden_when_empty(self):
+        self.client.force_login(self.member)
+        url = self.url("member_public_profile", self.peer.pk)
+        self.assertNotContains(self.client.get(url), 'class="ministry-profile-status"')
+        MemberProfile.objects.filter(user=self.peer).update(status="Deus é bom o tempo todo.")
+        response = self.client.get(url)
+        self.assertContains(response, 'class="ministry-profile-status"', count=1)
+        self.assertContains(response, 'class="ministry-profile-status-label">Status</span>')
+        self.assertContains(response, "Deus é bom o tempo todo.")
+        self.client.force_login(self.peer)
+        self.assertContains(self.client.get(self.url("account")), 'class="ministry-profile-status"', count=1)

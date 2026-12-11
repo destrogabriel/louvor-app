@@ -11,10 +11,7 @@
             <p class="muted">Selecione uma data para consultar os eventos.</p>
         </div>
         {% if can_create %}
-            <div class="agenda-header-actions">
-                <a class="action" href="{% url 'painel:event_create' %}">+ Novo evento</a>
-                <a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">+ Eventos recorrentes</a>
-            </div>
+            {% include "painel/agenda_actions.html" %}
         {% endif %}
     </div>
 

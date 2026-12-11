@@ -41,7 +41,7 @@ def louvor_shell(request):
         "louvor_can_manage": request.user.is_superuser or teams_for(request.user, leaders_only=True).exists(),
         "louvor_has_active_team": bool(churches),
     }
-    if context["louvor_can_manage"] and getattr(getattr(request, "resolver_match", None), "url_name", "") in ("agenda_list", "monthly_roster"):
+    if context["louvor_can_manage"] and getattr(getattr(request, "resolver_match", None), "url_name", "") in ("agenda_list", "monthly_roster", "calendar_view"):
         from .rotation_views import rotation_churches
         context["louvor_can_rotate"] = request.user.is_superuser or rotation_churches(request.user).exists()
     if len(churches) == 1:

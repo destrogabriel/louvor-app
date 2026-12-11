@@ -655,3 +655,20 @@ html[data-louvor-theme="dark"] .ministry-profile-status-label {color:#d0c6ff;}
 .monthly-roster-form fieldset {min-width:0;}
 .monthly-roster-form fieldset label {display:flex;align-items:flex-start;gap:8px;min-height:36px;overflow-wrap:anywhere;}
 .monthly-roster-form fieldset input[type=checkbox] {flex:none;width:auto;min-height:0;}
+
+/* Escolhas da montagem mensal: duas ações, sem sobreposição em telas estreitas. */
+.louvor-month-choices .agenda-header-actions {
+    justify-content: flex-start;
+    margin: 0 0 12px;
+}
+.louvor-month-choices .agenda-header-actions > button {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+}
+@media (max-width: 600px) {
+    .louvor-month-choices .agenda-header-actions > button {
+        width: 100%;
+    }
+}

@@ -331,3 +331,111 @@ class RotationRosterTests(TestCase):
         self.assertIn("coincide", str(response.context["form"].errors))
         self.ebd.refresh_from_db()
         self.assertIsNone(self.ebd.rehearsal_start_at)
+
+    def recurring_settings_url(self):
+        return reverse("painel:recurring_settings") + f"?church={self.church.pk}"
+
+    def test_recurring_settings_leader_saves_for_future_batches(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.recurring_settings_url())
+        self.assertEqual(response.status_code, 200)
+        data = self.program_data()
+        data.update(ebd_title="Escola Bíblica Dominical", ebd_start="10:00", rehearsal_minutes=30)
+        self.assertEqual(self.client.post(self.recurring_settings_url(), data).status_code, 302)
+        self.rule.refresh_from_db(); self.ebd.refresh_from_db()
+        self.assertEqual(self.rule.program_settings["ebd_title"], "Escola Bíblica Dominical")
+        self.assertEqual(self.rule.program_settings["ebd_start"], "10:00")
+        self.assertEqual(timezone.localtime(self.ebd.start_at).hour, 9)
+        response = self.client.get(self.program_url())
+        row = next(r for r in response.context["rows"] if r["key"].endswith(":ebd"))
+        self.assertEqual(row["title"], "Escola Bíblica Dominical")
+        self.assertEqual(row["start"].hour, 10)
+        self.assertEqual(row["rehearsal"].minute, 30)
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+
+    def test_recurring_settings_permissions_and_validation(self):
+        data = self.program_data(); data["ebd_end"] = "08:00"
+        self.client.force_login(self.leader)
+        response = self.client.post(self.recurring_settings_url(), data)
+        self.assertIn("ebd_end", response.context["form"].errors)
+        self.rule.refresh_from_db(); self.assertEqual(self.rule.program_settings, {})
+        self.client.force_login(self.vocal_members["tenor"].user)
+        self.assertEqual(self.client.get(self.recurring_settings_url()).status_code, 403)
+        self.assertEqual(self.client.post(self.recurring_settings_url(), self.program_data()).status_code, 403)
+        stranger = get_user_model().objects.create_user(username="unrelated_rotation_leader")
+        TeamMember.objects.create(team=self.foreign, user=stranger, access_level="LEADER")
+        self.client.force_login(stranger)
+        self.client.post(self.recurring_settings_url(), self.program_data())
+        self.rule.refresh_from_db(); self.assertEqual(self.rule.program_settings, {})
+
+    def test_unified_month_manual_creates_only_drafts_and_reuses_events(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.program_url())
+        self.assertContains(response, "Montar manualmente")
+        self.assertContains(response, "Sugerir integrantes automaticamente")
+        count = response.context["count"]
+        self.assertGreater(count, 0)
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+        result = self.client.post(self.program_url(), {"action": "manual", "token": response.context["token"]})
+        self.assertEqual(result.status_code, 302)
+        self.assertIn("manual=1", result.url)
+        self.assertEqual(Event.objects.exclude(regular_key="").count(), count)
+        self.assertFalse(Event.objects.exclude(regular_key="").filter(is_published=True).exists())
+        self.assertFalse(EventAssignment.objects.exists())
+        response = self.client.get(result.url)
+        self.assertEqual(response.context["count"], 0)
+        self.assertContains(response, "Montar escala")
+        result = self.client.post(self.program_url(), {"action": "manual", "token": response.context["token"]})
+        self.assertEqual(result.status_code, 302)
+        self.assertEqual(Event.objects.exclude(regular_key="").count(), count)
+
+    def test_unified_month_auto_previews_only_regular_and_managed_teams(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.program_url())
+        result = self.client.post(self.program_url(), {"action": "automatic", "token": response.context["token"]})
+        self.assertEqual(result.status_code, 302)
+        self.assertIn("regular=1&auto=1", result.url)
+        self.assertFalse(EventAssignment.objects.exists())
+        preview = self.client.get(result.url)
+        self.assertEqual(preview.status_code, 200)
+        self.assertTrue(preview.context["token"])
+        rows = preview.context["result"]["events"]
+        self.assertTrue(rows)
+        self.assertTrue(all(item["event"].regular_key for item in rows))
+        self.assertTrue(all(row["member"].team_id == self.worship.pk for item in rows for row in item["rows"]))
+        self.assertFalse(EventAssignment.objects.exists())
+        applied = self.client.post(result.url, {"action": "apply", "token": preview.context["token"]})
+        self.assertEqual(applied.status_code, 302)
+        self.assertTrue(EventAssignment.objects.exists())
+        self.assertFalse(EventAssignment.objects.exclude(member__team=self.worship).exists())
+        self.assertFalse(EventAssignment.objects.filter(event__regular_key="").exists())
+        self.assertFalse(EventAssignment.objects.filter(event__is_published=True).exists())
+
+    def test_unified_month_revalidates_changed_saved_settings(self):
+        response = self.client.get(self.program_url())
+        token = response.context["token"]
+        data = self.program_data(); data["friday_start"] = "18:30"
+        self.client.post(self.recurring_settings_url(), data)
+        changed = self.client.post(self.program_url(), {"action": "automatic", "token": token})
+        self.assertContains(changed, "A programação mudou")
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+
+    def test_agenda_exposes_only_three_primary_actions(self):
+        self.client.force_login(self.leader)
+        for route in ("agenda_list", "calendar_view"):
+            response = self.client.get(reverse(f"painel:{route}"))
+            self.assertContains(response, "+ Novo evento")
+            self.assertContains(response, "Montar escala do mês")
+            self.assertContains(response, "Eventos recorrentes")
+            self.assertNotContains(response, "Gerar programação regular")
+            self.assertNotContains(response, "Montar por rodízio")
+
+    def test_automatic_month_does_not_change_manual_formation(self):
+        self.ebd.regular_key = f"{self.sunday}:ebd"; self.ebd.save()
+        self.ebd.additional_teams.add(self.base_y)
+        response = self.client.get(self.url() + "&regular=1&auto=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context.get("token"))
+        self.assertContains(response, "difere do rodízio")
+        self.assertTrue(self.ebd.additional_teams.filter(pk=self.base_y.pk).exists())
+        self.assertFalse(EventAssignment.objects.exists())

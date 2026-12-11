@@ -378,6 +378,7 @@ class WeeklyRotation(models.Model):
     first_base = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+", verbose_name="Base da semana inicial")
     second_base = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+", verbose_name="Outra base")
     anchor_monday = models.DateField("Segunda-feira inicial do rodízio")
+    program_settings = models.JSONField("Programação recorrente", default=dict, blank=True)
     soprano = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Soprano')
     contralto = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Contralto')
     tenor = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT, related_name="+", verbose_name='Tenor')

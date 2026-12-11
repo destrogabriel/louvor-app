@@ -17,25 +17,7 @@
         </div>
 
         {% if can_create %}
-            <div class="agenda-header-actions">
-
-                <a class="action"
-                   href="{% url 'painel:event_create' %}">
-                    + Novo evento
-                </a>
-
-                <a class="secondary-button"
-                   href="{% url 'painel:recurring_event_create' %}">
-                    + Eventos recorrentes
-                </a>
-
-                {% if louvor_can_rotate %}<a class="secondary-button" href="{% url 'painel:regular_program' %}">Gerar programação regular</a>{% endif %}
-                <a class="secondary-button"
-                   href="{% url 'painel:monthly_roster' %}">
-                    Montar escalas do mês
-                </a>
-
-            </div>
+            {% include "painel/agenda_actions.html" %}
         {% endif %}
     </div>
 

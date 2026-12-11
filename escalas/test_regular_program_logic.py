@@ -32,3 +32,14 @@ class RegularProgramLogicTests(unittest.TestCase):
     def test_custom_time_and_no_rehearsal(self):
         self.assertEqual(self.rows(ebd_start=time(10), rehearsal_minutes=0)[1]["start"].time(),time(10))
         self.assertTrue(all(r["rehearsal"] is None for r in self.rows(rehearsal_minutes=0)))
+
+    def test_recurring_title_override_keeps_key_day_and_communion(self):
+        from .regular_program import default_program_settings
+        defaults = default_program_settings()
+        self.assertEqual(defaults['friday_start'], '19:00')
+        self.assertEqual(defaults['rehearsal_minutes'], 60)
+        self.assertEqual(defaults['ebd_title'], 'EBD')
+        rows = self.rows(ebd_title='Escola Bíblica Dominical')
+        self.assertEqual(rows[1]['title'], 'Escola Bíblica Dominical')
+        self.assertEqual(rows[1]['key'], '2027-01-03:ebd')
+        self.assertTrue(rows[2]['communion'])

@@ -1,0 +1,26 @@
+{% extends "painel/base.html" %}
+{% block title %}Eventos recorrentes | Louvor APP{% endblock %}
+{% block content %}
+<main class="container louvor-event-hub louvor-reuse-page">
+    <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>Eventos recorrentes</h1><p class="muted">Defina a programação padrão da igreja uma única vez.</p></div><a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar à agenda</a></header>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
+    {% if has_churches %}<section class="louvor-hub-panel"><form method="get" class="management-form">{{ scope.as_p }}<button class="secondary-button" type="submit">Selecionar igreja</button></form></section>
+    {% else %}<section class="louvor-hub-panel"><p>O rodízio precisa ser configurado pelo administrador para definir os eventos padrão.</p>{% if user.is_superuser %}<a class="action" href="{% url 'painel:rotation_settings' %}">Configurar equipes e rodízio</a>{% endif %}<a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">Criar série avulsa</a></section>{% endif %}
+    {% if form %}
+    <section class="louvor-hub-panel"><h2>{{ rule.church.name }}</h2><form method="post" class="management-form">{% csrf_token %}{{ form.non_field_errors }}
+        <h3>Sexta-feira</h3><p class="muted">Base da semana · Santa Ceia na terceira sexta.</p>
+        <p>{{ form.friday_title.label_tag }}{{ form.friday_title.errors }}{{ form.friday_title }}</p>
+        <p>{{ form.friday_start.label_tag }}{{ form.friday_start.errors }}{{ form.friday_start }}</p><p>{{ form.friday_end.label_tag }}{{ form.friday_end.errors }}{{ form.friday_end }}</p>
+        <h3>Domingo de manhã</h3><p class="muted">Louvor + base da semana.</p>
+        <p>{{ form.ebd_title.label_tag }}{{ form.ebd_title.errors }}{{ form.ebd_title }}</p>
+        <p>{{ form.ebd_start.label_tag }}{{ form.ebd_start.errors }}{{ form.ebd_start }}</p><p>{{ form.ebd_end.label_tag }}{{ form.ebd_end.errors }}{{ form.ebd_end }}</p>
+        <h3>Domingo à noite</h3><p class="muted">Louvor + base da semana · Santa Ceia no primeiro domingo.</p>
+        <p>{{ form.evening_title.label_tag }}{{ form.evening_title.errors }}{{ form.evening_title }}</p>
+        <p>{{ form.evening_start.label_tag }}{{ form.evening_start.errors }}{{ form.evening_start }}</p><p>{{ form.evening_end.label_tag }}{{ form.evening_end.errors }}{{ form.evening_end }}</p>
+        <h3>Ensaio</h3><p>{{ form.rehearsal_minutes.label_tag }}{{ form.rehearsal_minutes.errors }}{{ form.rehearsal_minutes }}<small class="muted">{{ form.rehearsal_minutes.help_text }}</small></p>
+        <p class="muted">As alterações serão usadas na próxima criação de cultos. Os eventos já cadastrados devem ser ajustados individualmente na agenda.</p><button class="action" type="submit">Salvar programação padrão</button>
+    </form></section>
+    <section class="louvor-hub-panel"><details><summary>Outras opções</summary><p class="muted">Para congressos, séries de ensaios e outras programações fora do padrão.</p><div class="agenda-header-actions"><a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">Criar série avulsa</a>{% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:rotation_settings' %}?church={{ rule.church_id }}">Regras de escala</a><a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>{% endif %}</div></details></section>
+    {% endif %}
+</main>
+{% endblock %}

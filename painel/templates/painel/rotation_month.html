@@ -3,32 +3,29 @@
 {% block content %}
 <main class="container louvor-event-hub louvor-reuse-page">
     <header class="louvor-hub-header">
-        <div class="louvor-hub-title"><p class="eyebrow">PROGRAMAÇÃO · ESCALA INTELIGENTE</p><h1>Montar por rodízio</h1><p class="muted">Sugira as equipes e os integrantes de vários cultos de uma só vez.</p></div>
-        {% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:rotation_settings' %}{% if rule %}?church={{ rule.church_id }}{% endif %}">Regras de escala</a>{% endif %}
-        <a class="secondary-button" href="{% url 'painel:regular_program' %}{% if rule %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% endif %}">Gerar programação regular</a>
-        <a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>
+        <div class="louvor-hub-title"><p class="eyebrow">PROGRAMAÇÃO · ESCALA INTELIGENTE</p><h1>Sugestões do mês</h1><p class="muted">Confira os integrantes sugeridos e aplique as escalas em rascunho.</p></div>
+        <a class="secondary-button" href="{% url 'painel:regular_program' %}{% if rule %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% endif %}">Voltar ao mês</a>
     </header>
-    <section class="louvor-hub-panel louvor-reuse-panel">
+    {% if not regular_only or not rule %}<section class="louvor-hub-panel louvor-reuse-panel">
         {% if has_churches %}<form method="get" class="management-form">{{ scope.as_p }}<button type="submit" class="secondary-button">Consultar cultos</button></form>
         {% else %}<p>Configure o rodízio em Regras de escala para começar.</p>{% endif %}
-    </section>
+    </section>{% endif %}
+    {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
     {% if rule %}
     <section class="louvor-hub-panel louvor-reuse-panel">
         <h2>{{ rule.church.name }} · {{ month|date:"F/Y" }}</h2>
         <p><strong>Equipes que você pode escalar:</strong> {{ managed_names|join:", " }}</p>
-        <p><strong>Louvor:</strong> {{ rule.worship_team.name }} · Sábado e domingo</p>
-        <p><strong>Bases:</strong> {{ rule.first_base.name }} e {{ rule.second_base.name }} · Sexta a domingo</p>
-        <p class="muted">A sugestão utiliza apenas integrantes habilitados e disponíveis. Evita que uma pessoa sirva em equipes diferentes no mesmo dia. Vagas obrigatórias são preenchidas antes do violão opcional.</p>
+        <p class="muted">As funções, indisponibilidades e o rodízio semanal são considerados automaticamente.</p>
         {% if skipped %}<h3>Eventos que precisam de revisão manual</h3><ul class="louvor-hub-list">{% for item in skipped %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ item.event.title }} · {{ item.event.start_at|date:"d/m H:i" }}</strong><span>{{ item.reason }}</span></div></li>{% endfor %}</ul>{% endif %}
         {% if form and has_events %}
-        <form method="post" class="management-form monthly-roster-form">
+        <details{% if not result %} open{% endif %}><summary>Escolher cultos e opções</summary><form method="post" class="management-form monthly-roster-form">
             {% csrf_token %}{{ form.non_field_errors }}
-            <p class="muted">Selecione até {{ max_events }} cultos em rascunho. Desmarque eventos com formações especiais. Ensaios e eventos especiais cadastrados com seus tipos próprios não entram neste lote.</p>
+            <p class="muted">Selecione os cultos que deseja incluir (até {{ max_events }} por vez).</p>
             <fieldset class="ministry-skill-fieldset"><legend>{{ form.events.label }}</legend>{{ form.events.errors }}{{ form.events }}</fieldset>
             {% if form.include_acoustic %}<p>{{ form.include_acoustic }} {{ form.include_acoustic.label_tag }}{{ form.include_acoustic.errors }}</p>{% endif %}
             <button class="action" type="submit" name="action" value="preview">Gerar sugestões</button>
-        </form>
+        </form></details>
         {% elif form %}<p class="muted">Nenhum culto regular futuro em rascunho disponível. Crie os eventos na agenda antes de montar as escalas.</p>{% endif %}
     </section>
     {% endif %}
@@ -37,27 +34,25 @@
         <h2>Revise as sugestões</h2>
         <div class="louvor-reuse-stats">
             <div class="louvor-reuse-count"><strong>{{ result.additions }}</strong><span>Novas escalações</span></div>
-            <div class="louvor-reuse-count"><strong>{{ result.changes }}</strong><span>Formações a ajustar</span></div>
+            {% if result.changes %}<div class="louvor-reuse-count"><strong>{{ result.changes }}</strong><span>Formações a ajustar</span></div>{% endif %}
             <div class="louvor-reuse-count louvor-reuse-count--skipped"><strong>{{ result.missing }}</strong><span>Vagas obrigatórias em aberto</span></div>
         </div>
         {% for item in result.events %}
         <section class="monthly-roster-event">
-            <h3>{{ item.event.title }} · {{ item.event.start_at|date:"d/m H:i" }}</h3>
+            <h3>{{ item.event.start_at|date:"d/m H:i" }} · {{ item.event.title }}</h3>{% if item.event.is_communion %}<p><strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong></p>{% endif %}
             {% if item.formation.error %}<p role="alert" class="unavailability-warning">{{ item.formation.error }}</p>
             {% else %}
                 <p><strong>Formação sugerida:</strong> {% for team in item.teams %}{{ team.name }}{% if not forloop.last %} + {% endif %}{% endfor %}</p>
                 {% if item.formation.changed %}<p class="unavailability-warning">Equipes atuais: {{ item.event.team_names }}. Os vínculos serão ajustados para a formação sugerida ao confirmar.</p>{% endif %}
                 <ul class="louvor-reuse-list">
-                    {% for row in item.summary %}<li class="louvor-reuse-row"><div><strong>{{ row.team.name }} — {{ row.function.name }}{% if row.optional %} (opcional){% endif %}</strong><span class="muted">{{ row.existing }} existente(s) · {{ row.suggested }} sugerida(s)</span></div>
-                    {% if row.missing and not row.optional %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% elif row.missing %}<span class="muted">Opcional</span>{% else %}<span class="louvor-reuse-status is-ready">Atendida</span>{% endif %}</li>{% endfor %}
+                    {% for row in item.summary %}<li class="louvor-reuse-row"><div><strong>{{ row.function.name }}{% if row.optional %} (opcional){% endif %}</strong><span class="muted">{{ row.team.name }}</span></div>
+                    {% if row.candidate %}<span class="louvor-reuse-status is-ready">{{ row.candidate }}</span>{% elif row.existing %}<span class="muted">Já escalado</span>{% elif row.optional %}<span class="muted">Opcional · sem candidato</span>{% else %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% endif %}</li>{% endfor %}
                 </ul>
-                <h4>Novas escalações sugeridas</h4>
-                <ul class="louvor-hub-list">{% for row in item.rows %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ row.member.team.name }} · {{ row.function.name }}</strong><span>{{ row.member.user.get_full_name|default:row.member.user.username }}</span></div></li>{% empty %}<li class="muted">Nenhuma nova escalação.</li>{% endfor %}</ul>
             {% endif %}
         </section>
         {% endfor %}
         <p class="muted">Escalações existentes serão preservadas. Vagas obrigatórias sem candidato ficam em aberto; o líder pode completá-las manualmente.</p>
-        {% if token %}<form method="post" class="louvor-reuse-confirm">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados. Nada será publicado ou notificado automaticamente.</p><button type="submit" class="action" name="action" value="apply">Aplicar sugestões do rodízio</button></form>{% endif %}
+        {% if token %}<form method="post" class="louvor-reuse-confirm">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados. Nada será publicado ou notificado automaticamente.</p><button type="submit" class="action" name="action" value="apply">Salvar sugestões em rascunho</button></form>{% endif %}
     </section>
     {% endif %}
 </main>

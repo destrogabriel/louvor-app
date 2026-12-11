@@ -1,7 +1,7 @@
 {% extends "painel/base.html" %}
 {% block title %}Limpar rascunhos de teste | Louvor APP{% endblock %}
 {% block content %}
-<main class="container louvor-event-hub louvor-reuse-page"><header class="louvor-hub-header"><div class="louvor-hub-title"><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Limpar rascunhos de teste</h1><p class="muted">Selecione apenas os eventos que você cadastrou para testar. Nenhuma seleção é automática.</p></div><a class="secondary-button" href="{% url 'painel:regular_program' %}">Programação regular</a></header>
+<main class="container louvor-event-hub louvor-reuse-page"><header class="louvor-hub-header"><div class="louvor-hub-title"><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Limpar rascunhos de teste</h1><p class="muted">Selecione apenas os eventos que você cadastrou para testar. Nenhuma seleção é automática.</p></div><a class="secondary-button" href="{% url 'painel:recurring_settings' %}">Eventos recorrentes</a></header>
 {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
 {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
 {% if has_churches %}<section class="louvor-hub-panel"><form method="get" class="management-form">{{ scope.as_p }}<button type="submit" class="secondary-button">Consultar rascunhos</button></form></section>{% endif %}

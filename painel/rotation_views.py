@@ -114,7 +114,7 @@ def rotation_settings(request):
             form.add_error(None, "A configuração mudou. Atualize a página e tente novamente.")
         else:
             messages.success(request, "Rodízio salvo. Nenhum evento foi alterado.")
-            return redirect(reverse("painel:rotation_month") + f"?church={church.pk}&month={timezone.localdate():%Y-%m}")
+            return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={timezone.localdate():%Y-%m}")
     return render(request, "painel/rotation_settings.html", context)
 
 
@@ -218,6 +218,10 @@ def rotation_month(request):
         return render(request, "painel/rotation_month.html", context)
 
     all_events = month_events(rule, month)
+    regular_only = request.GET.get("regular") == "1"
+    context["regular_only"] = regular_only
+    if regular_only:
+        all_events = all_events.exclude(regular_key="")
     # Exclude manual/special formations and incompatible populated events from
     # the selection. Recheck all selected events under locks before applying.
     eligible = []
@@ -228,9 +232,9 @@ def rotation_month(request):
             if request.user.is_superuser or managed.intersection(t.pk for t in event.participating_teams):
                 skipped.append({"event": event, "reason": formation["error"]})
         elif managed.intersection(formation["team_ids"]):
-            if formation["changed"] and not request.user.is_superuser:
+            if formation["changed"] and (regular_only or not request.user.is_superuser):
                 if managed.intersection(t.pk for t in event.participating_teams):
-                    skipped.append({"event": event, "reason": "A formação precisa ser ajustada pelo ADM antes da sugestão."})
+                    skipped.append({"event": event, "reason": "A formação deste culto difere do rodízio. Confira as equipes manualmente."})
             else:
                 eligible.append(event.pk)
     events = all_events.filter(pk__in=eligible)
@@ -250,6 +254,8 @@ def rotation_month(request):
                 return HttpResponseBadRequest("Prévia inválida ou expirada. Gere uma nova sugestão.")
         else:
             return HttpResponseBadRequest("Ação inválida.")
+    if request.method == "GET" and regular_only and request.GET.get("auto") == "1" and 0 < len(eligible) <= MAX_EVENTS:
+        data = {"events": eligible, "include_acoustic": bool(rule.acoustic_id)}
     form = RotationMonthForm(data, events=events, rule=rule,
                              initial={"events": eligible if len(eligible) <= MAX_EVENTS else []})
     context["form"] = form
@@ -261,7 +267,10 @@ def rotation_month(request):
         return render(request, "painel/rotation_month.html", context)
     ids = [e.pk for e in form.cleaned_data["events"]]
     # Avoid combining a nullable join with row locking; use ordered event PKs.
-    selected = list(month_events(rule, month).filter(pk__in=ids).order_by("pk").select_for_update(of=("self",)))
+    selection = all_events.filter(pk__in=ids).order_by("pk")
+    if request.method == "POST":
+        selection = selection.select_for_update(of=("self",))
+    selected = list(selection)
     if len(selected) != len(ids):
         context["error"] = "A programação mudou. Gere uma nova sugestão."
         return render(request, "painel/rotation_month.html", context)
@@ -269,7 +278,7 @@ def rotation_month(request):
         user_ids = TeamMember.objects.filter(team_id__in=rule.team_ids).order_by().values("user_id")
         list(TeamMember.objects.filter(user_id__in=user_ids).order_by("pk").select_for_update(of=("self",)))
         # Refresh the event and M2M snapshots after locking.
-        selected = list(month_events(rule, month).filter(pk__in=ids))
+        selected = list(all_events.filter(pk__in=ids))
         if len(selected) != len(ids):
             context["error"] = "A programação mudou. Gere uma nova sugestão."
             return render(request, "painel/rotation_month.html", context)
@@ -282,6 +291,10 @@ def rotation_month(request):
                               event_formation(rule, event).get("changed") or
                               not managed.intersection(desired_teams(rule, event)) for event in selected):
             raise PermissionDenied
+    if regular_only and any(event_formation(rule, event).get("error") or
+                            event_formation(rule, event).get("changed") for event in selected):
+        context["error"] = "A formação dos cultos mudou. Revise o mês antes de aplicar."
+        return render(request, "painel/rotation_month.html", context)
     result = plan_rotation(rule, selected, include_acoustic=include_acoustic)
     if not request.user.is_superuser:
         for item in result["events"]:
@@ -292,6 +305,11 @@ def rotation_month(request):
         result["missing"] = sum(item["missing"] for item in result["events"])
     current = signature(rule, month, request.user, selected, include_acoustic, result)
     context["result"] = result
+    for item in result["events"]:
+        suggestions = {(r["member"].team_id, r["function"].pk): r["member"].user for r in item["rows"]}
+        for row in item["summary"]:
+            user = suggestions.get((row["team"].pk, row["function"].pk))
+            row["candidate"] = (user.get_full_name() or user.get_username()) if user else ""
     if approved is not None:
         if approved != current:
             context["error"] = "A configuração, programação ou disponibilidade mudou. Revise a nova sugestão."
@@ -320,6 +338,8 @@ def rotation_month(request):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma alteração foi salva. Gere uma nova prévia."
                 return render(request, "painel/rotation_month.html", context)
             messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) e {result['changes']} formação(ões) ajustada(s). Os eventos continuam em rascunho.")
+            if regular_only:
+                return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}&manual=1")
             return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
     if result["additions"] or result["changes"]:
         context["token"] = signing.dumps(current, salt=SALT, compress=True)

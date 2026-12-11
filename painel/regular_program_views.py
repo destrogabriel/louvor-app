@@ -6,6 +6,8 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from datetime import date, datetime, time
+from equipe.permissions import teams_for
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,7 +17,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from escalas.models import Event, EventAssignment, SubstitutionRequest, WeeklyRotation
-from escalas.regular_program import DEFAULTS, SLOTS, monthly_services
+from escalas.regular_program import DEFAULTS, SLOTS, monthly_services, default_program_settings
+from escalas.publication import manageable_events_for
 from igrejas.models import Church
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
@@ -29,6 +32,7 @@ class ProgramForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for key, _, label in SLOTS:
+            self.fields[f"{key}_title"] = forms.CharField(label=f"{label} — nome", max_length=Event._meta.get_field("title").max_length, required=False, initial=label)
             for bound, display in (("start", "início"), ("end", "término")):
                 field = f"{key}_{bound}"
                 self.fields[field] = forms.TimeField(label=f"{label} — {display}",
@@ -39,17 +43,58 @@ class ProgramForm(forms.Form):
 
     def clean(self):
         data = super().clean()
-        for slot, weekday, _ in SLOTS:
+        for slot, weekday, title in SLOTS:
+            data[f"{slot}_title"] = data.get(f"{slot}_title") or title
             start, end = data.get(f"{slot}_start"), data.get(f"{slot}_end")
             if start is not None and end is not None and end <= start:
                 self.add_error(f"{slot}_end", "O término deve ser posterior ao início.")
-            if weekday == 6 and start is not None and data.get("rehearsal_minutes", 0) > start.hour * 60 + start.minute:
+            if weekday == 6 and start is not None and (data.get("rehearsal_minutes") or 0) > start.hour * 60 + start.minute:
                 self.add_error("rehearsal_minutes", "O ensaio precisa começar no mesmo dia do culto.")
         if all(data.get(k) is not None for k in ("ebd_end", "evening_start", "rehearsal_minutes")):
             end, start = data["ebd_end"], data["evening_start"]
             if end.hour*60+end.minute > start.hour*60+start.minute-data["rehearsal_minutes"]:
                 self.add_error("evening_start", "O culto da noite e seu ensaio não podem coincidir com a EBD.")
         return data
+
+
+def stored_program(rule):
+    saved = rule.program_settings if isinstance(rule.program_settings, dict) else {}
+    defaults = default_program_settings()
+    return {**defaults, **{k: v for k, v in saved.items() if k in defaults}}
+
+
+def serialize_program(data):
+    return {k: v.strftime("%H:%M") if isinstance(v, time) else v for k, v in data.items()}
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def recurring_settings(request):
+    if not teams_for(request.user, leaders_only=True).exists() and not request.user.is_superuser:
+        raise PermissionDenied
+    churches = rotation_churches(request.user)
+    first = churches.first()
+    scope = ChurchScope(request.GET or ({"church": first.pk} if first else {}), churches=churches)
+    context = {"scope": scope, "has_churches": first is not None}
+    if first is None or not scope.is_valid():
+        return render(request, "painel/recurring_settings.html", context)
+    church = scope.cleaned_data["church"]
+    rules = WeeklyRotation.objects.filter(church=church)
+    if request.method == "POST":
+        rules = rules.select_for_update(of=("self",))
+    rule = get_object_or_404(rules)
+    if not managed_rotation_ids(request.user, rule):
+        raise PermissionDenied
+    form = ProgramForm(request.POST if request.method == "POST" else None, initial=stored_program(rule))
+    context.update({"rule": rule, "form": form})
+    if request.method == "POST" and form.is_valid():
+        rule.program_settings = serialize_program(form.cleaned_data)
+        rule.save(update_fields=["program_settings"])
+        messages.success(request, "Eventos recorrentes atualizados. Os cultos já criados não foram alterados.")
+        return redirect(reverse("painel:recurring_settings") + f"?church={church.pk}")
+    return render(request, "painel/recurring_settings.html", context)
 
 
 def preview_program(rule, month, settings):
@@ -74,7 +119,7 @@ def preview_program(rule, month, settings):
 
 
 def signature(rule, month, user, form, rows):
-    settings = {k: v if isinstance(v, int) else v.strftime("%H:%M") for k,v in form.cleaned_data.items()}
+    settings = serialize_program(form.cleaned_data)
     return {"rule": rule.pk, "church": rule.church_id, "month": month.isoformat(), "user": user.pk,
             "settings": settings, "rows": [[r["key"], r["title"], r["start"].isoformat(), r["end"].isoformat(),
                 r["rehearsal"].isoformat() if r["rehearsal"] else None, r["communion"], list(r["teams"]),
@@ -88,14 +133,17 @@ def signature(rule, month, user, form, rows):
 def regular_program(request):
     churches = rotation_churches(request.user)
     first = churches.first()
-    if not first and not request.user.is_superuser:
+    if not first and not request.user.is_superuser and not teams_for(request.user, leaders_only=True).exists():
         raise PermissionDenied
     scope = RotationScope(request.GET or ({"church": first.pk, "month": timezone.localdate().strftime("%Y-%m")} if first else {}), churches=churches)
     context = {"scope": scope, "has_churches": first is not None}
     if not first or not scope.is_valid():
         return render(request, "painel/regular_program.html", context)
     church, month = scope.cleaned_data["church"], scope.cleaned_data["month"]
-    rule = get_object_or_404(WeeklyRotation.objects.select_for_update(of=("self",)), church=church)
+    rules = WeeklyRotation.objects.filter(church=church)
+    if request.method == "POST":
+        rules = rules.select_for_update(of=("self",))
+    rule = get_object_or_404(rules)
     if not managed_rotation_ids(request.user, rule):
         raise PermissionDenied
     context.update({"rule": rule, "month": month})
@@ -104,28 +152,45 @@ def regular_program(request):
     except ValidationError:
         context["error"] = "Revise as regras do rodízio: existem equipes ou funções inválidas."
         return render(request, "painel/regular_program.html", context)
-    data = None
+    data = stored_program(rule)
     approved = None
+    action = request.POST.get("action") if request.method == "POST" else None
     if request.method == "POST":
-        if request.POST.get("action") == "preview":
+        if action == "preview":  # compatibility with the earlier batch form
             data = request.POST
-        elif request.POST.get("action") == "apply":
+        elif action in ("apply", "manual", "automatic"):
             try:
                 approved = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=MAX_AGE)
                 if (approved["rule"], approved["church"], approved["month"], approved["user"]) != (rule.pk, church.pk, month.isoformat(), request.user.pk):
                     raise signing.BadSignature
-                data = approved["settings"]
+                if action == "apply":
+                    data = approved["settings"]
             except (signing.BadSignature, KeyError, ValueError, TypeError):
                 return HttpResponseBadRequest("Prévia inválida ou expirada.")
         else:
             return HttpResponseBadRequest("Ação inválida.")
     form = ProgramForm(data)
     context["form"] = form
-    if not form.is_bound or not form.is_valid():
+    if not form.is_valid():
+        context["error"] = "Revise os horários em Eventos recorrentes antes de montar o mês."
         return render(request, "painel/regular_program.html", context)
     rows = preview_program(rule, month, form.cleaned_data)
     current = signature(rule, month, request.user, form, rows)
-    context.update({"rows": rows, "count": sum(not r["existing"] for r in rows)})
+    following = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    month_start, month_end = (timezone.make_aware(datetime.combine(day, time.min)) for day in (month, following))
+    managed_events = manageable_events_for(request.user).filter(
+        team__church=church, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
+        start_at__gte=month_start, start_at__lt=month_end,
+    ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
+    existing_ids = {r["existing"].pk for r in rows if r["existing"]}
+    managed_by_id = {e.pk: e for e in managed_events}
+    for row in rows:
+        event = row["existing"]
+        row["manageable"] = managed_by_id.get(event.pk) if event else None
+        row["registered"] = bool(event and event.regular_key == row["key"])
+        row["cancelled"] = bool(row["registered"] and event.status == Event.Status.CANCELLED)
+    context.update({"rows": rows, "count": sum(not r["existing"] for r in rows),
+                    "other_events": [e for e in managed_by_id.values() if e.pk not in existing_ids]})
     if approved is not None:
         if approved != current:
             context["error"] = "A programação mudou. Revise a nova prévia."
@@ -143,10 +208,16 @@ def regular_program(request):
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível criar a programação. Nenhum evento foi salvo."
                 return render(request, "painel/regular_program.html", context)
-            messages.success(request, f"{context['count']} culto(s) criado(s) em rascunho. Revise as escalas antes de publicar.")
-            return redirect(reverse("painel:rotation_month") + f"?church={church.pk}&month={month:%Y-%m}")
-    if context["count"]:
-        context["token"] = signing.dumps(current, salt=SALT, compress=True)
+            if context["count"]:
+                messages.success(request, f"{context['count']} culto(s) criado(s) em rascunho.")
+            query = f"?church={church.pk}&month={month:%Y-%m}"
+            if action == "manual":
+                return redirect(reverse("painel:regular_program") + query + "&manual=1")
+            if action == "automatic":
+                return redirect(reverse("painel:rotation_month") + query + "&regular=1&auto=1")
+            return redirect(reverse("painel:rotation_month") + query)
+    context["token"] = signing.dumps(current, salt=SALT, compress=True)
+    context["manual"] = request.GET.get("manual") == "1"
     return render(request, "painel/regular_program.html", context)
 
 

@@ -16,6 +16,12 @@ SLOTS = (
 )
 
 
+def default_program_settings():
+    """Serializable defaults; existing churches need no backfill."""
+    return {**{k: v if isinstance(v, int) else v.strftime("%H:%M") for k, v in DEFAULTS.items()},
+            **{f"{slot}_title": title for slot, _, title in SLOTS}}
+
+
 def monthly_services(month, settings, anchor, worship, first_base, second_base):
     day = month.replace(day=1)
     following = date(day.year + (day.month == 12), day.month % 12 + 1, 1)
@@ -27,7 +33,7 @@ def monthly_services(month, settings, anchor, worship, first_base, second_base):
             start = datetime.combine(day, settings[f"{slot}_start"])
             end = datetime.combine(day, settings[f"{slot}_end"])
             rehearsal = start - timedelta(minutes=settings["rehearsal_minutes"]) if weekday == 6 and settings["rehearsal_minutes"] else None
-            yield {"key": f"{day.isoformat()}:{slot}", "title": title,
+            yield {"key": f"{day.isoformat()}:{slot}", "title": settings.get(f"{slot}_title") or title,
                    "start": start, "end": end, "rehearsal": rehearsal,
                    "communion": communion, "teams": regular_teams(day, anchor, worship, first_base, second_base)}
         day += timedelta(days=1)

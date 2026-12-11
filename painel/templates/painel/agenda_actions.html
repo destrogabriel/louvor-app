@@ -1,0 +1,10 @@
+<div class="agenda-header-actions">
+    <a class="action" href="{% url 'painel:event_create' %}">+ Novo evento</a>
+    {% if louvor_can_rotate %}
+    <a class="secondary-button" href="{% url 'painel:regular_program' %}">Montar escala do mês</a>
+    <a class="secondary-button" href="{% url 'painel:recurring_settings' %}">Eventos recorrentes</a>
+    {% else %}
+    <a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montar escala do mês</a>
+    <a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">Eventos recorrentes</a>
+    {% endif %}
+</div>

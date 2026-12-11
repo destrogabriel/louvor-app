@@ -42,6 +42,7 @@ urlpatterns = [
     path("substituicoes/<int:pk>/cancelar/", substitution_views.substitution_cancel, name="substitution_cancel"),
     path("administracao/regras-escala/", rotation_views.rotation_settings, name="rotation_settings"),
     path("agenda/programacao-regular/", regular_program_views.regular_program, name="regular_program"),
+    path("agenda/padroes-recorrentes/", regular_program_views.recurring_settings, name="recurring_settings"),
     path("administracao/limpar-eventos-teste/", regular_program_views.cleanup_test_events, name="cleanup_test_events"),
     path("agenda/rodizio-mensal/", rotation_views.rotation_month, name="rotation_month"),
     path("agenda/escala-mensal/", monthly_roster_views.monthly_roster, name="monthly_roster"),

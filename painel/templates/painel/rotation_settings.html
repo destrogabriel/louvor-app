@@ -4,7 +4,7 @@
 <main class="container louvor-event-hub louvor-reuse-page">
     <header class="louvor-hub-header">
         <div class="louvor-hub-title"><p class="eyebrow">ADMINISTRAÇÃO · ESCALAS</p><h1>Regras de escala</h1><p class="muted">Configure o rodízio semanal da igreja uma vez.</p></div>
-        <a class="secondary-button" href="{% url 'painel:rotation_month' %}">Montar por rodízio</a>
+        <a class="secondary-button" href="{% url 'painel:regular_program' %}">Montar escala do mês</a>
     </header>
     <section class="louvor-hub-panel louvor-reuse-panel">
         {% if has_churches %}<form method="get" class="management-form">{{ scope.as_p }}<button class="secondary-button" type="submit">Selecionar igreja</button></form>

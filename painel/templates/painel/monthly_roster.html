@@ -10,7 +10,7 @@
         </div>
         <a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar aos eventos</a>
     </header>
-    {% if louvor_can_rotate %}<section class="louvor-hub-panel louvor-reuse-panel"><h2>Louvor + base</h2><p class="muted">Monte várias equipes juntas, com rodízio semanal.</p><a class="secondary-button" href="{% url 'painel:rotation_month' %}">Montar por rodízio</a></section>{% endif %}
+    {% if louvor_can_rotate %}<section class="louvor-hub-panel louvor-reuse-panel"><h2>Louvor + base</h2><p class="muted">Use os eventos padrão da igreja para montar a escala mensal.</p><a class="secondary-button" href="{% url 'painel:regular_program' %}">Montar programação padrão</a></section>{% endif %}
     <section class="louvor-hub-panel louvor-reuse-panel">
         <h2>Equipe e período</h2>
         <form method="get" action="{% url 'painel:monthly_roster' %}" class="management-form">

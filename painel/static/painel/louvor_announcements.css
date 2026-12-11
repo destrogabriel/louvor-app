@@ -1,0 +1,14 @@
+.announcement-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+    margin: 1.25rem 0;
+}
+.announcement-preview { white-space: pre-line; overflow-wrap: anywhere; margin-top: .75rem; }
+.announcement-management { margin-top: 1.25rem; }
+.announcement-management details { margin-top: .75rem; }
+.announcement-management summary { cursor: pointer; font-weight: 600; }
+.announcement-management details p { margin-top: .75rem; }
+.announcement-receipts { list-style: none; padding: 0; margin: 0; }
+.announcement-receipts li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .85rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.announcement-receipts li .muted { font-size: .875rem; }

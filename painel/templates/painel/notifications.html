@@ -7,7 +7,7 @@
 <main class="container">
     <p class="eyebrow">MEUS COMPROMISSOS</p>
     <h1>Notificações</h1>
-    <p class="muted">Acompanhe suas escalações, confirmações e mudanças na programação.</p>
+    <p class="muted">Acompanhe suas escalações, comunicados, confirmações e mudanças na programação.</p>
 
     {% if push_enabled %}{% include "painel/push_control.html" %}{% endif %}
 
@@ -27,7 +27,7 @@
         <a href="?filtro=nao-lidas"{% if not show_read %} class="is-current" aria-current="page"{% endif %}>Não lidas ({{ unread_count }})</a>
         <a href="?filtro=lidas"{% if show_read %} class="is-current" aria-current="page"{% endif %}>Lidas</a>
     </nav>
-    {% if not page_obj.paginator.count and not update_page.paginator.count %}
+    {% if not page_obj.paginator.count and not update_page.paginator.count and not announcement_page.paginator.count %}
         <div class="team-card notice-empty">
             {% if show_read %}
                 <h2>Nenhum aviso lido</h2>
@@ -38,6 +38,21 @@
                 <a class="secondary-button" href="?filtro=lidas">Consultar avisos lidos</a>
             {% endif %}
         </div>
+    {% endif %}
+    {% if announcement_page.paginator.count %}
+    <h2 class="section-title">Comunicados do mural</h2>
+    <section class="event-list" aria-label="Comunicados do mural">
+        {% for item in announcement_page %}
+            {% include "painel/announcement_card.html" with item=item only %}
+        {% endfor %}
+    </section>
+    {% if announcement_page.paginator.num_pages > 1 %}
+        <nav class="notice-pagination" aria-label="Páginas de comunicados">
+            {% if announcement_page.has_previous %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;announcements_page={{ announcement_page.previous_page_number }}&amp;page={{ page_obj.number }}&amp;updates_page={{ update_page.number }}">Anterior</a>{% endif %}
+            <span class="muted">Página {{ announcement_page.number }} de {{ announcement_page.paginator.num_pages }}</span>
+            {% if announcement_page.has_next %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;announcements_page={{ announcement_page.next_page_number }}&amp;page={{ page_obj.number }}&amp;updates_page={{ update_page.number }}">Próxima</a>{% endif %}
+        </nav>
+    {% endif %}
     {% endif %}
     {% if update_page.paginator.count %}
     <h2 class="section-title">Alterações na programação</h2>
@@ -63,9 +78,9 @@
     </section>
     {% if update_page.paginator.num_pages > 1 %}
         <nav class="notice-pagination" aria-label="Páginas de alterações">
-            {% if update_page.has_previous %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.previous_page_number }}&amp;page={{ page_obj.number }}">Anterior</a>{% endif %}
+            {% if update_page.has_previous %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.previous_page_number }}&amp;page={{ page_obj.number }}{% if announcement_page.paginator.num_pages > 1 %}&amp;announcements_page={{ announcement_page.number }}{% endif %}">Anterior</a>{% endif %}
             <span class="muted">Página {{ update_page.number }} de {{ update_page.paginator.num_pages }}</span>
-            {% if update_page.has_next %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.next_page_number }}&amp;page={{ page_obj.number }}">Próxima</a>{% endif %}
+            {% if update_page.has_next %}<a class="secondary-button" href="?filtro={{ read_filter }}&amp;updates_page={{ update_page.next_page_number }}&amp;page={{ page_obj.number }}{% if announcement_page.paginator.num_pages > 1 %}&amp;announcements_page={{ announcement_page.number }}{% endif %}">Próxima</a>{% endif %}
         </nav>
     {% endif %}
     {% endif %}
@@ -110,11 +125,11 @@
     {% if page_obj.paginator.num_pages > 1 %}
         <nav class="notice-pagination" aria-label="Páginas de notificações">
             {% if page_obj.has_previous %}
-                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.previous_page_number }}&amp;updates_page={{ update_page.number }}">Anterior</a>
+                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.previous_page_number }}&amp;updates_page={{ update_page.number }}{% if announcement_page.paginator.num_pages > 1 %}&amp;announcements_page={{ announcement_page.number }}{% endif %}">Anterior</a>
             {% endif %}
             <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
             {% if page_obj.has_next %}
-                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.next_page_number }}&amp;updates_page={{ update_page.number }}">Próxima</a>
+                <a class="secondary-button" href="?filtro={{ read_filter }}&amp;page={{ page_obj.next_page_number }}&amp;updates_page={{ update_page.number }}{% if announcement_page.paginator.num_pages > 1 %}&amp;announcements_page={{ announcement_page.number }}{% endif %}">Próxima</a>
             {% endif %}
         </nav>
     {% endif %}

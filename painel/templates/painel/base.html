@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="{% static 'painel/louvor_compact.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_filters.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_profiles.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_announcements.css' %}">
 </head>
 <body>
 
@@ -63,6 +64,11 @@
             <a href="{% url 'painel:notification_list' %}"
                class="{% if current_page == 'notification_list' %}active{% endif %}">
                 Notificações
+            </a>
+
+            <a href="{% url 'painel:announcement_list' %}"
+               class="{% if current_page == 'announcement_list' or current_page == 'announcement_create' or current_page == 'announcement_detail' %}active{% endif %}">
+                Mural de avisos
             </a>
 
             <a href="{% url 'painel:availability_list' %}"

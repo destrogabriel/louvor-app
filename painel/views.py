@@ -11,6 +11,7 @@ from escalas.models import Event, EventAssignment
 from escalas.publication import visible_events_for, own_future_assignments
 
 from .forms import TeamForm
+from notificacoes.announcements import announcement_teams, visible_announcements, with_read_state
 
 
 @login_required
@@ -58,6 +59,9 @@ def dashboard(request):
 
     context = {
         "total_teams": teams.count(),
+        "can_publish_announcements": announcement_teams(request.user, leaders_only=True).exists(),
+        "dashboard_announcements": with_read_state(visible_announcements(request.user), request.user)
+            .select_related("church", "team")[:3],
         "show_whatsapp_reminder": not request.user.is_superuser and not MemberContact.objects.filter(user=request.user).exists(),
         "total_events": stats["total_events"],
         "pending": stats["pending"],

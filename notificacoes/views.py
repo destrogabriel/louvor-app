@@ -11,6 +11,7 @@ from escalas.models import EventAssignment
 from escalas.publication import own_future_assignments, visible_events_for
 
 from .models import AssignmentNoticeRead, EventUpdateNotice
+from .announcements import visible_announcements, with_read_state, unread_announcements
 from .push_config import push_enabled, public_key
 
 
@@ -30,6 +31,7 @@ def unread_total(user):
     return (
         visible_assignments(user).filter(notice_read__isnull=True).count()
         + visible_updates(user).filter(read_at__isnull=True).count()
+        + unread_announcements(user).count()
     )
 
 
@@ -58,7 +60,12 @@ def notification_list(request):
 
     page_obj = Paginator(notices, 20).get_page(request.GET.get("page"))
     updates = visible_updates(request.user).select_related("event__team")
-    unread_count = stats["unread"] + updates.filter(read_at__isnull=True).count()
+    announcements = with_read_state(visible_announcements(request.user), request.user).select_related("church", "team")
+    unread_count = (stats["unread"] + updates.filter(read_at__isnull=True).count()
+                    + announcements.filter(announcement_seen=False).count())
+    announcement_page = Paginator(announcements.filter(announcement_seen=show_read), 20).get_page(
+        request.GET.get("announcements_page")
+    )
     update_page = Paginator(updates.filter(read_at__isnull=not show_read), 20).get_page(
         request.GET.get("updates_page")
     )
@@ -71,6 +78,7 @@ def notification_list(request):
         "show_read": show_read,
         "unread_count": unread_count,
         "update_page": update_page,
+        "announcement_page": announcement_page,
         "pending_count": stats["pending"],
         "push_enabled": push_enabled(),
         "push_public_key": public_key() if push_enabled() else "",

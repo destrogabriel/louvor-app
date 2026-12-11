@@ -35,6 +35,20 @@
         <a class="secondary-button" href="{% url 'painel:substitution_list' %}">Analisar solicitações</a>
     </section>
     {% endif %}
+    {% if louvor_has_active_team %}
+    <section aria-label="Mural de avisos">
+        <h2 class="section-title">Mural de avisos</h2>
+        <div class="event-list">
+            {% for item in dashboard_announcements %}
+            {% include "painel/announcement_card.html" with item=item only %}
+            {% empty %}<p class="muted">Nenhum comunicado publicado no momento.</p>{% endfor %}
+        </div>
+        <div class="notice-actions">
+            <a class="secondary-button" href="{% url 'painel:announcement_list' %}">Ver mural completo</a>
+            {% if can_publish_announcements %}<a class="secondary-button" href="{% url 'painel:announcement_create' %}">Novo comunicado</a>{% endif %}
+        </div>
+    </section>
+    {% endif %}
     <section class="stats">
 
         <div class="stat-card">

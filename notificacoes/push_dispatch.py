@@ -11,6 +11,7 @@ from escalas.publication import own_future_assignments
 from .models import EventUpdateNotice, PushDelivery, PushSubscription
 from .push_config import config, decode_key, public_key, push_enabled, validate_endpoint
 from .views import visible_updates
+from .announcements import unread_announcements
 
 
 class PushFailure(Exception):
@@ -71,6 +72,8 @@ def pending_keys(subscription, now):
     # Include currently unread, upcoming assignments, even when a draft was created earlier.
     notices = {f"a:{pk}" for pk in assignments.filter(notice_read__isnull=True).values_list("pk", flat=True)}
     notices.update(f"n:{pk}" for pk in updates.values_list("pk", flat=True))
+    bulletins = unread_announcements(user).filter(created_at__gte=subscription.created_at)
+    notices.update(f"b:{pk}" for pk in bulletins.values_list("pk", flat=True))
     reminders = {f"r:{event_id}:{int(start.timestamp())}"
                  for event_id, start in assignments.filter(event__start_at__lte=now+timedelta(hours=24))
                  .order_by().values_list("event_id", "event__start_at").distinct()}
@@ -103,13 +106,18 @@ def dispatch_device(pk, *, test=False):
             # A single category gets a useful, privacy-preserving title. Mixed
             # categories are grouped into one generic notification per device.
             categories = set()
+            if any(key.startswith("b:") for key in notices):
+                categories.add("announcement")
             if any(key.startswith("a:") for key in notices):
                 categories.add("assignment")
             update_ids = [int(key[2:]) for key in notices if key.startswith("n:")]
             if update_ids:
                 categories.update(visible_updates(sub.user).filter(pk__in=update_ids)
                                   .order_by().values_list("kind", flat=True).distinct())
-            if categories == {"assignment"}:
+            if categories == {"announcement"}:
+                title = "Novo comunicado"
+                message = "Há um novo comunicado no mural do Louvor APP."
+            elif categories == {"assignment"}:
                 title = "Nova escala"
                 message = "Você tem uma nova escalação. Confira sua programação."
             elif categories == {EventUpdateNotice.Kind.REPERTOIRE}:

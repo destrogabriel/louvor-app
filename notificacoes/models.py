@@ -76,3 +76,49 @@ class PushCronState(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, serialize=False)
     lease_until = models.DateTimeField(null=True, blank=True)
     last_device_id = models.PositiveBigIntegerField(default=0)
+
+
+class Announcement(models.Model):
+    """Published bulletin. Content and audience are immutable in the app UI."""
+    church = models.ForeignKey("igrejas.Church", on_delete=models.PROTECT,
+                               related_name="announcements")
+    team = models.ForeignKey("equipe.Team", on_delete=models.PROTECT,
+                             related_name="announcements", null=True, blank=True)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                               related_name="authored_announcements", null=True, blank=True)
+    title = models.CharField("Título", max_length=120)
+    body = models.TextField("Comunicado", max_length=4000)
+    pinned = models.BooleanField("Fixado", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-pinned", "-created_at", "-pk"]
+        indexes = [models.Index(fields=["church", "archived_at", "-created_at"],
+                                name="announcement_scope_idx")]
+        verbose_name = "Comunicado"
+        verbose_name_plural = "Comunicados"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        super().clean()
+        if self.team_id and self.church_id and self.team.church_id != self.church_id:
+            raise ValidationError({"team": "A equipe deve pertencer à igreja do comunicado."})
+
+    def __str__(self):
+        return self.title
+
+
+class AnnouncementRead(models.Model):
+    """One explicit reading confirmation per person, not per membership/device."""
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE,
+                                     related_name="read_receipts")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="announcement_reads")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["announcement", "user"],
+                                               name="unique_announcement_read")]
+        verbose_name = "Leitura de comunicado"
+        verbose_name_plural = "Leituras de comunicados"

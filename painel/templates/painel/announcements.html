@@ -1,0 +1,27 @@
+{% extends "painel/base.html" %}
+{% block title %}Mural de avisos | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">COMUNICAÇÃO DO MINISTÉRIO</p>
+    <h1>Mural de avisos</h1>
+    <p class="muted">Comunicados da igreja e das suas equipes em um só lugar.</p>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+    {% if can_publish %}
+    <div class="notice-actions">
+        <a class="action" href="{% url 'painel:announcement_create' %}">Novo comunicado</a>
+    </div>
+    <nav class="louvor-agenda-tabs" aria-label="Filtrar comunicados">
+        <a href="{% url 'painel:announcement_list' %}"{% if not archived %} class="is-current" aria-current="page"{% endif %}>Publicados</a>
+        <a href="?filtro=arquivados"{% if archived %} class="is-current" aria-current="page"{% endif %}>Arquivados</a>
+    </nav>
+    {% endif %}
+    <section class="event-list" aria-label="Comunicados">
+        {% for item in page_obj %}
+        {% include "painel/announcement_card.html" with item=item only %}
+        {% empty %}
+        <div class="team-card notice-empty"><h2>Nenhum comunicado {% if archived %}arquivado{% else %}publicado{% endif %}</h2><p class="muted">Os comunicados disponíveis para você aparecerão aqui.</p></div>
+        {% endfor %}
+    </section>
+    {% include "painel/list_pagination.html" %}
+</main>
+{% endblock %}

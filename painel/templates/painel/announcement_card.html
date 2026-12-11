@@ -1,0 +1,15 @@
+<article class="notice-card{% if not item.announcement_seen and not item.archived_at %} notice-unread{% endif %}">
+    <div class="notice-heading">
+        <div>
+            <p class="eyebrow">{% if item.pinned %}FIXADO · {% endif %}{% if item.team %}{{ item.team.name }}{% else %}TODA A IGREJA{% endif %}</p>
+            <h2><a href="{% url 'painel:announcement_detail' item.pk %}">{{ item.title }}</a></h2>
+        </div>
+        {% if item.archived_at %}<span class="muted">Arquivado</span>{% elif not item.announcement_seen %}<span class="notice-new">Não lido</span>{% endif %}
+    </div>
+    <p class="muted">{{ item.church.name }} · {{ item.created_at|date:"d/m/Y H:i" }}</p>
+    <p class="announcement-preview">{{ item.body|truncatechars:220 }}</p>
+    <div class="notice-actions">
+        <a class="secondary-button" href="{% url 'painel:announcement_detail' item.pk %}">Ver comunicado</a>
+        {% if item.announcement_seen and not item.archived_at %}<span class="muted">Leitura confirmada</span>{% endif %}
+    </div>
+</article>

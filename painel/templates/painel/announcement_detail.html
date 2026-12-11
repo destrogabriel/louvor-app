@@ -1,0 +1,52 @@
+{% extends "painel/base.html" %}
+{% block title %}{{ item.title }} | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MURAL DE AVISOS</p>
+    <div class="notice-actions"><a class="secondary-button" href="{% url 'painel:announcement_list' %}{% if item.archived_at %}?filtro=arquivados{% endif %}">Voltar ao mural</a></div>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+    <article class="notice-card{% if not item.announcement_seen and not item.archived_at %} notice-unread{% endif %}">
+        <p class="eyebrow">{% if item.pinned %}FIXADO · {% endif %}{% if item.team %}{{ item.team.name }}{% else %}TODA A IGREJA{% endif %}</p>
+        <h1>{{ item.title }}</h1>
+        <p class="muted">{{ item.church.name }} · {{ item.created_at|date:"d/m/Y H:i" }}{% if item.author %} · {{ item.author.get_full_name|default:item.author.username }}{% endif %}</p>
+        {% if item.archived_at %}<p class="muted">Arquivado em {{ item.archived_at|date:"d/m/Y H:i" }}</p>{% endif %}
+        <div class="announcement-body">{{ item.body }}</div>
+        {% if not item.archived_at %}
+            {% if item.announcement_seen %}<p class="notice-new">Leitura confirmada</p>
+            {% else %}
+                <form method="post" class="notice-actions" action="{% url 'painel:announcement_read' item.pk %}">
+                    {% csrf_token %}<button class="action" type="submit">Confirmar leitura</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </article>
+    {% if can_manage %}
+    {% if not item.archived_at %}
+    <section class="team-card announcement-management">
+        <h2>Gerenciar comunicado</h2>
+        <div class="notice-actions">
+            <form method="post" action="{% url 'painel:announcement_manage' item.pk %}">{% csrf_token %}
+                <button class="secondary-button" type="submit" name="action" value="{% if item.pinned %}unpin{% else %}pin{% endif %}">{% if item.pinned %}Desafixar{% else %}Fixar no mural{% endif %}</button>
+            </form>
+        </div>
+        <details>
+            <summary>Arquivar comunicado</summary>
+            <p class="muted">O aviso deixará de aparecer para os integrantes. O histórico de confirmações será preservado. Esta ação não pode ser desfeita pelo mural.</p>
+            <form method="post" action="{% url 'painel:announcement_manage' item.pk %}" class="notice-actions">{% csrf_token %}<button class="danger-button" type="submit" name="action" value="archive">Confirmar arquivamento</button></form>
+        </details>
+    </section>
+    {% endif %}
+    <section class="team-card announcement-management" aria-label="Confirmações de leitura">
+        <h2>Confirmações de leitura</h2>
+        <p><strong>{{ read_count }} de {{ recipient_count }}</strong> integrantes atuais confirmaram a leitura.</p>
+        <p class="muted">A lista considera os integrantes ativos de hoje, sem duplicar pessoas que participam de mais de uma equipe. Contas sem vínculo não entram no total.</p>
+        <ul class="announcement-receipts">
+            {% for recipient in recipient_page %}
+            <li><span>{{ recipient.get_full_name|default:recipient.username }}</span>{% if recipient.announcement_read_at %}<span class="muted">Confirmada · {{ recipient.announcement_read_at|date:"d/m/Y H:i" }}</span>{% else %}<span class="muted">Pendente</span>{% endif %}</li>
+            {% empty %}<li class="muted">Nenhum integrante ativo no público deste comunicado.</li>{% endfor %}
+        </ul>
+        {% include "painel/list_pagination.html" with page_obj=recipient_page pagination_query="" only %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

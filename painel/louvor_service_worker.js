@@ -5,7 +5,7 @@ self.addEventListener("activate", event => event.waitUntil(self.clients.claim())
 
 const publicNavigation = new Set([
     "/", "/login/", "/agenda/", "/agenda/calendario/", "/minhas-escalas/",
-    "/notificacoes/", "/musicas/", "/minha-disponibilidade/", "/minha-conta/",
+    "/notificacoes/", "/mural/", "/musicas/", "/minha-disponibilidade/", "/minha-conta/",
     "/equipes/", "/integrantes/", "/igrejas/", "/funcoes/"
 ]);
 const offlinePage = `<!doctype html>
@@ -33,7 +33,7 @@ self.addEventListener("push", event => {
     try { payload = event.data ? event.data.json() : {}; } catch (_) {}
     if (!payload || typeof payload !== "object") payload = {};
     const body = typeof payload.body === "string" ? payload.body.slice(0, 240) : "Você tem novos avisos no Louvor APP.";
-    const titles = new Set(["Notificações ativadas", "Novos avisos e lembrete", "Lembrete de compromisso", "Novos avisos", "Nova notificação", "Nova escala", "Repertório atualizado", "Programação alterada", "Escala alterada"]);
+    const titles = new Set(["Notificações ativadas", "Novos avisos e lembrete", "Lembrete de compromisso", "Novos avisos", "Nova notificação", "Nova escala", "Repertório atualizado", "Programação alterada", "Escala alterada", "Substituição de escala", "Novo comunicado"]);
     const title = titles.has(payload.title) ? payload.title : (payload.kind === "test" ? "Notificações ativadas" : "Nova notificação");
     event.waitUntil(self.registration.showNotification(title, {
         body, tag: payload.kind === "test" ? "louvor-test" : "louvor-updates",

@@ -1,0 +1,18 @@
+{% extends "painel/base.html" %}
+{% block title %}Novo comunicado | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MURAL DE AVISOS</p>
+    <h1>Novo comunicado</h1>
+    <p class="muted">Selecione quem deve receber o aviso. A publicação ficará disponível imediatamente no mural e na central de notificações.</p>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <p class="muted">Confira o conteúdo e os destinatários antes de publicar. Para preservar as confirmações de leitura, o texto não poderá ser alterado depois. Se precisar corrigir um comunicado, arquive-o e publique outro.</p>
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url 'painel:announcement_list' %}">Cancelar</a>
+            <button type="submit" class="action">Publicar comunicado</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

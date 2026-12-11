@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const {selectedUpdates} = require('../painel/static/painel/louvor_youtube_import.js');
+const metadata = {title: 'Título do vídeo', channel: 'Canal de teste'};
+const blank = {title: '', artist: ''};
+assert.deepEqual(selectedUpdates(metadata, blank, {title:true, channel:false}), {title: metadata.title});
+assert.deepEqual(selectedUpdates(metadata, blank, {title:false, channel:true}), {artist: metadata.channel});
+assert.deepEqual(selectedUpdates(metadata, {title:'Original',artist:'Artista'}, {title:false,channel:false}), {});
+assert.deepEqual(selectedUpdates(metadata, {title:'Original',artist:'Artista'}, {title:true,channel:true}), {title:metadata.title,artist:metadata.channel});
+assert.deepEqual(selectedUpdates(metadata, {title:metadata.title,artist:metadata.channel}, {title:true,channel:true}), {});
+assert.deepEqual(selectedUpdates({title:'Título',channel:''}, blank, {title:true,channel:true}), {title:'Título'});
+console.log('6 YouTube import assertions passed.');

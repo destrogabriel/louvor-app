@@ -6,7 +6,7 @@
         "/": ["home", "violet"], "/dashboard/": ["home", "violet"],
         "/agenda/": ["calendar", "blue"], "/agenda/calendario/": ["calendar", "blue"], "/minhas-escalas/": ["check", "green"],
         "/minha-disponibilidade/": ["availability", "amber"],
-        "/notificacoes/": ["bell", "pink"], "/mural/": ["mail", "amber"], "/musicas/": ["music", "violet"],
+        "/gestao/substituicoes/": ["check", "violet"], "/notificacoes/": ["bell", "pink"], "/mural/": ["mail", "amber"], "/musicas/": ["music", "violet"],
         "/equipes/": ["users", "cyan"], "/integrantes/": ["users", "green"],
         "/ministerio/integrantes/": ["users", "green"],
         "/igrejas/": ["church", "blue"], "/funcoes/": ["function", "amber"],

@@ -1,5 +1,6 @@
 {% extends "painel/base.html" %}
 
+{% load music_references %}
 {% block title %}Repertório | Louvor APP{% endblock %}
 
 {% block content %}
@@ -53,23 +54,26 @@
                     <p class="muted louvor-song-notes">{{ song.notes|linebreaksbr }}</p>
                 {% endif %}
 
-                {% if song.youtube_url or song.chord_url or song.team_id in managed_ids %}
-                    <div class="team-footer louvor-song-footer">
-                        {% if song.youtube_url or song.chord_url %}
-                            <div class="song-links">
-                                {% if song.youtube_url %}
-                                    <a class="youtube-link" href="{{ song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
-                                {% endif %}
-                                {% if song.chord_url %}
-                                    <a class="secondary-button" href="{{ song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
-                                {% endif %}
-                            </div>
+                {% music_references song as refs %}
+                {% with video_url=song.youtube_url|safe_reference_url chord_url=song.chord_url|safe_reference_url %}
+                <div class="team-footer louvor-song-footer">
+                    <div class="song-links">
+                        {% if video_url %}
+                            <a class="youtube-link" href="{{ video_url }}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>
+                        {% else %}
+                            <a class="youtube-link" href="{{ refs.video }}" target="_blank" rel="noopener noreferrer">Buscar no YouTube</a>
                         {% endif %}
-                        {% if song.team_id in managed_ids %}
-                            <a class="secondary-button louvor-song-edit" href="{% url 'painel:song_edit' song.pk %}">Editar</a>
+                        {% if chord_url %}
+                            <a class="secondary-button" href="{{ chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
+                        {% elif not song.chord_text %}
+                            <a class="secondary-button" href="{{ refs.chord }}" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>
                         {% endif %}
                     </div>
-                {% endif %}
+                    {% if song.team_id in managed_ids %}
+                        <a class="secondary-button louvor-song-edit" href="{% url 'painel:song_edit' song.pk %}">Editar</a>
+                    {% endif %}
+                </div>
+                {% endwith %}
                 {% if song.is_active and song.team.church_id in managed_church_ids %}
                     <div class="member-actions">
                         <a class="action" href="{% url 'painel:repertoire_add_from_library' song.pk %}">

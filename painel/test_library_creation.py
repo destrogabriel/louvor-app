@@ -86,3 +86,57 @@ class LibraryCreationTests(TestCase):
         for team in (self.foreign_team, self.vocal):
             self.assertEqual(self.client.post(self.create_url(team), self.song_data()).status_code, 404)
         self.assertFalse(Song.objects.exists())
+
+    def test_leader_can_save_internal_chord_in_its_own_key(self):
+        self.client.force_login(self.leader)
+        data = dict(self.song_data(), chord_key="Bb", chord_text="[Bb] [F/A] [Gm7]")
+        response = self.client.post(self.create_url(self.base_x), data)
+        self.assertRedirects(response, self.library_url, fetch_redirect_response=False)
+        song = Song.objects.get(title=data["title"])
+        self.assertEqual(song.chord_key, "Bb")
+        self.assertEqual(song.chord_text, data["chord_text"])
+        self.assertEqual(song.original_key, "D")
+
+    def test_internal_chord_requires_explicit_key(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_text="[C]"))
+        self.assertContains(response, "Informe o tom em que a cifra está escrita.")
+        self.assertFalse(Song.objects.exists())
+
+    def test_invalid_chord_key_is_rejected(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_key="H", chord_text="[C]"))
+        self.assertContains(response, "Informe um tom válido")
+        self.assertFalse(Song.objects.exists())
+
+    def test_chord_text_has_server_side_length_limit(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_key="C", chord_text="x" * 20001))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("chord_text", response.context["form"].errors)
+        self.assertFalse(Song.objects.exists())
+
+    def test_member_cannot_submit_internal_chord(self):
+        self.client.force_login(self.member)
+        response = self.client.post(self.create_url(self.vocal), dict(self.song_data(), chord_key="C", chord_text="[C]"))
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Song.objects.exists())
+
+    def test_song_form_offers_user_initiated_reference_searches(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.create_url(self.base_x))
+        self.assertContains(response, "data-reference-search")
+        self.assertContains(response, "Buscar no Cifra Club")
+        self.assertContains(response, "Buscar no YouTube")
+        self.assertContains(response, "Buscar videoaula")
+        self.assertFalse(Song.objects.exists())
+
+    def test_library_links_use_safe_urls_and_search_fallbacks(self):
+        from .music_references import reference_links
+        song = Song.objects.create(team=self.base_x, title="Busca teste", artist="Artista teste", youtube_url="javascript:alert(1)")
+        self.client.force_login(self.member)
+        response = self.client.get(self.library_url)
+        refs = reference_links(song.title, song.artist)
+        self.assertContains(response, refs["chord"])
+        self.assertContains(response, refs["video"])
+        self.assertNotContains(response, 'href="javascript:')

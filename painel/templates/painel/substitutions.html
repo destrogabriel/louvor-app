@@ -1,10 +1,10 @@
 {% extends "painel/base.html" %}
 {% block title %}Substituições | Louvor APP{% endblock %}
 {% block content %}
-<main class="container">
-    <p class="eyebrow">ESCALAS / SUBSTITUIÇÕES</p>
-    <h1>Solicitações de substituição</h1>
-    <p class="muted">Acompanhe seus pedidos e, se for líder, analise os pedidos das suas equipes.</p>
+<main class="container louvor-substitutions">
+    <p class="eyebrow">{% if management %}GESTÃO / SUBSTITUIÇÕES{% else %}MINHAS ESCALAS{% endif %}</p>
+    <h1>{% if management %}Gerenciar substituições{% else %}Minhas substituições{% endif %}</h1>
+    <p class="muted">{% if management %}Analise os pedidos das equipes sob sua gestão.{% else %}Acompanhe os seus pedidos de substituição.{% endif %}</p>
     {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     <nav class="louvor-agenda-tabs" aria-label="Filtrar solicitações">
         <a href="?filtro=pendentes"{% if pending_only %} class="is-current" aria-current="page"{% endif %}>Em aberto</a>
@@ -21,14 +21,16 @@
             {% if item.reason %}<p>{{ item.reason }}</p>{% endif %}
             {% if item.replacement %}<p>Substituto: {{ item.replacement.get_full_name|default:"Integrante" }}</p>{% endif %}
             <p class="muted">Solicitada em {{ item.created_at|date:"d/m/Y H:i" }}{% if item.resolved_at %} · Resolvida em {{ item.resolved_at|date:"d/m/Y H:i" }}{% endif %}</p>
+            {% if item.can_review or item.can_cancel %}<div class="louvor-card-actions">
             {% if item.can_review %}<a class="action" href="{% url 'painel:substitution_review' item.pk %}">Analisar solicitação</a>{% endif %}
             {% if item.can_cancel %}
-                <form method="post" action="{% url 'painel:substitution_cancel' item.pk %}">{% csrf_token %}<button type="submit" class="secondary-button">Cancelar solicitação</button></form>
+                <form method="post" action="{% url 'painel:substitution_cancel' item.pk %}">{% csrf_token %}<button type="submit" class="danger-button">Cancelar solicitação</button></form>
             {% endif %}
+            </div>{% endif %}
         </article>
         {% empty %}<div class="team-card"><h2>Nenhuma solicitação {% if pending_only %}em aberto{% else %}no histórico{% endif %}</h2></div>{% endfor %}
     </section>
     {% include "painel/list_pagination.html" %}
-    <p><a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar para minhas escalas</a></p>
+    <div class="louvor-card-actions louvor-page-actions">{% if management %}<a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar à gestão de eventos</a>{% else %}<a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar para minhas escalas</a>{% endif %}</div>
 </main>
 {% endblock %}

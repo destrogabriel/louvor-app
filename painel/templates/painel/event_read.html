@@ -41,7 +41,7 @@
                     </li>
                 {% endfor %}
             </ol>
-            <a class="louvor-event-button louvor-event-full-repertoire" href="{% url 'painel:repertoire' event.pk %}">Acessar repertório completo</a>
+            <div class="louvor-card-actions"><a class="action" href="{% url 'painel:musician_mode' event.pk %}">Abrir modo músico</a><a class="secondary-button" href="{% url 'painel:repertoire' event.pk %}">Acessar repertório completo</a></div>
         {% else %}
             <p class="louvor-event-empty louvor-event-empty-panel">Repertório em preparação.</p>
         {% endif %}

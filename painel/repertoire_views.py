@@ -2,10 +2,16 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
-from django.http import HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.utils import timezone
+from django.utils.text import slugify
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from django.views.decorators.cache import never_cache
+from pathlib import Path
+from hashlib import sha256
+from base64 import b64encode
+from django.template.loader import render_to_string
 
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
@@ -15,6 +21,7 @@ from musicas.models import EventSong
 from notificacoes.services import notify_repertoire
 
 from .event_reuse import can_reuse
+from .music_references import safe_music_url
 from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
 
 
@@ -37,6 +44,73 @@ def event_items(event):
     return EventSong.objects.filter(
         event=event, song__team__church_id=event.team.church_id
     ).select_related("song__team").order_by("position", "pk")
+
+
+def musician_items(event):
+    items = list(event_items(event))
+    for item in items:
+        item.performance_key = item.execution_key or item.song.original_key
+        item.safe_chord_url = safe_music_url(item.song.chord_url)
+        item.safe_audio_url = safe_music_url(item.song.youtube_url)
+    return items
+
+
+def can_export_repertoire(event):
+    # Deliberately exclude drafts and cancelled events, even for leaders.
+    return event.is_published and event.status == Event.Status.SCHEDULED
+
+
+@never_cache
+@login_required
+@require_safe
+def musician_mode(request, event_pk):
+    event = get_event(request, event_pk)
+    return render(request, "painel/musician_mode.html", {
+        "event": event, "items": musician_items(event),
+        "can_export_offline": can_export_repertoire(event),
+    })
+
+
+def offline_assets():
+    # Only fixed, first-party code is inserted unescaped into the offline HTML.
+    root = Path(__file__).resolve().parent / "static" / "painel"
+    css = (root / "louvor_musician.css").read_text(encoding="utf-8")
+    scripts = [(root / name).read_text(encoding="utf-8") for name in (
+        "louvor_musician.js", "louvor_music_tools.js",
+    )]
+    if "</style" in css.lower() or any("</script" in script.lower() for script in scripts):
+        raise ValueError("Invalid inline stage assets")
+    hashes = " ".join("'sha256-" + b64encode(sha256(script.encode("utf-8")).digest()).decode("ascii") + "'" for script in scripts)
+    policy = ("default-src 'none'; script-src " + hashes +
+              "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'")
+    return css, scripts, policy
+
+
+@never_cache
+@login_required
+@require_safe
+def musician_offline(request, event_pk):
+    # Explicit file export; never cache private pages in the PWA service worker.
+    event = get_event(request, event_pk)
+    if not can_export_repertoire(event):
+        raise Http404
+    items = musician_items(event)
+    if not items:
+        raise Http404
+    css, scripts, policy = offline_assets()
+    html = render_to_string("painel/musician_mode.html", {
+        "event": event, "items": items, "offline": True,
+        "exported_at": timezone.now(), "offline_css": css,
+        "offline_scripts": scripts, "offline_csp": policy,
+    })
+    response = HttpResponse(html, content_type="text/html; charset=utf-8")
+    date = timezone.localtime(event.start_at).strftime("%Y%m%d")
+    name = slugify(event.title)[:60] or "repertorio"
+    response["Content-Disposition"] = f'attachment; filename="louvor-{date}-{name}-{event.pk}.html"'
+    response["Content-Security-Policy"] = policy
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def next_position(event):

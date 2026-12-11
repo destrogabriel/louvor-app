@@ -1,0 +1,34 @@
+/* Scoped spacing: no touching or overlapping buttons in the substitution flow. */
+.app-content .louvor-card-actions {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; min-width: 0;
+    margin-block: 16px 0;
+}
+.app-content .louvor-card-actions > form { margin: 0; padding: 0; min-width: 0; }
+.app-content .louvor-card-actions > :is(a,button),
+.app-content .louvor-card-actions > form > button {
+    box-sizing: border-box; margin: 0; min-height: 44px; max-width: 100%;
+    white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.app-content .louvor-page-actions { margin-top: 20px; }
+.app-content .louvor-substitutions .my-assignment-card { min-width: 0; }
+.app-content .louvor-home-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 24px 0 12px; }
+.app-content .louvor-home-heading .section-title { margin: 0; font-size: 1.15rem; }
+.app-content .louvor-home-heading > a { font-size: .875rem; text-decoration: underline; }
+.app-content .louvor-home-pending, .app-content .louvor-home-notice {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 16px; margin-block: 16px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px; min-width: 0;
+}
+.app-content .louvor-home-pending p { margin: 4px 0 0; }
+.app-content .louvor-home-notice { color: inherit; text-decoration: none; margin-top: 0; }
+.app-content .louvor-home-notice > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app-content .louvor-home-notice strong { display: block; margin-top: 4px; }
+.app-content .louvor-home-notice .muted { font-size: .8rem; }
+.app-content .louvor-home .event-card h3 a { color: inherit; }
+@media (max-width: 767px) {
+    html .app-content .louvor-card-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    html .app-content .louvor-card-actions > :is(a,button),
+    html .app-content .louvor-card-actions > form > button { width: 100%; min-height: 44px; }
+    .app-content .louvor-home-pending { align-items: stretch; }
+    .app-content .louvor-home-pending > a { width: 100%; }
+}

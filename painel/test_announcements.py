@@ -106,12 +106,21 @@ class AnnouncementTests(TestCase):
         other = self.notice(team=self.other_team, title="Segredo equipe B")
         foreign = self.notice(team=self.foreign_team, title="Segredo igreja B")
         self.client.force_login(self.member)
-        for name in ("announcement_list", "dashboard", "notification_list"):
+        for name in ("announcement_list", "notification_list"):
             response = self.client.get(self.url(name))
             self.assertContains(response, own.title)
             self.assertContains(response, church.title)
             self.assertNotContains(response, other.title)
             self.assertNotContains(response, foreign.title)
+
+        # The home page intentionally previews only the highest-priority notice.
+        dashboard = self.client.get(self.url("dashboard"))
+        self.assertEqual([item.pk for item in dashboard.context["dashboard_announcements"]], [church.pk])
+        self.assertContains(dashboard, church.title)
+        self.assertNotContains(dashboard, own.title)
+        self.assertNotContains(dashboard, other.title)
+        self.assertNotContains(dashboard, foreign.title)
+        self.assertContains(dashboard, f'href="{self.url("announcement_list")}"')
         self.assertEqual(self.client.get(self.url("announcement_detail", other.pk)).status_code, 404)
         self.assertEqual(self.client.get(self.url("announcement_detail", foreign.pk)).status_code, 404)
 
@@ -143,7 +152,7 @@ class AnnouncementTests(TestCase):
         self.assertEqual(listing.context["page_obj"][0].pk, pinned.pk)
         dashboard = self.client.get(self.url("dashboard"))
         items = list(dashboard.context["dashboard_announcements"])
-        self.assertEqual(len(items), 3)
+        self.assertEqual(len(items), 1)
         self.assertEqual(items[0].pk, pinned.pk)
 
     def test_confirmation_explicit_idempotent_and_per_user(self):

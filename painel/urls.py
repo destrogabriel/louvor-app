@@ -34,6 +34,7 @@ urlpatterns = [
     path("mural/<int:pk>/ler/", announcement_views.announcement_read, name="announcement_read"),
     path("mural/<int:pk>/gerenciar/", announcement_views.announcement_manage, name="announcement_manage"),
     path("substituicoes/", substitution_views.substitution_list, name="substitution_list"),
+    path("gestao/substituicoes/", substitution_views.substitution_list, {"management": True}, name="substitution_manage"),
     path("escalas/<int:pk>/substituir/", substitution_views.substitution_create, name="substitution_create"),
     path("substituicoes/<int:pk>/analisar/", substitution_views.substitution_review, name="substitution_review"),
     path("substituicoes/<int:pk>/cancelar/", substitution_views.substitution_cancel, name="substitution_cancel"),
@@ -195,6 +196,9 @@ urlpatterns = [
         availability_views.availability_remove,
         name="availability_remove"
     ),
+
+    path("agenda/<int:event_pk>/modo-musico/", repertoire_views.musician_mode, name="musician_mode"),
+    path("agenda/<int:event_pk>/modo-musico/offline/", repertoire_views.musician_offline, name="musician_offline"),
 
     path(
         "agenda/<int:event_pk>/repertorio/",

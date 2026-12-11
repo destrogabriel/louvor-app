@@ -40,7 +40,7 @@ def dashboard(request):
 
     upcoming_events = list(
         events.select_related("team").prefetch_related("additional_teams")
-        .order_by("start_at", "pk")[:5]
+        .order_by("start_at", "pk")[:3]
     )
 
     # Exibe o próximo culto publicado da igreja, mesmo sem escala pessoal.
@@ -61,7 +61,7 @@ def dashboard(request):
         "total_teams": teams.count(),
         "can_publish_announcements": announcement_teams(request.user, leaders_only=True).exists(),
         "dashboard_announcements": with_read_state(visible_announcements(request.user), request.user)
-            .select_related("church", "team")[:3],
+            .select_related("church", "team")[:1],
         "show_whatsapp_reminder": not request.user.is_superuser and not MemberContact.objects.filter(user=request.user).exists(),
         "total_events": stats["total_events"],
         "pending": stats["pending"],

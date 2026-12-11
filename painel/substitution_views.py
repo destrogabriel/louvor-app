@@ -2,7 +2,7 @@
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -75,11 +75,17 @@ def resolve(item, status, actor):
 @never_cache
 @login_required
 @require_safe
-def substitution_list(request):
+def substitution_list(request, management=False):
     items = requests_for(request.user).select_related(
         "event", "team__church", "function", "requester", "replacement", "reviewed_by",
     )
     managed_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
+    if management:
+        if not (request.user.is_superuser or managed_ids):
+            raise PermissionDenied
+        items = items.filter(team_id__in=managed_ids)
+    else:
+        items = items.filter(requester=request.user)
     pending_only = request.GET.get("filtro") != "historico"
     if pending_only:
         items = items.filter(is_open=True)
@@ -87,10 +93,10 @@ def substitution_list(request):
         items = items.filter(is_open=False)
     page = Paginator(items.order_by("-created_at", "-pk"), 20).get_page(request.GET.get("page"))
     for item in page.object_list:
-        item.can_review = item.is_open and item.team_id in managed_ids
-        item.can_cancel = item.is_open and item.requester_id == request.user.pk
+        item.can_review = management and item.is_open and item.team_id in managed_ids
+        item.can_cancel = not management and item.is_open and item.requester_id == request.user.pk
     return render(request, "painel/substitutions.html", {
-        "items": page.object_list, "pending_only": pending_only,
+        "items": page.object_list, "pending_only": pending_only, "management": management,
         **pagination_context(request, page),
     })
 
@@ -155,7 +161,7 @@ def substitution_review(request, pk):
             "event", "team", "function", "requester"), pk=pk)
     if not item.is_open:
         messages.info(request, "Esta solicitação não está mais em aberto.")
-        return redirect("painel:substitution_list")
+        return redirect("painel:substitution_manage")
     form = ReviewForm(request.POST if request.method == "POST" else None, item=item)
     if request.method == "POST":
         action = request.POST.get("action")
@@ -163,7 +169,7 @@ def substitution_review(request, pk):
             resolve(item, SubstitutionRequest.Status.REJECTED, request.user)
             notice(item, item.requester_id, "Sua solicitação de substituição foi recusada pela liderança. Sua escala continua confirmada.")
             messages.success(request, "Solicitação recusada. A escala original foi mantida.")
-            return redirect("painel:substitution_list")
+            return redirect("painel:substitution_manage")
         if action != "approve":
             form.add_error(None, "Escolha aprovar ou recusar a solicitação.")
         elif form.is_valid():
@@ -177,7 +183,7 @@ def substitution_review(request, pk):
                 "event", "team", "function", "requester"), pk=pk)
             if not item.is_open:
                 messages.error(request, "A escala original mudou. Nenhuma substituição foi realizada.")
-                return redirect("painel:substitution_list")
+                return redirect("painel:substitution_manage")
             replacement = eligible_replacements(item).filter(pk=replacement.pk).first()
             if replacement is None:
                 form.add_error("replacement", "O integrante não está mais disponível para esta função. Escolha outro.")
@@ -200,5 +206,5 @@ def substitution_review(request, pk):
                     form.add_error("replacement", "Não foi possível concluir a troca. A escala original foi mantida. Confira a disponibilidade e tente novamente.")
                 else:
                     messages.success(request, "Substituição aprovada. O novo integrante deverá confirmar a participação.")
-                    return redirect("painel:substitution_list")
+                    return redirect("painel:substitution_manage")
     return render(request, "painel/substitution_review.html", {"item": item, "form": form})

@@ -1,10 +1,12 @@
 {% extends "painel/base.html" %}
+{% load music_references %}
 {% block title %}Repertório | {{ event.title }} | Louvor APP{% endblock %}
 {% block content %}
 <main class="container louvor-event-hub louvor-repertoire-hub">
     {% include "painel/event_hub_header.html" with repertoire_tab=True %}
     <section class="louvor-hub-section" aria-label="Repertório do evento">
         <div class="louvor-hub-section-heading"><h2>Repertório do evento</h2><span class="muted">{{ items|length }} música{{ items|length|pluralize }}</span></div>
+        {% if items %}<div class="louvor-card-actions"><a class="action" href="{% url 'painel:musician_mode' event.pk %}">Abrir modo músico</a></div>{% endif %}
         {% if can_reuse_programming %}<div class="louvor-reuse-entry"><a class="secondary-button louvor-reuse-link" href="{% url 'painel:event_reuse' event.pk 'repertorio' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Reaproveitar repertório</a></div>{% endif %}
         {% if can_manage %}
         <details class="louvor-hub-panel louvor-hub-add-panel" id="adicionar-musica"{% if search or form.is_bound or not items %} open{% endif %}>
@@ -37,15 +39,18 @@
                     {% if item.song.artist or item.song.bpm %}<p class="muted">{{ item.song.artist }}{% if item.song.bpm %}{% if item.song.artist %} · {% endif %}{{ item.song.bpm }} BPM{% endif %}</p>{% endif %}
                     {% if not item.song.is_active and can_manage %}<p class="muted">Arquivada na biblioteca</p>{% endif %}
                     {% if item.notes %}<p>{{ item.notes|linebreaksbr }}</p>{% endif %}
+                    {% music_references item.song as refs %}
+                    {% with video_url=item.song.youtube_url|safe_reference_url chord_url=item.song.chord_url|safe_reference_url %}
                     <div class="louvor-hub-song-actions">
-                        {% if item.song.youtube_url %}<a class="youtube-link" href="{{ item.song.youtube_url }}" target="_blank" rel="noopener noreferrer">▶ Ouvir</a>{% endif %}
-                        {% if item.song.chord_url %}<a class="secondary-button" href="{{ item.song.chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>{% endif %}
+                        {% if video_url %}<a class="youtube-link" href="{{ video_url }}" target="_blank" rel="noopener noreferrer">▶ Ouvir</a>{% else %}<a class="youtube-link" href="{{ refs.video }}" target="_blank" rel="noopener noreferrer">Buscar no YouTube</a>{% endif %}
+                        {% if chord_url %}<a class="secondary-button" href="{{ chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>{% elif not item.song.chord_text %}<a class="secondary-button" href="{{ refs.chord }}" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>{% endif %}
                         {% if can_manage %}
                             {% if not forloop.first or not forloop.last %}<form method="post" action="{% url 'painel:repertoire_move' event.pk item.pk %}">{% csrf_token %}{% if not forloop.first %}<button class="secondary-button" type="submit" name="direction" value="up" aria-label="Subir {{ item.song.title }}">↑</button>{% endif %}{% if not forloop.last %}<button class="secondary-button" type="submit" name="direction" value="down" aria-label="Descer {{ item.song.title }}">↓</button>{% endif %}</form>{% endif %}
                             <a class="secondary-button" href="{% url 'painel:repertoire_edit' event.pk item.pk %}">Editar</a>
                             <form method="post" action="{% url 'painel:repertoire_remove' event.pk item.pk %}" onsubmit="return confirm('Remover esta música deste culto? A biblioteca será preservada.');">{% csrf_token %}<button class="danger-button" type="submit" aria-label="Remover {{ item.song.title }} do repertório">Remover</button></form>
                         {% endif %}
                     </div>
+                    {% endwith %}
                 </div>
             </article>
         {% empty %}<p class="louvor-hub-empty muted">Repertório em preparação.</p>{% endfor %}

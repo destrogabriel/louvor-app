@@ -4,7 +4,7 @@
 
 {% block content %}
 
-<main class="container">
+<main class="container louvor-home">
 
     <section class="welcome">
         <p class="eyebrow">PAINEL DO MINISTÉRIO</p>
@@ -28,46 +28,6 @@
         </section>
     {% endif %}
 
-    {% if louvor_can_manage %}
-    <section class="team-card">
-        <h2>Substituições de escala</h2>
-        <p class="muted">Confira os pedidos dos integrantes das equipes que você lidera.</p>
-        <a class="secondary-button" href="{% url 'painel:substitution_list' %}">Analisar solicitações</a>
-    </section>
-    {% endif %}
-    {% if louvor_has_active_team %}
-    <section aria-label="Mural de avisos">
-        <h2 class="section-title">Mural de avisos</h2>
-        <div class="event-list">
-            {% for item in dashboard_announcements %}
-            {% include "painel/announcement_card.html" with item=item only %}
-            {% empty %}<p class="muted">Nenhum comunicado publicado no momento.</p>{% endfor %}
-        </div>
-        <div class="notice-actions">
-            <a class="secondary-button" href="{% url 'painel:announcement_list' %}">Ver mural completo</a>
-            {% if can_publish_announcements %}<a class="secondary-button" href="{% url 'painel:announcement_create' %}">Novo comunicado</a>{% endif %}
-        </div>
-    </section>
-    {% endif %}
-    <section class="stats">
-
-        <div class="stat-card">
-            <p>Minhas equipes</p>
-            <strong>{{ total_teams }}</strong>
-        </div>
-
-        <div class="stat-card">
-            <p>Meus próximos eventos</p>
-            <strong>{{ total_events }}</strong>
-        </div>
-
-        <div class="stat-card">
-            <p>Funções pendentes</p>
-            <strong>{{ pending }}</strong>
-        </div>
-
-    </section>
-
     <section class="featured">
 
         <p class="eyebrow">PRÓXIMO CULTO</p>
@@ -85,6 +45,7 @@
             </p>
 
             <p>{{ next_event.team.church.name }} · {{ next_event.team_names }}</p>
+            <div class="louvor-card-actions"><a class="secondary-button" href="{% url 'painel:event_detail' next_event.pk %}">Ver programação</a></div>
 
         {% else %}
 
@@ -95,7 +56,14 @@
 
     </section>
 
-    <h2 class="section-title">Próximos compromissos</h2>
+    {% if pending %}
+    <section class="louvor-home-pending" aria-label="Confirmações pendentes">
+        <div><strong>{{ pending }} confirmaç{{ pending|pluralize:"ão,ões" }} pendente{{ pending|pluralize }}</strong><p class="muted">Responda às suas escalações.</p></div>
+        <a class="action" href="{% url 'painel:my_assignments' %}">Responder</a>
+    </section>
+    {% endif %}
+
+    <div class="louvor-home-heading"><h2 class="section-title">Meus próximos compromissos</h2><a href="{% url 'painel:agenda_list' %}">Ver todos</a></div>
 
     <section class="event-list">
 
@@ -109,7 +77,7 @@
             </div>
 
             <div>
-                <h3>{{ event.title }}</h3>
+                <h3><a href="{% url 'painel:event_detail' event.pk %}">{{ event.title }}</a></h3>
 
                 <p class="muted">
                     {{ event.team_names }} ·
@@ -129,6 +97,17 @@
 
     </section>
 
+    {% if dashboard_announcements %}
+    <section class="louvor-home-notices" aria-label="Mural de avisos">
+        <div class="louvor-home-heading"><h2 class="section-title">Mural de avisos</h2><a href="{% url 'painel:announcement_list' %}">Ver mural</a></div>
+        {% for item in dashboard_announcements %}
+        <a class="louvor-home-notice" href="{% url 'painel:announcement_detail' item.pk %}">
+            <div><span class="muted">{% if item.pinned %}Fixado · {% endif %}{% if item.team %}{{ item.team.name }}{% else %}Toda a igreja{% endif %}</span><strong>{{ item.title }}</strong></div>
+            {% if not item.announcement_seen %}<span class="notice-new">Não lido</span>{% endif %}
+        </a>
+        {% endfor %}
+    </section>
+    {% endif %}
 </main>
 
 {% endblock %}

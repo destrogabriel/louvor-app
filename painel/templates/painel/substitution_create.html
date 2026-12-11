@@ -13,7 +13,7 @@
     <form method="post" class="management-form">
         {% csrf_token %}
         {{ form.as_p }}
-        <div class="form-actions">
+        <div class="form-actions louvor-card-actions">
             <a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar</a>
             <button type="submit" class="action">Enviar solicitação</button>
         </div>

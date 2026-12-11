@@ -17,9 +17,9 @@
         {{ form.as_p }}
         {% if not form.fields.replacement.queryset.exists %}<p class="muted">Nenhum substituto elegível no momento. Você pode deixar o pedido em aberto ou recusá-lo.</p>{% endif %}
         <p>Ao aprovar, a escalação original será retirada e o substituto receberá uma nova escalação para confirmar. O pedido ficará registrado no histórico.</p>
-        <div class="form-actions">
+        <div class="form-actions louvor-card-actions">
             <button class="action" type="submit" name="action" value="approve">Aprovar substituição</button>
-            <a class="secondary-button" href="{% url 'painel:substitution_list' %}">Voltar</a>
+            <a class="secondary-button" href="{% url 'painel:substitution_manage' %}">Voltar</a>
         </div>
     </form>
     <form method="post" class="management-form">

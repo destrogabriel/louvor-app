@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { references } = require('../painel/static/painel/louvor_reference_search.js');
+const sample = references(' Pão & Vida / <teste> ', ' Grupo #1 ');
+assert.equal(references('', 'Artista'), null);
+assert.equal(references('   ', ''), null);
+assert.equal(new URL(sample.chord).hostname, 'www.google.com');
+assert.equal(new URL(sample.chord).searchParams.get('q'), 'site:cifraclub.com.br Pão & Vida / <teste> Grupo #1 cifra');
+assert.equal(new URL(sample.video).hostname, 'www.youtube.com');
+assert.equal(new URL(sample.video).searchParams.get('search_query'), 'Pão & Vida / <teste> Grupo #1');
+assert.equal(new URL(sample.lesson).searchParams.get('search_query'), 'Pão & Vida / <teste> Grupo #1 videoaula');
+assert.equal(new URL(references('Música', '').video).searchParams.get('search_query'), 'Música');
+console.log('8 reference search assertions passed.');

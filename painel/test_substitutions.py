@@ -77,7 +77,7 @@ class SubstitutionTests(TestCase):
         self.assertContains(self.client.get(self.url("my_assignments")), "Substituição em análise")
         self.assertContains(self.client.get(self.url("substitution_list")), "Motivo privado")
         self.client.force_login(self.leader.user)
-        self.assertContains(self.client.get(self.url("notification_list")), "Ver solicitações")
+        self.assertContains(self.client.get(self.url("notification_list")), "Gerenciar substituições")
         self.assertContains(self.client.get(self.url("substitution_review", item.pk)), "Aprovar substituição")
 
     def test_duplicate_request_is_idempotent_and_database_constraint(self):
@@ -153,7 +153,7 @@ class SubstitutionTests(TestCase):
         other_slot = EventAssignment.objects.create(event=self.event, member=self.original, function=other_role,
             status=EventAssignment.Status.CONFIRMED)
         item = self.request_swap()
-        self.assertRedirects(self.review(item, member=self.replacement), self.url("substitution_list"))
+        self.assertRedirects(self.review(item, member=self.replacement), self.url("substitution_manage"))
         item.refresh_from_db()
         self.assertEqual(item.status, SubstitutionRequest.Status.APPROVED)
         self.assertEqual(item.reviewed_by_id, self.leader.user_id)
@@ -177,7 +177,7 @@ class SubstitutionTests(TestCase):
 
     def test_rejection_and_requester_cancellation_leave_original(self):
         item = self.request_swap()
-        self.assertRedirects(self.review(item, action="reject"), self.url("substitution_list"))
+        self.assertRedirects(self.review(item, action="reject"), self.url("substitution_manage"))
         item.refresh_from_db()
         self.assertEqual(item.status, SubstitutionRequest.Status.REJECTED)
         self.assertEqual(EventAssignment.objects.get(pk=self.slot.pk).status, EventAssignment.Status.CONFIRMED)
@@ -224,7 +224,7 @@ class SubstitutionTests(TestCase):
         TeamMember.objects.filter(pk=self.replacement.pk).update(is_active=False)
         self.assertEqual(self.review(item, member=self.replacement, actor=self.admin).status_code, 200)
         self.assertTrue(EventAssignment.objects.filter(pk=self.slot.pk).exists())
-        self.assertRedirects(self.review(item, member=self.other_candidate, actor=self.admin), self.url("substitution_list"))
+        self.assertRedirects(self.review(item, member=self.other_candidate, actor=self.admin), self.url("substitution_manage"))
         item.refresh_from_db()
         self.assertEqual(item.status, SubstitutionRequest.Status.APPROVED)
         self.assertEqual(item.reviewed_by_id, self.admin.pk)
@@ -249,7 +249,7 @@ class SubstitutionTests(TestCase):
         self.assertEqual(item.team_id, self.additional.pk)
         self.assertEqual(self.review(item, member=candidate).status_code, 404)
         self.assertRedirects(self.review(item, member=candidate, actor=self.other_leader.user),
-            self.url("substitution_list"))
+            self.url("substitution_manage"))
         self.assertTrue(EventAssignment.objects.filter(event=self.event, member=candidate, status="PENDING").exists())
 
     def test_cross_membership_unavailability_excludes_same_person(self):
@@ -268,6 +268,51 @@ class SubstitutionTests(TestCase):
         self.assertIsNone(item.assignment_id)
         self.client.force_login(self.leader.user)
         self.assertNotContains(self.client.get(self.url("substitution_list")), "Motivo privado")
-        self.assertContains(self.client.get(self.url("substitution_list")+"?filtro=historico"), "Encerrada")
+        self.assertContains(self.client.get(self.url("substitution_manage")+"?filtro=historico"), "Encerrada")
         self.review(item, member=self.replacement)
         self.assertFalse(EventAssignment.objects.filter(event=self.event, member=self.replacement).exists())
+
+    def test_management_and_personal_lists_are_separate(self):
+        item = self.request_swap()
+        own = self.url("substitution_list")
+        manage = self.url("substitution_manage")
+        self.assertContains(self.client.get(own), item.reason)
+        self.assertNotContains(self.client.get(own), "Analisar solicitação")
+        self.assertEqual(self.client.get(manage).status_code, 403)
+        self.client.force_login(self.leader.user)
+        self.assertNotContains(self.client.get(own), item.reason)
+        response = self.client.get(manage)
+        self.assertContains(response, item.reason)
+        self.assertContains(response, "Analisar solicitação")
+        self.assertNotContains(response, "Cancelar solicitação")
+        self.assertContains(self.client.get(self.url("dashboard")), f'href="{manage}"')
+        self.assertNotContains(self.client.get(self.url("dashboard")), "Analisar solicitações")
+
+    def test_management_is_scoped_and_hidden_from_members(self):
+        item = self.request_swap()
+        manage = self.url("substitution_manage")
+        for actor in (self.other_leader.user, self.foreign.user):
+            self.client.force_login(actor)
+            self.assertNotContains(self.client.get(manage), item.reason)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(manage), item.reason)
+        self.client.force_login(self.replacement.user)
+        self.assertNotContains(self.client.get(self.url("dashboard")), f'href="{manage}"')
+        self.assertEqual(self.client.get(manage).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(manage).status_code, 302)
+
+    def test_leader_own_request_is_personal_and_managed_without_cancel_in_management(self):
+        self.leader.functions.add(self.function)
+        slot = EventAssignment.objects.create(event=self.event, member=self.leader,
+            function=self.function, status=EventAssignment.Status.CONFIRMED)
+        self.client.force_login(self.leader.user)
+        self.client.post(self.url("substitution_create", slot.pk), {"reason": "Pedido do líder"})
+        personal = self.client.get(self.url("substitution_list"))
+        self.assertContains(personal, "Pedido do líder")
+        self.assertContains(personal, "Cancelar solicitação")
+        self.assertNotContains(personal, "Analisar solicitação")
+        management = self.client.get(self.url("substitution_manage"))
+        self.assertContains(management, "Pedido do líder")
+        self.assertContains(management, "Analisar solicitação")
+        self.assertNotContains(management, "Cancelar solicitação")

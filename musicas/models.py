@@ -56,6 +56,12 @@ class Song(models.Model):
         ]
     )
 
+    chord_key = models.CharField("Tom da cifra", max_length=8, blank=True)
+
+    chord_text = models.TextField(
+        "Cifra própria ou autorizada", max_length=20000, blank=True
+    )
+
     notes = models.TextField("Observações", blank=True)
 
     is_active = models.BooleanField("Ativa", default=True)

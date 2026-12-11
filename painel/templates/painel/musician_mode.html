@@ -1,0 +1,111 @@
+{% load static music_references %}<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <title>Modo músico | {{ event.title }} | Louvor APP</title>
+    {% if offline %}
+    <meta http-equiv="Content-Security-Policy" content="{{ offline_csp }}">
+    <meta name="referrer" content="no-referrer">
+    <style>{{ offline_css|safe }}</style>
+    {% else %}
+    <link rel="stylesheet" href="{% static 'painel/louvor_musician.css' %}">
+    <script src="{% static 'painel/louvor_musician.js' %}" defer></script>
+    <script src="{% static 'painel/louvor_music_tools.js' %}" defer></script>
+    {% endif %}
+</head>
+<body>
+<main class="stage" id="musician-stage">
+    <header class="stage-header">
+        {% if not offline %}<a class="stage-button" href="{% url 'painel:repertoire' event.pk %}">← Sair do modo músico</a>{% endif %}
+        <span class="stage-brand">LOUVOR APP · MODO MÚSICO</span>
+    </header>
+    <div class="stage-event">
+        <p>{{ event.start_at|date:"d/m/Y" }} · {{ event.start_at|time:"H:i" }} · {{ event.team.church.name }}</p>
+        <h1>{{ event.title }}</h1>
+        {% if event.status == 'CANCELLED' %}<p class="stage-warning">Evento cancelado.</p>{% elif not event.is_published %}<p class="stage-warning">Repertório em rascunho.</p>{% endif %}
+    </div>
+    {% if offline %}
+    <aside class="stage-offline-note"><strong>Cópia offline</strong><p>Salva em {{ exported_at|date:"d/m/Y" }} às {{ exported_at|time:"H:i" }}. Não recebe alterações do culto. Baixe uma nova versão quando estiver online. Vídeos e cifras externas não fazem parte desta cópia. Guarde apenas em aparelho pessoal e exclua o arquivo quando não precisar mais.</p></aside>
+    {% elif items and can_export_offline %}
+    <aside class="stage-offline-note"><div><strong>Leve o repertório para o culto</strong><p>Baixe um arquivo HTML com as cifras internas e ferramentas. Abra o arquivo salvo no navegador sem internet. Não use em aparelhos compartilhados: a cópia não é protegida pelo login.</p></div><a class="stage-button" href="{% url 'painel:musician_offline' event.pk %}">Baixar repertório offline</a></aside>
+    {% endif %}
+    {% if items %}
+    <section class="stage-tools" aria-label="Ferramentas de leitura" hidden data-stage-tools>
+        <div class="stage-font" role="group" aria-label="Tamanho do texto">
+            <button type="button" class="stage-button" data-font="-1" aria-label="Diminuir fonte">A−</button>
+            <button type="button" class="stage-button" data-font="1" aria-label="Aumentar fonte">A+</button>
+        </div>
+        <button type="button" class="stage-button" data-fullscreen hidden aria-pressed="false">Tela cheia</button>
+        <button type="button" class="stage-button" data-awake hidden aria-pressed="false">Manter tela ligada</button>
+    </section>
+    <p class="stage-feedback" aria-live="polite" data-stage-feedback hidden></p>
+    <details class="stage-tool-panel" hidden data-metronome>
+        <summary>Metrônomo</summary>
+        <div class="stage-tool-row">
+            <label class="stage-field">BPM <input type="number" min="1" max="400" step="1" inputmode="numeric" data-metro-bpm value="80"></label>
+            <button class="stage-button" type="button" data-metro-toggle aria-pressed="false">Iniciar</button>
+            <span class="stage-beat" aria-hidden="true" data-metro-beat></span>
+        </div>
+        <p class="stage-tool-hint" data-metro-info aria-live="polite">O som só começa ao tocar em Iniciar.</p>
+    </details>
+    <div class="stage-layout">
+        <nav class="stage-order" aria-label="Ordem do repertório">
+            <h2>Repertório</h2>
+            <ol>
+                {% for item in items %}<li><a href="#musica-{{ forloop.counter }}" data-stage-select="{{ forloop.counter0 }}"><span class="stage-index">{{ forloop.counter|stringformat:"02d" }}</span><span class="stage-order-title">{{ item.song.title }}</span><strong>{{ item.performance_key|default:"—" }}</strong></a></li>{% endfor %}
+            </ol>
+        </nav>
+        <div class="stage-performance">
+            <p class="stage-counter" data-stage-counter aria-live="polite" hidden></p>
+            {% for item in items %}
+            <article id="musica-{{ forloop.counter }}" data-stage-song data-song-bpm="{{ item.song.bpm|default_if_none:'' }}" class="stage-song" aria-label="Música {{ forloop.counter }}">
+                <p class="stage-caption">MÚSICA {{ forloop.counter }} DE {{ items|length }}</p>
+                <h2 tabindex="-1">{{ item.song.title }}</h2>
+                {% if item.song.artist %}<p class="stage-artist">{{ item.song.artist }}</p>{% endif %}
+                <div class="stage-metrics">
+                    <div><span>Tom de execução</span><strong>{{ item.performance_key|default:"A definir" }}</strong></div>
+                    <div><span>Andamento</span><strong>{% if item.song.bpm %}{{ item.song.bpm }} <small>BPM</small>{% else %}—{% endif %}</strong></div>
+                </div>
+                {% if item.notes %}<section class="stage-notes"><h3>Observações do repertório</h3><p>{{ item.notes }}</p></section>{% endif %}
+                {% if item.song.chord_text %}
+                <section class="stage-chords" data-chords data-chord-key="{{ item.song.chord_key }}" data-performance-key="{{ item.performance_key }}">
+                    <div class="stage-chord-heading"><h3>Cifra</h3><span class="stage-chord-key">Tom exibido: <strong data-chord-key-label>{{ item.song.chord_key|default:"Não informado" }}</strong></span></div>
+                    <div class="stage-tool-row" data-chord-tools hidden>
+                        <div class="stage-tool-row" role="group" aria-label="Transposição">
+                            <button class="stage-button" type="button" data-transpose="-1" aria-label="Diminuir um semitom">− ½</button>
+                            <button class="stage-button" type="button" data-transpose="1" aria-label="Aumentar um semitom">+ ½</button>
+                            <button class="stage-button" type="button" data-transpose-reset>Restaurar tom</button>
+                        </div>
+                        <p class="stage-tool-hint" data-chord-info aria-live="polite"></p>
+                        <div class="stage-tool-row" role="group" aria-label="Rolagem automática">
+                            <button type="button" class="stage-button" data-scroll-toggle aria-pressed="false">Iniciar rolagem</button>
+                            <label class="stage-field">Velocidade <input type="range" min="10" max="100" step="5" value="30" data-scroll-speed></label>
+                        </div>
+                    </div>
+                    <div class="stage-chord-scroll" tabindex="0" aria-label="Texto da cifra" data-chord-scroll><div class="stage-chord-text" data-chord-text>{{ item.song.chord_text }}</div></div>
+                </section>
+                {% endif %}
+                {% if not offline %}
+                {% music_references item.song as refs %}
+                <div class="stage-links" aria-label="Referências online">
+                    {% if item.safe_chord_url %}<a class="stage-button" href="{{ item.safe_chord_url }}" target="_blank" rel="noopener noreferrer">Abrir cifra (link externo)</a>{% elif not item.song.chord_text %}<a class="stage-button" href="{{ refs.chord }}" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>{% endif %}
+                    {% if item.safe_audio_url %}<a class="stage-button" href="{{ item.safe_audio_url }}" target="_blank" rel="noopener noreferrer">Ouvir referência</a>{% else %}<a class="stage-button" href="{{ refs.video }}" target="_blank" rel="noopener noreferrer">Buscar no YouTube</a>{% endif %}
+                    <a class="stage-button" href="{{ refs.lesson }}" target="_blank" rel="noopener noreferrer">Buscar videoaula</a>
+                </div>
+                {% elif not item.song.chord_text %}<p class="stage-tool-hint">Sem cifra interna cadastrada. Consulte a referência online antes do culto.</p>{% endif %}
+            </article>
+            {% endfor %}
+            <nav class="stage-controls" aria-label="Navegação entre músicas" hidden data-stage-controls>
+                <button type="button" class="stage-button" data-stage-prev>← Anterior</button>
+                <button type="button" class="stage-button stage-primary" data-stage-next>Próxima →</button>
+            </nav>
+        </div>
+    </div>
+    <noscript><p>O repertório está disponível abaixo em sequência. Ative o JavaScript para usar a navegação de palco e as ferramentas de leitura.</p></noscript>
+    {% else %}<section class="stage-song"><h2>Repertório em preparação</h2><p>Ainda não há músicas neste evento.</p></section>{% endif %}
+</main>
+{% if offline %}{% for script in offline_scripts %}<script>{{ script|safe }}</script>{% endfor %}{% endif %}
+</body>
+</html>

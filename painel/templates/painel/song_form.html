@@ -1,5 +1,6 @@
 {% extends "painel/base.html" %}
 
+{% load static %}
 {% block title %}{{ page_title }} | Louvor App{% endblock %}
 
 {% block content %}
@@ -18,7 +19,18 @@
 
         {% csrf_token %}
 
+        <details class="louvor-hub-panel" data-reference-search>
+            <summary>Encontrar cifra e vídeo</summary>
+            <p class="muted">Pesquise pelo título e artista. Abra o resultado, confira a versão e cole o link nos campos da música. Não importamos conteúdo de terceiros automaticamente.</p>
+            <p class="muted" data-reference-hint>Preencha o título da música para habilitar a busca.</p>
+            <div data-reference-links hidden><div class="louvor-card-actions">
+                <a class="secondary-button" data-reference-type="chord" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>
+                <a class="secondary-button" data-reference-type="video" target="_blank" rel="noopener noreferrer">Buscar no YouTube</a>
+                <a class="secondary-button" data-reference-type="lesson" target="_blank" rel="noopener noreferrer">Buscar videoaula</a>
+            </div></div>
+        </details>
         {{ form.as_p }}
+        <script src="{% static 'painel/louvor_reference_search.js' %}" defer></script>
 
         <div class="form-actions">
 

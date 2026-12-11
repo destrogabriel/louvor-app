@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{% static 'painel/louvor_filters.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_profiles.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_announcements.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_home_actions.css' %}">
 </head>
 <body>
 
@@ -57,7 +58,7 @@
             </a>
 
             <a href="{% url 'painel:my_assignments' %}"
-               class="{% if current_page == 'my_assignments' %}active{% endif %}">
+               class="{% if current_page == 'my_assignments' or current_page == 'substitution_list' or current_page == 'substitution_create' %}active{% endif %}">
                 Minhas escalas
             </a>
 
@@ -97,6 +98,11 @@
             <a href="{% url 'painel:agenda_list' %}?modo=gerenciar"
                class="{% if current_page == 'agenda_list' and request.GET.modo == 'gerenciar' %}active{% endif %}">
                 Gerenciar eventos
+            </a>
+
+            <a href="{% url 'painel:substitution_manage' %}"
+               class="{% if current_page == 'substitution_manage' or current_page == 'substitution_review' %}active{% endif %}">
+                Substituições de escala
             </a>
 
             <a href="{% url 'painel:ministry_reports' %}"

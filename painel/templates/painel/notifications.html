@@ -72,7 +72,7 @@
                 <p class="muted">{{ notice.event.team.name }} · {{ notice.created_at|date:"d/m/Y H:i" }}</p>
                 <div class="notice-actions">
                     <a class="secondary-button" href="{% url 'painel:event_detail' notice.event.pk %}">Ver evento</a>
-                    {% if notice.kind == "SUBSTITUTION" %}<a class="secondary-button" href="{% url 'painel:substitution_list' %}">Ver solicitações</a>{% endif %}
+                    {% if notice.kind == "SUBSTITUTION" %}<a class="secondary-button" href="{% url 'painel:substitution_list' %}">Minhas solicitações</a>{% if louvor_can_manage %}<a class="secondary-button" href="{% url 'painel:substitution_manage' %}">Gerenciar substituições</a>{% endif %}{% endif %}
                     {% if notice.kind == "REPERTOIRE" %}<a class="secondary-button" href="{% url 'painel:repertoire' notice.event.pk %}">Ver repertório</a>{% endif %}
                     {% if not notice.read_at %}
                     <form method="post" action="{% url 'painel:update_notice_read' notice.pk %}">{% csrf_token %}<button type="submit" class="secondary-button">Marcar como lida</button></form>

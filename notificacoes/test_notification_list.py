@@ -2,14 +2,15 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from equipe.models import MinistryFunction, Team, TeamMember
 from escalas.models import Event, EventAssignment
 from igrejas.models import Church
-from .models import AssignmentNoticeRead, EventUpdateNotice
+from .models import AssignmentNoticeRead, EventUpdateNotice, ReminderPreference, PushSubscription
+from .test_push import PUBLIC, subscription
 
 
 class NotificationInboxTests(TestCase):
@@ -103,3 +104,72 @@ class NotificationInboxTests(TestCase):
         response = self.client.get(self.url, {"filtro": "lidas", "updates_page": 2})
         self.assertEqual(len(response.context["update_page"].object_list), 1)
         self.assertEqual(response.context["unread_count"], 2)
+
+    @override_settings(LOUVOR_PUSH_ENABLED=True, LOUVOR_VAPID_PUBLIC_KEY=PUBLIC)
+    def test_settings_follow_summary_tabs_and_inbox_cards(self):
+        response = self.client.get(self.url)
+        html = response.content.decode("utf-8")
+        positions = [html.index(marker) for marker in (
+            'class="notice-summary"', 'class="louvor-agenda-tabs notice-tabs"',
+            'class="notice-card', 'id="configuracoes-notificacoes"')]
+        self.assertEqual(positions, sorted(positions))
+        self.assertContains(response, 'id="configuracoes-notificacoes"', count=1)
+        self.assertContains(response, 'data-push-enable')
+        self.assertContains(response, 'data-push-disable')
+        self.assertContains(response, '<details class="louvor-notification-preferences">')
+        self.assertContains(response, 'Personalizar notificações')
+        self.assertNotContains(response, 'Diagnóstico geral — Administração')
+
+    @override_settings(LOUVOR_PUSH_ENABLED=False)
+    def test_default_preferences_are_enabled_and_accessible_without_push(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Personalizar notificações')
+        self.assertNotContains(response, 'data-push-enable')
+        self.assertTrue(all(response.context['reminder_form'][field].value() for field in (
+            'upcoming', 'confirmations', 'substitutions', 'pinned_announcements')))
+        self.assertFalse(ReminderPreference.objects.exists())
+
+    def test_inline_preferences_save_preserves_read_tab_and_current_user(self):
+        other = ReminderPreference.objects.create(user=self.other)
+        response = self.client.post(reverse('painel:reminder_preferences'), {
+            'return_to': 'inbox', 'filtro': 'lidas', 'upcoming': 'on', 'user': self.other.pk,
+        })
+        target = self.url + '?filtro=lidas&preferencias=1#configuracoes-notificacoes'
+        self.assertRedirects(response, target, fetch_redirect_response=False)
+        page = self.client.get(self.url, {'filtro': 'lidas', 'preferencias': '1'})
+        self.assertContains(page, '<details class="louvor-notification-preferences" open>')
+        self.assertContains(page, 'Preferências de lembretes salvas.')
+        self.assertEqual(page.context['read_filter'], 'lidas')
+        self.assertTrue(page.context['reminder_form']['upcoming'].value())
+        self.assertFalse(page.context['reminder_form']['confirmations'].value())
+        other.refresh_from_db()
+        self.assertTrue(other.confirmations)
+        self.assertEqual(page.context['pending_count'], 1)
+
+    def test_inline_preferences_require_csrf_and_never_redirect_externally(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        endpoint = reverse('painel:reminder_preferences')
+        self.assertEqual(client.post(endpoint, {'return_to': 'inbox'}).status_code, 403)
+        client.get(self.url)
+        token = client.cookies['csrftoken'].value
+        response = client.post(endpoint, {'return_to': 'inbox', 'filtro': 'https://example.com'},
+                               HTTP_X_CSRFTOKEN=token)
+        self.assertRedirects(response, self.url + '?filtro=nao-lidas&preferencias=1#configuracoes-notificacoes',
+                             fetch_redirect_response=False)
+
+    @override_settings(LOUVOR_PUSH_ENABLED=True, LOUVOR_VAPID_PUBLIC_KEY=PUBLIC)
+    def test_device_activation_uses_defaults_and_preserves_existing_preferences(self):
+        endpoint = reverse('painel:push_device')
+        sub = subscription('notification-settings-device')
+        enable = {'action': 'enable', 'subscription': sub}
+        self.assertEqual(self.client.post(endpoint, enable, content_type='application/json').status_code, 200)
+        self.assertFalse(ReminderPreference.objects.filter(user=self.user).exists())
+        self.assertTrue(self.client.get(self.url).context['reminder_form']['confirmations'].value())
+        ReminderPreference.objects.create(user=self.user, confirmations=False)
+        self.assertEqual(self.client.post(endpoint, {'action': 'disable', 'endpoint': sub['endpoint']},
+                                          content_type='application/json').status_code, 200)
+        self.assertFalse(PushSubscription.objects.filter(user=self.user).exists())
+        self.assertEqual(self.client.get(self.url).context['unread_count'], 2)
+        self.assertEqual(self.client.post(endpoint, enable, content_type='application/json').status_code, 200)
+        self.assertFalse(ReminderPreference.objects.get(user=self.user).confirmations)

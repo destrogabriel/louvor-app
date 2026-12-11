@@ -13,6 +13,8 @@ from escalas.publication import own_future_assignments, visible_events_for
 from .models import AssignmentNoticeRead, EventUpdateNotice
 from .announcements import visible_announcements, with_read_state, unread_announcements
 from .push_config import push_enabled, public_key
+from .reminder_forms import ReminderPreferenceForm
+from .reminders import preferences_for
 
 
 def visible_assignments(user):
@@ -80,6 +82,8 @@ def notification_list(request):
         "update_page": update_page,
         "announcement_page": announcement_page,
         "pending_count": stats["pending"],
+        "reminder_form": ReminderPreferenceForm(instance=preferences_for(request.user)),
+        "preferences_open": request.GET.get("preferencias") == "1",
         "push_enabled": push_enabled(),
         "push_public_key": public_key() if push_enabled() else "",
     })

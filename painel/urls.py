@@ -3,7 +3,7 @@ from django.contrib.auth import views as auth_views
 from . import views, audit_views
 from . import agenda_views, event_coordination, event_reuse, report_views, smart_roster_views, monthly_roster_views
 from . import member_views
-from . import music_views, youtube_views
+from . import music_views
 from . import account_views
 from . import profile_views
 from . import invitation_views
@@ -157,7 +157,6 @@ urlpatterns = [
         name="song_list"
     ),
 
-    path("equipes/<int:team_id>/musicas/youtube/", youtube_views.youtube_preview, name="youtube_preview"),
 
     path(
         "equipes/<int:team_id>/musicas/nova/",

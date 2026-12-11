@@ -1,12 +1,33 @@
 {% load static %}
-<section class="louvor-push-control team-card" data-louvor-push data-url="{% url 'painel:push_device' %}" data-public-key="{{ push_public_key }}" aria-labelledby="louvor-push-title">
+<section class="louvor-push-control team-card" id="configuracoes-notificacoes" aria-labelledby="louvor-push-title"{% if push_enabled %} data-louvor-push data-url="{% url 'painel:push_device' %}" data-public-key="{{ push_public_key }}"{% endif %}>
     <h2 id="louvor-push-title">Notificações no aparelho</h2>
-    <p class="muted">Receba avisos de escala, alterações e lembretes, mesmo com o aplicativo fechado, quando o envio estiver configurado. Você pode desativar a qualquer momento.</p>
+    <p class="muted">Ative para receber avisos de escala, alterações e lembretes, mesmo com o aplicativo fechado. Os lembretes vêm habilitados por padrão.</p>
+    {% if push_enabled %}
     <p class="muted" data-push-status role="status" aria-live="polite">Verificando suporte...</p>
     <form data-push-form>{% csrf_token %}
         <button type="button" class="action" data-push-enable disabled>Ativar notificações</button>
         <button type="button" class="secondary-button" data-push-disable hidden>Desativar neste aparelho</button>
     </form>
+    {% else %}
+    <p class="muted">O envio de notificações ao aparelho não está disponível no momento. Você ainda pode consultar os avisos nesta tela.</p>
+    {% endif %}
+    {% for message in messages %}<p class="flash-message {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    <details class="louvor-notification-preferences"{% if preferences_open %} open{% endif %}>
+        <summary class="secondary-button">Personalizar notificações</summary>
+        <div class="louvor-notification-preferences-body">
+            <p class="muted">Escolha os lembretes adicionais que deseja receber em todos os aparelhos da sua conta. Novas escalações, alterações e comunicados continuam chegando normalmente nos aparelhos habilitados.</p>
+            <form method="post" class="management-form" action="{% url 'painel:reminder_preferences' %}">
+                {% csrf_token %}
+                <input type="hidden" name="return_to" value="inbox">
+                <input type="hidden" name="filtro" value="{{ read_filter }}">
+                {% include "painel/reminder_preference_fields.html" with form=reminder_form only %}
+                <div class="form-actions">
+                    <button class="action" type="submit">Salvar preferências</button>
+                </div>
+            </form>
+            <a class="louvor-notification-diagnostics" href="{% url 'painel:reminder_preferences' %}#diagnostico-notificacoes">Diagnóstico de notificações</a>
+        </div>
+    </details>
 </section>
 <link rel="stylesheet" href="{% static 'painel/pwa/push.css' %}">
-<script src="{% static 'painel/pwa/push.js' %}" defer></script>
+{% if push_enabled %}<script src="{% static 'painel/pwa/push.js' %}" defer></script>{% endif %}

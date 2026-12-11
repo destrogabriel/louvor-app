@@ -1,0 +1,8 @@
+        {{ form.non_field_errors }}
+        {% for field in form %}
+        <div class="notice-reminder-option">
+            <label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+            {{ field.errors }}
+            <p class="muted">{{ field.help_text }}</p>
+        </div>
+        {% endfor %}

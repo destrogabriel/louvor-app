@@ -5,23 +5,17 @@
     <p class="eyebrow">NOTIFICAÇÕES</p>
     <h1>Preferências de lembretes</h1>
     <p class="muted">Escolha os lembretes adicionais que deseja receber em todos os seus aparelhos registrados. Novas escalações, alterações e comunicados continuam chegando normalmente. Para desligar todos os pushes, desative as notificações no aparelho.</p>
+    {% for message in messages %}<p class="flash-message {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
     <form method="post" class="management-form">
         {% csrf_token %}
-        {{ form.non_field_errors }}
-        {% for field in form %}
-        <div class="notice-reminder-option">
-            <label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
-            {{ field.errors }}
-            <p class="muted">{{ field.help_text }}</p>
-        </div>
-        {% endfor %}
+        {% include "painel/reminder_preference_fields.html" with form=form only %}
         <p class="muted">Os lembretes extras não são repetidos para a mesma pendência no mesmo aparelho. O horário depende da execução do serviço de envio. Não há garantia de entrega instantânea.</p>
         <div class="form-actions">
             <a class="secondary-button" href="{% url 'painel:notification_list' %}">Voltar</a>
             <button class="action" type="submit">Salvar preferências</button>
         </div>
     </form>
-    <h2 class="section-title">Diagnóstico de notificações</h2>
+    <h2 class="section-title" id="diagnostico-notificacoes">Diagnóstico de notificações</h2>
     <section class="team-card" aria-label="Diagnóstico pessoal">
         <h2>Meus aparelhos</h2>
         <p>Push habilitado no servidor: <strong>{{ push_configured|yesno:"Sim,Não" }}</strong></p>

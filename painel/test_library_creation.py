@@ -1,7 +1,7 @@
 """Library creation UI and existing authorization; run with config.test_settings."""
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from equipe.models import Team, TeamMember
 from igrejas.models import Church
@@ -87,34 +87,56 @@ class LibraryCreationTests(TestCase):
             self.assertEqual(self.client.post(self.create_url(team), self.song_data()).status_code, 404)
         self.assertFalse(Song.objects.exists())
 
-    def test_leader_can_save_internal_chord_in_its_own_key(self):
+    def test_create_and_edit_forms_hide_internal_chord_fields(self):
+        self.client.force_login(self.leader)
+        song = Song.objects.create(team=self.base_x, title="Musica existente",
+                                   chord_key="C", chord_text="[C] [G/B]")
+        for url in (self.create_url(self.base_x), reverse("painel:song_edit", args=[song.pk])):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("chord_key", response.context["form"].fields)
+            self.assertNotIn("chord_text", response.context["form"].fields)
+            self.assertNotContains(response, 'name="chord_key"')
+            self.assertNotContains(response, 'name="chord_text"')
+            self.assertContains(response, 'name="chord_url"')
+            self.assertContains(response, 'name="original_key"')
+            self.assertContains(response, 'name="bpm"')
+
+    def test_creation_ignores_internal_chord_fields_in_post(self):
         self.client.force_login(self.leader)
         data = dict(self.song_data(), chord_key="Bb", chord_text="[Bb] [F/A] [Gm7]")
         response = self.client.post(self.create_url(self.base_x), data)
         self.assertRedirects(response, self.library_url, fetch_redirect_response=False)
         song = Song.objects.get(title=data["title"])
-        self.assertEqual(song.chord_key, "Bb")
-        self.assertEqual(song.chord_text, data["chord_text"])
+        self.assertEqual(song.chord_key, "")
+        self.assertEqual(song.chord_text, "")
         self.assertEqual(song.original_key, "D")
 
-    def test_internal_chord_requires_explicit_key(self):
+    def test_edit_preserves_previously_saved_internal_chord(self):
         self.client.force_login(self.leader)
-        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_text="[C]"))
-        self.assertContains(response, "Informe o tom em que a cifra está escrita.")
-        self.assertFalse(Song.objects.exists())
+        song = Song.objects.create(team=self.base_x, title="Musica existente",
+                                   chord_key="Bb", chord_text="[Bb] [F/A] [Gm7]")
+        data = dict(self.song_data(title="Musica atualizada"),
+                    chord_url="https://www.cifraclub.com.br/exemplo/", bpm="72")
+        response = self.client.post(reverse("painel:song_edit", args=[song.pk]), data)
+        self.assertRedirects(response, self.library_url, fetch_redirect_response=False)
+        song.refresh_from_db()
+        self.assertEqual(song.chord_key, "Bb")
+        self.assertEqual(song.chord_text, "[Bb] [F/A] [Gm7]")
+        self.assertEqual(song.title, "Musica atualizada")
+        self.assertEqual(song.chord_url, data["chord_url"])
+        self.assertEqual(song.bpm, 72)
 
-    def test_invalid_chord_key_is_rejected(self):
+    def test_edit_ignores_attempt_to_override_saved_internal_chord(self):
         self.client.force_login(self.leader)
-        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_key="H", chord_text="[C]"))
-        self.assertContains(response, "Informe um tom válido")
-        self.assertFalse(Song.objects.exists())
-
-    def test_chord_text_has_server_side_length_limit(self):
-        self.client.force_login(self.leader)
-        response = self.client.post(self.create_url(self.base_x), dict(self.song_data(), chord_key="C", chord_text="x" * 20001))
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("chord_text", response.context["form"].errors)
-        self.assertFalse(Song.objects.exists())
+        song = Song.objects.create(team=self.base_x, title="Musica existente",
+                                   chord_key="C", chord_text="[C]")
+        data = dict(self.song_data(title=song.title), chord_key="H", chord_text="x" * 20001)
+        response = self.client.post(reverse("painel:song_edit", args=[song.pk]), data)
+        self.assertRedirects(response, self.library_url, fetch_redirect_response=False)
+        song.refresh_from_db()
+        self.assertEqual(song.chord_key, "C")
+        self.assertEqual(song.chord_text, "[C]")
 
     def test_member_cannot_submit_internal_chord(self):
         self.client.force_login(self.member)
@@ -126,10 +148,53 @@ class LibraryCreationTests(TestCase):
         self.client.force_login(self.leader)
         response = self.client.get(self.create_url(self.base_x))
         self.assertContains(response, "data-reference-search")
+        self.assertContains(response, 'name="youtube_url"', count=1)
+        self.assertContains(response, 'name="chord_url"', count=1)
+        self.assertContains(response, 'data-reference-type="video"', count=1)
+        self.assertContains(response, 'data-reference-type="chord"', count=1)
         self.assertContains(response, "Buscar no Cifra Club")
         self.assertContains(response, "Buscar no YouTube")
-        self.assertContains(response, "Buscar videoaula")
+        self.assertNotContains(response, "Buscar videoaula")
+        self.assertNotContains(response, "Encontrar cifra e vídeo")
+        self.assertNotContains(response, "Importar do YouTube")
+        self.assertNotContains(response, "louvor_youtube_import.js")
+        html = response.content.decode()
+        self.assertLess(html.index('name="youtube_url"'), html.index('data-reference-type="video"'))
+        self.assertLess(html.index('data-reference-type="video"'), html.index('name="chord_url"'))
+        self.assertLess(html.index('name="chord_url"'), html.index('data-reference-type="chord"'))
         self.assertFalse(Song.objects.exists())
+
+    def test_manual_reference_links_are_saved_without_import(self):
+        self.client.force_login(self.leader)
+        video = "https://www.youtube.com/watch?v=AbCdEfGhI_1"
+        chord = "https://www.cifraclub.com.br/exemplo/"
+        response = self.client.post(self.create_url(self.base_x), dict(
+            self.song_data(), youtube_url=video, chord_url=chord))
+        self.assertRedirects(response, self.library_url, fetch_redirect_response=False)
+        song = Song.objects.get(title=self.song_data()["title"])
+        self.assertEqual(song.youtube_url, video)
+        self.assertEqual(song.chord_url, chord)
+
+    def test_edit_form_keeps_existing_values_and_inline_searches(self):
+        self.client.force_login(self.leader)
+        song = Song.objects.create(team=self.base_x, title="Musica existente", artist="Artista existente",
+                                   youtube_url="https://youtu.be/AbCdEfGhI_1",
+                                   chord_url="https://www.cifraclub.com.br/exemplo/")
+        response = self.client.get(reverse("painel:song_edit", args=[song.pk]))
+        self.assertContains(response, 'data-reference-type="video"', count=1)
+        self.assertContains(response, 'data-reference-type="chord"', count=1)
+        self.assertContains(response, f'value="{song.youtube_url}"')
+        self.assertContains(response, f'value="{song.chord_url}"')
+        self.assertContains(response, f'value="{song.title}"')
+        self.assertContains(response, f'value="{song.artist}"')
+        self.assertNotContains(response, "Importar do YouTube")
+
+    def test_removed_youtube_import_endpoint_is_not_routable(self):
+        self.client.force_login(self.leader)
+        with self.assertRaises(NoReverseMatch):
+            reverse("painel:youtube_preview", args=[self.base_x.pk])
+        self.assertEqual(self.client.post(f"/equipes/{self.base_x.pk}/musicas/youtube/", {
+            "url": "https://youtu.be/AbCdEfGhI_1"}).status_code, 404)
 
     def test_library_links_use_safe_urls_and_search_fallbacks(self):
         from .music_references import reference_links

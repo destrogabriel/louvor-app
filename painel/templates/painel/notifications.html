@@ -9,13 +9,6 @@
     <h1>Notificações</h1>
     <p class="muted">Acompanhe suas escalações, comunicados, confirmações e mudanças na programação.</p>
 
-    {% if push_enabled %}{% include "painel/push_control.html" %}{% endif %}
-    <div class="team-card">
-        <h2>Lembretes inteligentes</h2>
-        <p class="muted">Personalize seus lembretes e confira o estado dos envios.</p>
-        <a class="secondary-button" href="{% url 'painel:reminder_preferences' %}">Preferências e diagnóstico</a>
-    </div>
-
     <section class="notice-summary" aria-label="Resumo de notificações">
         <div class="team-card notice-stat">
             <small class="muted">Não lidas</small>
@@ -139,5 +132,6 @@
         </nav>
     {% endif %}
     {% endif %}
+    {% include "painel/push_control.html" %}
 </main>
 {% endblock %}

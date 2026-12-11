@@ -1,0 +1,37 @@
+/* Keep reference searches next to their URL fields, in both themes. */
+.louvor-song-form .louvor-song-field {
+    min-width: 0;
+    margin: 0 0 20px;
+}
+.louvor-song-form .louvor-song-field :is(input:not([type="checkbox"]), textarea, select) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+.louvor-song-form .helptext { display: block; margin-top: 6px; font-size: .85rem; }
+.louvor-song-form .louvor-song-reference {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 36px;
+    margin-top: 2px;
+    font-size: .85rem;
+    line-height: 1.4;
+}
+.louvor-song-form .louvor-song-reference a {
+    color: #c4b5fd;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    padding: 8px 0;
+    min-height: 36px;
+    box-sizing: border-box;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+}
+html[data-louvor-theme="light"] .louvor-song-form .louvor-song-reference a { color: #4338ca; }
+.louvor-song-form .louvor-song-reference a:focus-visible { outline: 2px solid var(--primary, #818cf8); outline-offset: 3px; }
+.louvor-song-form .louvor-song-reference [hidden] { display: none !important; }

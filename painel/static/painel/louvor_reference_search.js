@@ -19,18 +19,20 @@
     const title = document.getElementById("id_title");
     const artist = document.getElementById("id_artist");
     if (!title || !artist) return;
-    const links = panel.querySelector("[data-reference-links]");
-    const hint = panel.querySelector("[data-reference-hint]");
+    const links = panel.querySelectorAll("[data-reference-type]");
+    const hints = panel.querySelectorAll("[data-reference-hint]");
     function update() {
         const urls = references(title.value, artist.value);
-        links.hidden = !urls;
-        hint.hidden = Boolean(urls);
-        panel.querySelectorAll("[data-reference-type]").forEach(link => {
-            if (urls) link.href = urls[link.dataset.referenceType];
+        hints.forEach(hint => { hint.hidden = Boolean(urls); });
+        links.forEach(link => {
+            const url = urls && urls[link.dataset.referenceType];
+            link.hidden = !url;
+            if (url) link.href = url;
             else link.removeAttribute("href");
         });
     }
     title.addEventListener("input", update);
     artist.addEventListener("input", update);
+    window.addEventListener("pageshow", update);
     update();
 })();

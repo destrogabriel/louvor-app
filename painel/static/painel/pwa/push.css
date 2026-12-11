@@ -1,7 +1,23 @@
 .app-content .louvor-push-control {box-sizing:border-box; width:100%; min-width:0; margin:18px 0; padding:16px; overflow-wrap:anywhere;}
 .louvor-push-control h2 {font-size:1.1rem; margin:0 0 8px;}
-.louvor-push-control form {display:flex;flex-wrap:wrap;gap:8px; margin-top:10px;}
+.louvor-push-control [data-push-form] {display:flex;flex-wrap:wrap;gap:8px; margin-top:10px;}
 .louvor-push-control button {box-sizing:border-box; min-height:44px; white-space:normal;}
 .louvor-push-control [hidden] {display:none!important;}
 .louvor-push-control button:disabled {opacity:.6; cursor:not-allowed;}
-@media(max-width:767px) {.louvor-push-control form button {width:100%;justify-content:center;}}
+@media(max-width:767px) {.louvor-push-control [data-push-form] button {width:100%;justify-content:center;}}
+
+/* A single, optional settings section below the notification inbox. */
+.louvor-push-control {scroll-margin-top:80px;}
+.louvor-notification-preferences {margin-top:16px; padding-top:14px; border-top:1px solid var(--border); min-width:0;}
+.louvor-notification-preferences > summary {display:list-item; width:fit-content; max-width:100%; box-sizing:border-box; min-height:44px; cursor:pointer; padding:12px 16px; line-height:1.4;}
+.louvor-notification-preferences > summary:focus-visible {outline:2px solid var(--primary); outline-offset:3px;}
+.louvor-notification-preferences-body {margin-top:16px; min-width:0;}
+.louvor-notification-preferences .management-form {max-width:none; border:0; padding:0; margin:12px 0; background:transparent;}
+.louvor-notification-preferences .management-form .form-actions {margin-top:16px;}
+.louvor-notification-preferences .notice-reminder-option label {align-items:flex-start;}
+.louvor-notification-preferences .notice-reminder-option label input {margin:2px 0 0;}
+.louvor-notification-diagnostics {display:inline-block; font-size:.85rem; text-decoration:underline; text-underline-offset:3px; color:var(--muted); margin-top:8px;}
+@media(max-width:767px) {
+    .louvor-notification-preferences > summary {width:100%;}
+    .louvor-notification-preferences .form-actions button {width:100%;}
+}

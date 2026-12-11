@@ -15,52 +15,29 @@
         Biblioteca: {{ team.church.name }}{% if return_event %} · {{ return_event.title }}{% endif %}
     </p>
 
-    <form method="post" class="management-form">
+    <form method="post" class="management-form louvor-song-form" data-reference-search>
 
         {% csrf_token %}
 
         {{ form.non_field_errors }}
-        <section class="louvor-youtube-import louvor-hub-panel" data-youtube-import data-endpoint="{% url 'painel:youtube_preview' team.pk %}">
-            <h2>Importar do YouTube</h2>
-            <p class="muted">Cole o link de um vídeo para consultar o título e o canal. Revise os dados antes de aplicar. O cadastro manual continua disponível.</p>
-            {{ form.youtube_url.errors }}
-            <p>{{ form.youtube_url.label_tag }} {{ form.youtube_url }}</p>
-            <div class="louvor-card-actions">
-                <button class="secondary-button" type="button" data-youtube-fetch hidden>Consultar vídeo</button>
-            </div>
-            <p class="muted" data-youtube-message role="status" aria-live="polite" hidden></p>
-            <div data-youtube-preview hidden>
-                <div class="louvor-youtube-result">
-                    <div><span class="muted">Título do vídeo</span><strong data-youtube-title></strong></div>
-                    <div><span class="muted">Canal</span><strong data-youtube-channel></strong></div>
-                </div>
-                <p class="muted">O nome do canal pode ser diferente do artista. Selecione apenas os dados que deseja utilizar.</p>
-                <label class="louvor-youtube-option"><input type="checkbox" data-youtube-use-title> Usar o título do vídeo</label>
-                <label class="louvor-youtube-option"><input type="checkbox" data-youtube-use-channel> Usar o canal como artista</label>
-                <div class="louvor-card-actions"><button class="action" type="button" data-youtube-apply>Aplicar dados selecionados</button></div>
-            </div>
-        </section>
-        <details class="louvor-hub-panel" data-reference-search>
-            <summary>Encontrar cifra e vídeo</summary>
-            <p class="muted">Pesquise pelo título e artista. Abra o resultado, confira a versão e cole o link nos campos da música. O link da cifra deve ser preenchido manualmente; para os dados do vídeo, use a consulta acima.</p>
-            <p class="muted" data-reference-hint>Preencha o título da música para habilitar a busca.</p>
-            <div data-reference-links hidden><div class="louvor-card-actions">
-                <a class="secondary-button" data-reference-type="chord" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>
-                <a class="secondary-button" data-reference-type="video" target="_blank" rel="noopener noreferrer">Buscar no YouTube</a>
-                <a class="secondary-button" data-reference-type="lesson" target="_blank" rel="noopener noreferrer">Buscar videoaula</a>
-            </div></div>
-        </details>
         {% for field in form %}
-            {% if field.name != "youtube_url" %}
-                {{ field.errors }}
-                <p>
-                    {{ field.label_tag }} {{ field }}
-                    {% if field.help_text %}<span class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
-                </p>
-            {% endif %}
+            {{ field.errors }}
+            <div class="louvor-song-field">
+                {{ field.label_tag }} {{ field }}
+                {% if field.help_text %}<span class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+                {% if field.name == "youtube_url" or field.name == "chord_url" %}
+                    <div class="louvor-song-reference">
+                        {% if field.name == "youtube_url" %}
+                            <a data-reference-type="video" target="_blank" rel="noopener noreferrer" hidden>Buscar no YouTube <span aria-hidden="true">&#8599;</span></a>
+                        {% else %}
+                            <a data-reference-type="chord" target="_blank" rel="noopener noreferrer" hidden>Buscar no Cifra Club <span aria-hidden="true">&#8599;</span></a>
+                        {% endif %}
+                        <span class="muted" data-reference-hint>Preencha o título para pesquisar.</span>
+                    </div>
+                {% endif %}
+            </div>
         {% endfor %}
-        <link rel="stylesheet" href="{% static 'painel/louvor_youtube_import.css' %}">
-        <script src="{% static 'painel/louvor_youtube_import.js' %}" defer></script>
+        <link rel="stylesheet" href="{% static 'painel/louvor_song_form.css' %}">
         <script src="{% static 'painel/louvor_reference_search.js' %}" defer></script>
 
         <div class="form-actions">

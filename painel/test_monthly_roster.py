@@ -245,3 +245,14 @@ class MonthlyRosterTests(TestCase):
         response = self.preview(events=extra, quotas=[(self.drums, 20), (self.keys, 20)])
         self.assertContains(response, "Informe até 500 vagas")
         self.assertFalse(EventAssignment.objects.exists())
+
+    def test_fresh_same_day_candidate_overrides_lower_historical_workload(self):
+        first = self.events[0]
+        evening = self.make_event(first.start_at + timedelta(hours=6))
+        EventAssignment.objects.create(event=first, member=self.ana, function=self.drums)
+        # Bruno has a higher previous workload, but has not served today.
+        for n in (2, 4, 6):
+            earlier = self.make_event(first.start_at - timedelta(days=n))
+            EventAssignment.objects.create(event=earlier, member=self.bruno, function=self.drums)
+        result = self.preview(events=[evening])
+        self.assertEqual(self.rows(result), [(evening.pk, self.bruno.pk, self.drums.pk)])

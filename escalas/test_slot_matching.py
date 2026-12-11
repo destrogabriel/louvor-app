@@ -35,3 +35,20 @@ class SlotMatchingTests(unittest.TestCase):
             self.assertEqual(len(set(result.values())), len(result))
             self.assertTrue(all(candidate in options[slot] for slot, candidate in result.items()))
             self.assertEqual(result, match_slots(options))
+
+    def test_preferred_candidate_is_chosen_over_repeated_candidate(self):
+        options = {"guitar": ["repeat", "fresh"], "drums": ["repeat"]}
+        self.assertEqual(match_slots(options, preferred={"fresh"}), {"guitar": "fresh", "drums": "repeat"})
+        self.assertEqual(match_slots({"guitar": ["repeat", "fresh"]}, preferred={"fresh"}), {"guitar": "fresh"})
+
+    def test_preferred_matching_matches_exhaustive_optimum(self):
+        rng = random.Random(203)
+        for _ in range(120):
+            options = {i: [j for j in range(4) if rng.random() < .5] for i in range(4)}
+            preferred = {j for j in range(4) if rng.random() < .5}
+            result = match_slots(options, preferred=preferred)
+            best = max((len(chosen), len(set(chosen) & preferred))
+                       for selection in itertools.product(*([None] + options[i] for i in options))
+                       for chosen in [[x for x in selection if x is not None]]
+                       if len(chosen) == len(set(chosen)))
+            self.assertEqual((len(result), len(set(result.values()) & preferred)), best)

@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -158,8 +159,10 @@ def event_detail(request, pk):
             event=event, teams=form_teams,
         )
         if request.method == "POST" and form.is_valid():
-            form.save()
-            return redirect("painel:event_detail", pk=event.pk)
+            assignment = form.save()
+            messages.success(request, "Integrante adicionado à escala.")
+            return redirect(reverse("painel:event_detail", args=[event.pk])
+                            + f"?equipe={assignment.member.team_id}#adicionar-integrante")
     elif request.method == "POST":
         raise PermissionDenied
 
@@ -247,11 +250,17 @@ def assignment_remove(request, pk):
         )).select_related("member__user", "member__team", "function").select_for_update(of=("self",)), pk=pk,
     )
     event_id = event.pk
+    team_id = assignment.member.team_id
     notify_removal(event, assignment)
     close_pending_for_assignment(assignment)
     assignment.delete()
 
-    return redirect("painel:event_detail", pk=event_id)
+    url = reverse("painel:event_detail", args=[event_id])
+    # Preserve the open form only when the originating team was selected;
+    # otherwise return directly to the card whose roster changed.
+    if request.POST.get("open_team") == str(team_id):
+        return redirect(url + f"?equipe={team_id}#adicionar-integrante")
+    return redirect(url + f"#equipe-{team_id}")
 
 
 def my_assignments_for(user):

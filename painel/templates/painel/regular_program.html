@@ -1,7 +1,7 @@
 {% extends "painel/base.html" %}
 {% block title %}Montar escala do mês | Louvor APP{% endblock %}
 {% block content %}
-<main class="container louvor-event-hub louvor-reuse-page">
+<main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace">
     <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>Montar escala do mês</h1><p class="muted">Escolha o mês e monte as escalas da programação padrão.</p></div><a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar à agenda</a></header>
     {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}

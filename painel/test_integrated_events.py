@@ -291,3 +291,26 @@ class IntegratedEventTests(TestCase):
         self.assertContains(response, "Repertório")
         self.assertNotContains(response, "Cadastro:")
         self.assertContains(response, self.church.name)
+
+    def test_delete_draft_returns_to_manage_events(self):
+        self.client.force_login(self.base_leader)
+        response = self.client.post(reverse("painel:event_remove", args=[self.event.pk]), {"operation": "delete"})
+        self.assertRedirects(response, reverse("painel:agenda_list") + "?modo=gerenciar", fetch_redirect_response=False)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
+    def test_consecutive_manual_assignments_keep_authorized_team_form_open(self):
+        self.client.force_login(self.vocal_leader)
+        url = reverse("painel:event_detail", args=[self.event.pk])
+        selected = url + f"?equipe={self.vocal.pk}"
+        target = selected + "#adicionar-integrante"
+        for function in (self.fn, self.fn2):
+            response = self.client.post(selected, {"member": self.singer_member.pk, "function": function.pk, "notes": ""})
+            self.assertRedirects(response, target, fetch_redirect_response=False)
+            reopened = self.client.get(selected)
+            self.assertEqual(reopened.context["form_group_id"], self.vocal.pk)
+            self.assertContains(reopened, 'id="adicionar-integrante"')
+        self.assertEqual(self.event.assignments.count(), 2)
+        assignment = self.event.assignments.get(function=self.fn)
+        response = self.client.post(reverse("painel:assignment_remove", args=[assignment.pk]), {"open_team": self.vocal.pk})
+        self.assertRedirects(response, target, fetch_redirect_response=False)
+        self.assertEqual(self.event.assignments.count(), 1)

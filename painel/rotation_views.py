@@ -168,7 +168,7 @@ def signature(rule, month, user, selected, include_acoustic, result):
                     "start": item["event"].start_at.isoformat(), "end": item["event"].end_at.isoformat(),
                     "arrival": item["event"].arrival_at.isoformat(),
                     "formation": {k: list(v) if isinstance(v, tuple) else v for k, v in item["formation"].items()},
-                    "rows": [[r["member"].pk, r["function"].pk] for r in item["rows"]],
+                    "rows": [[r["member"].pk, r["function"].pk, bool(r.get("repeat_day"))] for r in item["rows"]],
                     "summary": [[r["team"].pk, r["function"].pk, r["optional"], r["existing"], r["suggested"], r["missing"]]
                                 for r in item["summary"]]}
                    for item in result["events"]],
@@ -306,10 +306,12 @@ def rotation_month(request):
     current = signature(rule, month, request.user, selected, include_acoustic, result)
     context["result"] = result
     for item in result["events"]:
-        suggestions = {(r["member"].team_id, r["function"].pk): r["member"].user for r in item["rows"]}
+        suggestions = {(r["member"].team_id, r["function"].pk): r for r in item["rows"]}
         for row in item["summary"]:
-            user = suggestions.get((row["team"].pk, row["function"].pk))
+            suggestion = suggestions.get((row["team"].pk, row["function"].pk))
+            user = suggestion["member"].user if suggestion else None
             row["candidate"] = (user.get_full_name() or user.get_username()) if user else ""
+            row["repeat_day"] = bool(suggestion and suggestion.get("repeat_day"))
     if approved is not None:
         if approved != current:
             context["error"] = "A configuração, programação ou disponibilidade mudou. Revise a nova sugestão."

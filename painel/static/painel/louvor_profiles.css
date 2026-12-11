@@ -672,3 +672,53 @@ html[data-louvor-theme="dark"] .ministry-profile-status-label {color:#d0c6ff;}
         width: 100%;
     }
 }
+
+
+/* Monthly scheduling workspace: keep content inside cards, with a clear
+   accordion and full-width actions on small touchscreens. */
+.louvor-month-workspace {display:grid;gap:14px;min-width:0;max-width:100%;}
+.louvor-month-workspace > .louvor-hub-panel {
+    padding:clamp(12px,3vw,22px);margin:0;min-width:0;max-width:100%;
+}
+.louvor-month-workspace > .louvor-hub-panel > :first-child {margin-top:0;}
+.louvor-month-workspace > .louvor-hub-panel > :last-child {margin-bottom:0;}
+.louvor-month-workspace .management-form {
+    width:100%;max-width:100%;min-width:0;margin:0;padding:0;
+    border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.louvor-month-workspace .management-form > :is(p,fieldset) {min-width:0;max-width:100%;}
+.louvor-month-workspace .management-form > h3 {margin:20px 0 6px;}
+.louvor-month-workspace .management-form > h3:first-of-type {margin-top:10px;}
+.louvor-month-workspace .management-form > h3:not(:first-of-type) {padding-top:16px;border-top:1px solid var(--event-border);}
+.louvor-month-workspace .management-form :is(input,select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;}
+.louvor-month-workspace .management-form input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {width:100%;}
+.louvor-month-workspace details {min-width:0;max-width:100%;}
+.louvor-month-workspace details > summary {
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    list-style:none;min-height:48px;cursor:pointer;font-weight:650;
+    padding:10px 12px;border:1px solid var(--event-border);border-radius:9px;
+    background:var(--background);color:var(--text);overflow-wrap:anywhere;
+}
+.louvor-month-workspace details > summary::-webkit-details-marker {display:none;}
+.louvor-month-workspace details > summary::after {
+    content:"";width:9px;height:9px;border-right:2px solid currentColor;
+    border-bottom:2px solid currentColor;transform:rotate(45deg);flex:none;margin:0 3px 4px;
+}
+.louvor-month-workspace details[open] > summary::after {transform:rotate(225deg);margin:4px 3px 0;}
+.louvor-month-workspace details[open] > summary {margin-bottom:14px;}
+.louvor-month-workspace .agenda-header-actions {justify-content:flex-start;gap:10px;margin:0;min-width:0;max-width:100%;}
+.louvor-month-workspace .agenda-header-actions > :is(a,button) {margin:0;min-width:0;max-width:100%;white-space:normal;}
+.louvor-month-workspace .louvor-hub-row-info {min-width:0;overflow-wrap:anywhere;}
+.louvor-month-workspace .louvor-hub-row > .secondary-button {margin:0;}
+@media(max-width:767px) {
+    html .app-content .louvor-month-workspace .management-form {padding:0;max-width:100%;}
+    .louvor-month-workspace .louvor-hub-header > a,
+    .louvor-month-workspace .management-form > button,
+    .louvor-month-workspace .louvor-reuse-confirm > button {width:100%;margin:0;}
+    .louvor-month-workspace .agenda-header-actions {display:grid;grid-template-columns:minmax(0,1fr);width:100%;}
+    .louvor-month-workspace .agenda-header-actions > :is(a,button) {width:100%;}
+    .louvor-month-workspace .louvor-hub-row {display:grid;grid-template-columns:minmax(0,1fr);padding:12px 0;gap:8px;}
+    .louvor-month-workspace .louvor-hub-row > .secondary-button {width:100%;}
+    .louvor-month-workspace .louvor-reuse-row {grid-template-columns:minmax(0,1fr);}
+    .louvor-month-workspace .louvor-reuse-status {justify-self:start;}
+}

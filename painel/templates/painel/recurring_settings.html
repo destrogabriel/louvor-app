@@ -1,7 +1,7 @@
 {% extends "painel/base.html" %}
 {% block title %}Eventos recorrentes | Louvor APP{% endblock %}
 {% block content %}
-<main class="container louvor-event-hub louvor-reuse-page">
+<main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace">
     <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>Eventos recorrentes</h1><p class="muted">Defina a programação padrão da igreja uma única vez.</p></div><a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar à agenda</a></header>
     {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% if has_churches %}<section class="louvor-hub-panel"><form method="get" class="management-form">{{ scope.as_p }}<button class="secondary-button" type="submit">Selecionar igreja</button></form></section>

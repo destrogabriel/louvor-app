@@ -1,7 +1,7 @@
 {% extends "painel/base.html" %}
 {% block title %}Rodízio mensal | Louvor APP{% endblock %}
 {% block content %}
-<main class="container louvor-event-hub louvor-reuse-page">
+<main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace">
     <header class="louvor-hub-header">
         <div class="louvor-hub-title"><p class="eyebrow">PROGRAMAÇÃO · ESCALA INTELIGENTE</p><h1>Sugestões do mês</h1><p class="muted">Confira os integrantes sugeridos e aplique as escalas em rascunho.</p></div>
         <a class="secondary-button" href="{% url 'painel:regular_program' %}{% if rule %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% endif %}">Voltar ao mês</a>
@@ -16,7 +16,7 @@
     <section class="louvor-hub-panel louvor-reuse-panel">
         <h2>{{ rule.church.name }} · {{ month|date:"F/Y" }}</h2>
         <p><strong>Equipes que você pode escalar:</strong> {{ managed_names|join:", " }}</p>
-        <p class="muted">As funções, indisponibilidades e o rodízio semanal são considerados automaticamente.</p>
+        <p class="muted">As funções, indisponibilidades e o rodízio semanal são considerados automaticamente. Pessoas diferentes são priorizadas nos cultos do mesmo dia; repetições só são sugeridas para vagas obrigatórias.</p>
         {% if skipped %}<h3>Eventos que precisam de revisão manual</h3><ul class="louvor-hub-list">{% for item in skipped %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ item.event.title }} · {{ item.event.start_at|date:"d/m H:i" }}</strong><span>{{ item.reason }}</span></div></li>{% endfor %}</ul>{% endif %}
         {% if form and has_events %}
         <details{% if not result %} open{% endif %}><summary>Escolher cultos e opções</summary><form method="post" class="management-form monthly-roster-form">
@@ -46,7 +46,7 @@
                 {% if item.formation.changed %}<p class="unavailability-warning">Equipes atuais: {{ item.event.team_names }}. Os vínculos serão ajustados para a formação sugerida ao confirmar.</p>{% endif %}
                 <ul class="louvor-reuse-list">
                     {% for row in item.summary %}<li class="louvor-reuse-row"><div><strong>{{ row.function.name }}{% if row.optional %} (opcional){% endif %}</strong><span class="muted">{{ row.team.name }}</span></div>
-                    {% if row.candidate %}<span class="louvor-reuse-status is-ready">{{ row.candidate }}</span>{% elif row.existing %}<span class="muted">Já escalado</span>{% elif row.optional %}<span class="muted">Opcional · sem candidato</span>{% else %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% endif %}</li>{% endfor %}
+                    {% if row.candidate %}<div><span class="louvor-reuse-status is-ready">{{ row.candidate }}</span>{% if row.repeat_day %}<small class="louvor-reuse-status is-skipped">Também escalado neste dia</small>{% endif %}</div>{% elif row.existing %}<span class="muted">Já escalado</span>{% elif row.optional %}<span class="muted">Opcional · sem candidato</span>{% else %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% endif %}</li>{% endfor %}
                 </ul>
             {% endif %}
         </section>

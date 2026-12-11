@@ -1,9 +1,9 @@
 """Read-only rotation planner. Only reviewed, future draft services are changed.
 
 Required roles are matched jointly across the vocal and instrumental teams.
-A person can serve the same team twice in a day, but never switch teams in
-an automatically suggested assignment. Optional acoustic slots are handled
-only after required roles for the day have been considered.
+Distinct people are matched across the whole day first. A repeat in the same
+team is allowed only as a fallback for required roles; team switches remain
+blocked. Optional acoustic slots never introduce a same-day repeat.
 """
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
@@ -17,6 +17,7 @@ from .models import Event, EventAssignment
 from .publication import valid_assignments
 from .rotation_logic import regular_teams, same_day_allowed, choose_required
 from .smart_roster import eligible_members, HISTORY_DAYS
+from .slot_matching import match_slots
 
 
 MAX_EVENTS = 20
@@ -65,6 +66,7 @@ def plan_rotation(rule, events, *, include_acoustic=True):
     events = sorted(events, key=lambda e: (e.start_at, e.pk))
     teams = {team.pk: team for team in (rule.worship_team, rule.first_base, rule.second_base)}
     day_usage = defaultdict(set)
+    day_events = defaultdict(set)
     projected = {}
     results = []
     if not events:
@@ -75,14 +77,17 @@ def plan_rotation(rule, events, *, include_acoustic=True):
         event__team__church_id=rule.church_id, event__status=Event.Status.SCHEDULED,
         event__start_at__gte=start, event__start_at__lt=end,
     ).exclude(status=EventAssignment.Status.DECLINED)).values_list(
-        "event__start_at", "member__user_id", "member__team_id")
-    for stamp, user, team in existing_days:
-        day_usage[timezone.localtime(stamp).date(), user].add(team)
+        "event__start_at", "member__user_id", "member__team_id", "event_id")
+    for stamp, user, team, event_id in existing_days:
+        day = timezone.localtime(stamp).date()
+        day_usage[day, user].add(team)
+        day_events[day, user].add(event_id)
 
     def record(item, row):
         item["rows"].append(row)
         event, member = item["event"], row["member"]
         day_usage[local_day(event), member.user_id].add(member.team_id)
+        day_events[local_day(event), member.user_id].add(event.pk)
         projected.setdefault(event.pk, (event, set()))[1].add(member.user_id)
 
     def available_for(event, team, member, occupied):
@@ -111,7 +116,7 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                     history[user] = (total + 1, max(last, prior.start_at))
         return history, older
 
-    def options_for(item, *, optional):
+    def options_for(item, *, optional, fresh_only=False):
         event = item["event"]
         formation = item["formation"]
         existing = list(event.assignments.select_related("member__user", "member__team", "function"))
@@ -141,7 +146,8 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                 if counts[slot]:
                     continue
                 candidates = [m for m in memberships[team_id] if fn.pk in {f.pk for f in m.smart_functions}
-                              and (m.pk, fn.pk) not in exact and available_for(event, team, m, occupied)]
+                              and (m.pk, fn.pk) not in exact and available_for(event, team, m, occupied)
+                              and (not fresh_only or not day_events[local_day(event), m.user_id])]
                 def rank(m):
                     total, last = history.get(m.user_id, (0, older))
                     return (team_id == rule.worship_team_id and m.user_id in base_users,
@@ -149,9 +155,31 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                 candidates.sort(key=rank)
                 options[slot] = [m.user_id for m in candidates]
                 by_slot[slot] = ({m.user_id: m for m in candidates}, fn)
-        for slot, user in choose_required(options).items():
-            members, fn = by_slot[slot]
+        return options, by_slot
+
+    def fresh_day(items, *, optional):
+        # One capacity per person for all selected services on this date, not
+        # just for each individual event. Scarce roles in the evening can
+        # reserve a musician even when the morning service has more choices.
+        options, details = {}, {}
+        for item in items:
+            slots, lookup = options_for(item, optional=optional, fresh_only=True)
+            for slot, candidates in slots.items():
+                key = (item["event"].pk, *slot)
+                options[key] = candidates
+                details[key] = (item, *lookup[slot])
+        for key, user in choose_required(options).items():
+            item, members, fn = details[key]
             record(item, {"member": members[user], "function": fn, "optional": optional})
+
+    def fill_required(item):
+        options, by_slot = options_for(item, optional=False)
+        day = local_day(item["event"])
+        preferred = {user for candidates in options.values() for user in candidates
+                     if not day_events[day, user]}
+        for slot, user in match_slots(options, preferred=preferred).items():
+            members, fn = by_slot[slot]
+            record(item, {"member": members[user], "function": fn, "optional": False})
 
     for day, group in groupby(events, key=local_day):
         day_items = []
@@ -160,20 +188,25 @@ def plan_rotation(rule, events, *, include_acoustic=True):
             item = {"event": event, "formation": formation, "rows": [], "summary": [], "missing": 0}
             if not formation.get("error"):
                 item["teams"] = [teams[pk] for pk in formation["team_ids"]]
-                options_for(item, optional=False)
                 day_items.append(item)
             results.append(item)
-        # The optional acoustic slot never consumes a candidate needed for a
-        # required role in the second service on that day.
+        fresh_day(day_items, optional=False)
+        # Only repeat if a mandatory slot remains unfilled. Recheck eligibility,
+        # including all suggestions already made for this day.
+        for item in day_items:
+            fill_required(item)
+        # Optional acoustic roles must not displace a mandatory role or require
+        # somebody to play a second service on the same date.
         if include_acoustic and rule.acoustic_id:
-            for item in day_items:
-                options_for(item, optional=True)
+            fresh_day(day_items, optional=True)
         for item in day_items:
             event = item["event"]
             active = event.assignments.filter(member__is_active=True, member__removed_at__isnull=True,
                 member__user__is_active=True, member__team__is_active=True, function__is_active=True).exclude(
                 status=EventAssignment.Status.DECLINED)
             existing = Counter(active.values_list("member__team_id", "function_id"))
+            for row in item["rows"]:
+                row["repeat_day"] = len(day_events[day, row["member"].user_id]) > 1
             added = Counter((r["member"].team_id, r["function"].pk) for r in item["rows"])
             for team in item["teams"]:
                 for fn, optional in roles_for(rule, team.pk, include_acoustic):

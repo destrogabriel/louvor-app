@@ -40,7 +40,7 @@
                             <div class="louvor-hub-row-info"><strong>{{ assignment.function.name }}</strong><span class="muted">{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}</span></div>
                             <div class="louvor-hub-row-actions">
                                 <span class="assignment-status {{ assignment.status|lower }}">{{ assignment.get_status_display }}</span>
-                                {% if group.can_manage %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
+                                {% if group.can_manage %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}{% if group.show_add_form %}<input type="hidden" name="open_team" value="{{ group.team.pk }}">{% endif %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
                             </div>
                         </li>
                     {% empty %}<li class="louvor-hub-empty muted">{% if coordination and coordination.selected != "todos" %}Nenhuma escalação com este status nesta equipe.{% else %}Escala em preparação.{% endif %}</li>{% endfor %}
@@ -48,6 +48,7 @@
                     {% if group.show_add_form %}
                         <div class="louvor-hub-team-form" id="adicionar-integrante">
                             <h4>Adicionar integrante{% if not selected_assignment_team %} · equipes que você gerencia{% endif %}</h4>
+                            {% for message in messages %}{% if 'success' in message.tags %}<p class="muted" role="status">{{ message }}</p>{% endif %}{% endfor %}
                             <form method="post" class="management-form" id="louvor-assignment-form" action="{% url 'painel:event_detail' event.pk %}{% if selected_assignment_team %}?equipe={{ selected_assignment_team.pk }}{% endif %}#adicionar-integrante">
                                 {% csrf_token %}
                                 {{ form.as_p }}

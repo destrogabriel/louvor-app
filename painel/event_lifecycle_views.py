@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -98,7 +99,7 @@ def event_remove(request, pk):
                 messages.error(request, "Não foi possível excluir o rascunho. Existem registros vinculados que precisam ser preservados.")
                 return redirect("painel:event_detail", pk=pk)
             messages.success(request, "Rascunho excluído. Integrantes e músicas da biblioteca foram preservados.")
-            return redirect("painel:agenda_list")
+            return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
 
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status"])

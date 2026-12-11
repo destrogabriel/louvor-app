@@ -439,3 +439,39 @@ class RotationRosterTests(TestCase):
         self.assertContains(response, "difere do rodízio")
         self.assertTrue(self.ebd.additional_teams.filter(pk=self.base_y.pk).exists())
         self.assertFalse(EventAssignment.objects.exists())
+
+    def test_sunday_uses_distinct_people_when_full_alternative_formation_exists(self):
+        for team, roles in ((self.worship, ("soprano", "contralto", "tenor", "minister")),
+                            (self.base_x, ("guitar", "drums", "keys", "bass"))):
+            for role in roles:
+                member = TeamMember.objects.create(team=team, user=get_user_model().objects.create_user(
+                    username=f"alternative_{team.pk}_{role}"))
+                member.functions.add(self.roles[role])
+        result = plan_rotation(self.rule, [self.ebd, self.evening])
+        rows = [row for item in result["events"] for row in item["rows"]]
+        self.assertEqual(result["missing"], 0)
+        self.assertEqual(len(rows), 16)
+        self.assertEqual(len({row["member"].user_id for row in rows}), 16)
+        self.assertFalse(any(row["repeat_day"] for row in rows))
+
+    def test_existing_evening_assignment_reserves_member_from_morning_if_alternative(self):
+        member = TeamMember.objects.create(team=self.worship, user=get_user_model().objects.create_user(username="extra_soprano"))
+        member.functions.add(self.roles["soprano"])
+        EventAssignment.objects.create(event=self.evening, member=self.vocal_members["soprano"], function=self.roles["soprano"])
+        result = plan_rotation(self.rule, [self.ebd])
+        soprano = next(row for row in result["events"][0]["rows"] if row["function"].pk == self.roles["soprano"].pk)
+        self.assertEqual(soprano["member"].pk, member.pk)
+        self.assertFalse(soprano["repeat_day"])
+
+    def test_repeats_flagged_only_for_required_roles_and_acoustic_optional(self):
+        acoustic = TeamMember.objects.create(team=self.base_x, user=get_user_model().objects.create_user(username="one_acoustic"))
+        acoustic.functions.add(self.roles["acoustic"])
+        result = plan_rotation(self.rule, [self.ebd, self.evening])
+        rows = [row for item in result["events"] for row in item["rows"]]
+        self.assertEqual(result["missing"], 0)
+        self.assertEqual(len(rows), 17)
+        self.assertEqual(sum(row["optional"] for row in rows), 1)
+        self.assertTrue(all(row["repeat_day"] for row in rows if not row["optional"]))
+        self.assertFalse(any(row["repeat_day"] for row in rows if row["optional"]))
+        response = self.preview([self.ebd, self.evening])
+        self.assertContains(response, "Também escalado neste dia")

@@ -7,25 +7,38 @@ merely because an earlier slot picked a versatile musician.
 """
 
 
-def match_slots(options):
+def match_slots(options, *, preferred=None):
+    """Maximize filled slots, preferring a maximum number of fresh capacities.
+
+    The optional preferred set contains candidate keys, not slot IDs. First
+    match only preferred keys; then augment through all candidates to fill
+    remaining slots without discarding already used preferred capacities.
+    """
     owners = {}
 
-    def assign(slot, visited):
+    def assign(slot, visited, choices):
         # Prefer free candidates before moving an earlier suggestion.
-        for candidate in options[slot]:
+        for candidate in choices[slot]:
             if candidate not in visited and candidate not in owners:
                 visited.add(candidate)
                 owners[candidate] = slot
                 return True
-        for candidate in options[slot]:
+        for candidate in choices[slot]:
             if candidate in visited:
                 continue
             visited.add(candidate)
-            if assign(owners[candidate], visited):
+            if assign(owners[candidate], visited, choices):
                 owners[candidate] = slot
                 return True
         return False
 
+    if preferred is not None:
+        fresh = {slot: [c for c in candidates if c in preferred]
+                 for slot, candidates in options.items()}
+        for slot in sorted(fresh, key=lambda item: len(fresh[item])):
+            assign(slot, set(), fresh)
+    filled = set(owners.values())
     for slot in sorted(options, key=lambda item: len(options[item])):
-        assign(slot, set())
+        if slot not in filled:
+            assign(slot, set(), options)
     return {slot: candidate for candidate, slot in owners.items()}

@@ -1,6 +1,6 @@
 """Draft-only roster suggestions; no write or notification in the planner."""
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q
 from django.utils import timezone
@@ -154,7 +154,22 @@ def plan_roster(event, team, functions, quotas, *, projected=()):
                       and (not group or (m.user_id, group) not in occupied)]
         for index in range(max(0, quotas[function_id] - counts[function_id])):
             options[(function_id, index)] = candidates
-    matched = match_slots(options)
+    # Prefer people not serving in another event on this date, even when
+    # their 90-day workload is lower. Required vacancies still take priority.
+    day = timezone.localtime(event.start_at).date()
+    day_start = timezone.make_aware(datetime.combine(day, time.min))
+    day_end = timezone.make_aware(datetime.combine(day + timedelta(days=1), time.min))
+    day_users = set(valid_assignments(EventAssignment.objects.filter(
+        event__team__church_id=team.church_id, event__status=Event.Status.SCHEDULED,
+        event__start_at__gte=day_start, event__start_at__lt=day_end,
+        member__user_id__in=by_user,
+    ).exclude(event=event).exclude(status=EventAssignment.Status.DECLINED)).values_list("member__user_id", flat=True))
+    for prior, users in projected:
+        if prior.pk != event.pk and timezone.localtime(prior.start_at).date() == day:
+            day_users.update(users)
+    preferred = {candidate for candidates in options.values() for candidate in candidates
+                 if candidate[0] not in day_users}
+    matched = match_slots(options, preferred=preferred)
     rows = [{"member": by_user[matched[slot][0]], "function": functions[slot[0]]}
             for slot in options if slot in matched]
     additions = Counter(row["function"].pk for row in rows)

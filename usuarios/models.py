@@ -197,6 +197,7 @@ class MemberProfile(models.Model):
         "equipe.MinistryFunction", blank=True, related_name="personal_profiles",
         verbose_name="Habilidades pessoais",
     )
+    status = models.CharField("Status", max_length=150, blank=True, default="")
 
 
 class MemberProfilePhoto(models.Model):

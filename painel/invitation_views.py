@@ -22,7 +22,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 
 from equipe.models import Team, TeamMember
 from equipe.permissions import teams_for, can_manage_team
-from usuarios.models import TeamInvitation
+from usuarios.models import MemberContact, TeamInvitation
 
 from .invitation_forms import (
     InvitationForm,
@@ -389,6 +389,9 @@ def invitation_register(request):
                     user = form.save(commit=False)
                     user.email = locked.email
                     user.save()
+                    MemberContact.objects.create(
+                        user=user, whatsapp_number=form.cleaned_data["whatsapp"],
+                    )
 
                 member, created = TeamMember.objects.get_or_create(
                     team=locked.team,
@@ -415,7 +418,8 @@ def invitation_register(request):
                             "Existem escalações em aberto. Procure seu líder antes de reativar o vínculo."
                         )
                     member.is_active = True
-                    member.save(update_fields=["is_active"])
+                    member.removed_at = None
+                    member.save(update_fields=["is_active", "removed_at"])
                     member.functions.set(locked.functions.filter(is_active=True))
                 elif created:
                     member.functions.set(

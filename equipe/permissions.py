@@ -37,6 +37,6 @@ def can_manage_team(user, team):
 def visible_memberships_for(user):
     """Same directory scope for lists, filters and direct member details."""
     managed = teams_for(user, leaders_only=True)
-    return TeamMember.objects.filter(team__in=teams_for(user)).filter(
+    return TeamMember.objects.filter(team__in=teams_for(user), removed_at__isnull=True).filter(
         Q(team__in=managed) | Q(is_active=True, user__is_active=True)
     )

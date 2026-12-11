@@ -99,6 +99,8 @@ class TeamMember(models.Model):
         "Ativo", default=True
     )
 
+    removed_at = models.DateTimeField("Removido em", null=True, blank=True, editable=False)
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )

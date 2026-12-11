@@ -119,6 +119,7 @@ class MemberLifecycleTests(TestCase):
         self.assertEqual(self.client.post(self.url(), {"confirm": "yes"}).status_code, 302)
         self.link.refresh_from_db(); old.refresh_from_db()
         self.assertFalse(self.link.is_active)
+        self.assertIsNotNone(self.link.removed_at)
         self.assertIsNotNone(old.revoked_at)
         self.assertTrue(EventAssignment.objects.filter(pk=assignment.pk).exists())
         self.assertContains(self.client.get(reverse("painel:invitation_accept", args=[old_token]), follow=True), "Convite indisponível")
@@ -127,6 +128,7 @@ class MemberLifecycleTests(TestCase):
         self.assertEqual(self.accept(path).status_code, 302)
         self.link.refresh_from_db(); invitation.refresh_from_db()
         self.assertTrue(self.link.is_active)
+        self.assertIsNone(self.link.removed_at)
         self.assertEqual(list(self.link.functions.all()), [self.voice])
         self.assertIsNotNone(invitation.accepted_at)
         self.assertTrue(EventAssignment.objects.filter(pk=assignment.pk, member=self.link, function=self.fn).exists())
@@ -196,3 +198,78 @@ class MemberLifecycleTests(TestCase):
         self.member.save(update_fields=["verified_email"])
         self.assertEqual(self.client.post(reverse("painel:password_reset"), {"email": self.member.email}).status_code, 302)
         self.assertEqual(len(mail.outbox), 0)
+
+
+    def test_admin_force_removes_only_open_assignments_and_archives_history(self):
+        future = self.assignment(future=True)
+        draft = self.assignment(future=True)
+        draft.event.is_published = False
+        draft.event.save(update_fields=["is_published"])
+        draft.status = EventAssignment.Status.PENDING
+        draft.save(update_fields=["status"])
+        past = self.assignment(future=False)
+        cancelled = self.assignment(future=True)
+        cancelled.event.status = Event.Status.CANCELLED
+        cancelled.event.save(update_fields=["status"])
+        declined = self.assignment(future=True)
+        declined.status = EventAssignment.Status.DECLINED
+        declined.save(update_fields=["status"])
+        other_event = Event.objects.create(team=self.other_team, title="Outro culto", event_type=Event.EventType.SERVICE,
+            start_at=future.event.start_at, end_at=future.event.end_at, is_published=True)
+        self.other_link.functions.add(self.fn)
+        other_assignment = EventAssignment.objects.create(event=other_event, member=self.other_link, function=self.fn)
+        self.link.is_active = False
+        self.link.save(update_fields=["is_active"])
+        old, _ = self.issue()
+        self.client.force_login(self.admin)
+        confirmation = self.client.get(self.url())
+        self.assertContains(confirmation, "Rascunho")
+        self.assertContains(confirmation, "Remover integrante e escalações")
+        self.assertEqual(confirmation.context["open_count"], 2)
+        self.assertEqual(self.client.post(self.url(), {"confirm": "yes"}).status_code, 200)
+        self.assertTrue(EventAssignment.objects.filter(pk=future.pk).exists())
+        response = self.client.post(self.url(), {"confirm": "yes", "force_remove": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.link.refresh_from_db(); old.refresh_from_db()
+        self.assertFalse(self.link.is_active)
+        self.assertIsNotNone(self.link.removed_at)
+        self.assertIsNotNone(old.revoked_at)
+        self.assertFalse(EventAssignment.objects.filter(pk__in=[future.pk, draft.pk]).exists())
+        self.assertEqual(EventAssignment.objects.filter(pk__in=[past.pk, cancelled.pk, declined.pk, other_assignment.pk]).count(), 4)
+        self.assertEqual(Event.objects.filter(pk__in=[future.event_id, draft.event_id]).count(), 2)
+        self.assertTrue(TeamMember.objects.filter(pk=self.other_link.pk, is_active=True).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=self.member.pk, is_active=True).exists())
+        management = self.client.get(reverse("painel:member_manage", args=[self.member.pk]))
+        self.assertEqual([m.pk for m in management.context["memberships"]], [self.other_link.pk])
+        self.assertEqual(self.client.get(reverse("painel:member_edit", args=[self.link.pk])).status_code, 404)
+
+    def test_leader_cannot_force_even_with_forged_post(self):
+        assignment = self.assignment(future=True)
+        self.client.force_login(self.leader)
+        self.assertContains(self.client.get(self.url()), "solicite a remoção forçada ao administrador")
+        response = self.client.post(self.url(), {"confirm": "yes", "force_remove": "yes"})
+        self.assertEqual(response.status_code, 200)
+        self.link.refresh_from_db()
+        self.assertTrue(self.link.is_active)
+        self.assertIsNone(self.link.removed_at)
+        self.assertTrue(EventAssignment.objects.filter(pk=assignment.pk).exists())
+
+    def test_leader_can_deactivate_only_team_membership(self):
+        self.client.force_login(self.leader)
+        response = self.client.post(reverse("painel:member_edit", args=[self.link.pk]), {
+            "user": self.member.pk, "functions": [self.fn.pk],
+        })
+        self.assertEqual(response.status_code, 302)
+        self.link.refresh_from_db()
+        self.assertFalse(self.link.is_active)
+        self.assertIsNone(self.link.removed_at)
+        self.assertTrue(TeamMember.objects.filter(pk=self.other_link.pk, is_active=True).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=self.member.pk, is_active=True).exists())
+
+    def test_force_without_history_deletes_link_but_preserves_event(self):
+        assignment = self.assignment(future=True)
+        self.client.force_login(self.admin)
+        response = self.client.post(self.url(), {"confirm": "yes", "force_remove": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(TeamMember.objects.filter(pk=self.link.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=assignment.event_id).exists())

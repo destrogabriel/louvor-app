@@ -11,20 +11,32 @@
         {% if member.user.email %}<p class="muted">{{ member.user.email }}</p>{% endif %}
         {% if error %}<p class="flash-message error" role="alert">{{ error }}</p>{% endif %}
         {% if has_open_assignments %}
-            <p class="flash-message error">Existem escalações em aberto. Remova ou resolva essas escalações antes de continuar.</p>
+            <p class="flash-message error" role="alert">Este integrante possui {{ open_count }} escalaç{{ open_count|pluralize:"ão,ões" }} em aberto, incluindo rascunhos e eventos em andamento.</p>
+            <ul>
+            {% for item in open_items %}
+                <li><a href="{% url 'painel:event_detail' item.event_id %}">{{ item.event.title }}</a> · {{ item.event.start_at|date:"d/m/Y H:i" }} · {{ item.function.name }} · {{ item.get_status_display }}{% if not item.event.is_published %} · Rascunho{% endif %}</li>
+            {% endfor %}
+            </ul>
+            {% if open_count > 25 %}<p class="muted">Exibindo as primeiras 25 escalações. A confirmação inclui todas as escalações em aberto deste vínculo.</p>{% endif %}
+            {% if can_force_remove %}
+                <p>Ao confirmar, todas essas escalações em aberto serão retiradas deste integrante. Os eventos e os demais integrantes serão preservados.</p>
+            {% else %}
+                <p>Resolva essas escalações ou solicite a remoção forçada ao administrador.</p>
+            {% endif %}
         {% elif has_history %}
-            <p>Este vínculo possui histórico. Ele será inativado, sem apagar escalas ou registros anteriores.</p>
+            <p>Este vínculo possui histórico. Ele será arquivado e não aparecerá na lista de integrantes, sem apagar escalas ou registros anteriores.</p>
         {% else %}
             <p>O vínculo com esta equipe será excluído definitivamente, desde que não existam registros dependentes.</p>
         {% endif %}
         <p class="muted">A conta de acesso do usuário não será excluída. Os vínculos com outras equipes e o histórico serão preservados. Convites pendentes para esta equipe serão cancelados. Ao receber um novo convite, o integrante poderá retornar utilizando o mesmo e-mail e a mesma conta.</p>
-        {% if not has_open_assignments %}
+        {% if not has_open_assignments or can_force_remove %}
             <form method="post">
                 {% csrf_token %}
                 <p><label><input type="checkbox" name="confirm" value="yes" required> Confirmo a remoção deste vínculo.</label></p>
+                {% if has_open_assignments %}<p><label><input type="checkbox" name="force_remove" value="yes" required> Confirmo também a retirada de todas as escalações em aberto deste integrante.</label></p>{% endif %}
                 <div class="form-actions">
                     <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}">Voltar</a>
-                    <button class="danger-button" type="submit">{% if has_history %}Inativar integrante{% else %}Confirmar exclusão{% endif %}</button>
+                    <button class="danger-button" type="submit">{% if has_open_assignments %}Remover integrante e escalações{% else %}Confirmar remoção{% endif %}</button>
                 </div>
             </form>
         {% else %}

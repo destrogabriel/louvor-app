@@ -29,7 +29,7 @@ def member_list(request):
     if not request.user.is_superuser and not managed_ids:
         return redirect("painel:member_directory")
 
-    members = TeamMember.objects.filter(team__in=managed_teams)
+    members = TeamMember.objects.filter(team__in=managed_teams, removed_at__isnull=True)
 
     if search:
         members = members.filter(
@@ -72,14 +72,15 @@ def member_form(request, team_id=None, pk=None):
         member = get_object_or_404(
             TeamMember,
             pk=pk,
-            team__in=teams
+            team__in=teams,
+            removed_at__isnull=True,
         )
 
         if request.method == "POST":
             get_object_or_404(Team.objects.select_for_update(of=("self",)),
                               pk=member.team_id, pk__in=teams.values("pk"))
             member = get_object_or_404(TeamMember.objects.select_for_update(of=("self",)),
-                                       pk=pk, team__in=teams)
+                                       pk=pk, team__in=teams, removed_at__isnull=True)
 
         if (
             not request.user.is_superuser

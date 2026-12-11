@@ -1,12 +1,19 @@
-<div class="louvor-install" data-louvor-install>
-    <button class="louvor-install-button" data-louvor-install-button type="button" aria-expanded="false" aria-controls="louvor-install-help">
+<div class="louvor-install{% if install_variant == 'home' %} louvor-install-banner{% endif %}" data-louvor-install{% if install_variant == 'home' %} data-louvor-install-banner hidden{% endif %}>
+    {% if install_variant == 'home' %}
+    <div class="louvor-install-intro">
+        <strong>Instale o Louvor APP</strong>
+        <p>Tenha suas escalas, repertórios e avisos na tela inicial do seu dispositivo.</p>
+    </div>
+    {% endif %}
+    <button class="louvor-install-button" data-louvor-install-button type="button" aria-expanded="false" aria-controls="louvor-install-help{% if install_variant == 'home' %}-home{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 7v7m-3-3 3 3 3-3M10 18h4"/></svg>
         Instalar aplicativo
     </button>
-    <div class="louvor-install-help" id="louvor-install-help" data-louvor-install-help hidden>
-        <p><strong>Android:</strong> no Chrome, abra o menu ⋮ e escolha Instalar aplicativo ou Adicionar à tela inicial.</p>
-        <p><strong>iPhone:</strong> no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Ative Abrir como App da Web se essa opção aparecer.</p>
-        <p><strong>Computador:</strong> procure a opção de instalação no menu do Chrome ou Edge.</p>
-        <p>Se a opção não aparecer, use o navegador em uma janela normal e acesse pelo HTTPS.</p>
+    <div class="louvor-install-help" id="louvor-install-help{% if install_variant == 'home' %}-home{% endif %}" data-louvor-install-help hidden>
+        <p data-louvor-platform="android"><strong>Android:</strong> no Chrome, abra o menu ⋮ e escolha Instalar aplicativo ou Adicionar à tela inicial.</p>
+        <p data-louvor-platform="ios"><strong>iPhone ou iPad:</strong> abra o Louvor APP no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Ative Abrir como App da Web se essa opção aparecer.</p>
+        <p data-louvor-platform="desktop"><strong>Computador:</strong> procure a opção de instalação no menu do Chrome ou Edge.</p>
+        <p>Se a opção não aparecer, use o navegador em uma janela normal e acesse pelo HTTPS. Se estiver no navegador interno de outro aplicativo, abra o link no navegador do dispositivo.</p>
     </div>
+    {% if install_variant == 'home' %}<button class="louvor-install-dismiss" type="button" data-louvor-install-dismiss>Agora não</button>{% endif %}
 </div>

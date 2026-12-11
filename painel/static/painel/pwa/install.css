@@ -7,3 +7,13 @@
 .louvor-install-help { padding:10px; border:1px solid var(--border,#334155); border-radius:10px; background:var(--surface,#1e293b); color:var(--text,#f8fafc); font-size:.78rem; line-height:1.5; overflow-wrap:anywhere; }
 .louvor-install-help p { margin:0 0 7px; }
 .louvor-install-help p:last-child { margin-bottom:0; }
+.louvor-install-help [hidden] { display:none !important; }
+.louvor-install-banner { box-sizing:border-box; padding:16px; border:1px solid var(--border,#334155); border-radius:14px; background:var(--surface,#1e293b); color:var(--text,#f8fafc); margin:16px 0; }
+.louvor-install-intro strong { font-size:1rem; }
+.louvor-install-intro p { margin:5px 0 0; line-height:1.5; font-size:.88rem; }
+.louvor-install-banner .louvor-install-button { background:#4338ca; color:#fff; border-color:transparent; }
+.louvor-install-banner .louvor-install-button svg { color:inherit; }
+.louvor-install-dismiss { border:0; background:transparent; color:inherit; opacity:.8; cursor:pointer; min-height:36px; font:inherit; font-size:.85rem; }
+.louvor-install-dismiss:hover { text-decoration:underline; }
+.louvor-install-dismiss:focus-visible { outline:2px solid var(--primary,#818cf8); outline-offset:2px; }
+.louvor-contact-reminder { margin:16px 0; }

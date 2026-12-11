@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
 from equipe.models import Team, MinistryFunction
+from usuarios.whatsapp import normalize_whatsapp_number
 
 
 class InvitationForm(forms.Form):
@@ -36,6 +37,14 @@ class InvitationForm(forms.Form):
         )
 
 class InvitationRegisterForm(UserCreationForm):
+    whatsapp = forms.CharField(
+        label="WhatsApp (obrigatório)", max_length=32, required=True,
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel", "inputmode": "tel", "placeholder": "(21) 90000-0000"}),
+        help_text="Informe seu número com DDD. Ele será usado pelo administrador e pelos líderes responsáveis por suas escalas. Não aparece no diretório e pode ser atualizado ou removido em Minha conta.",
+    )
+
+    def clean_whatsapp(self):
+        return normalize_whatsapp_number(self.cleaned_data["whatsapp"])
 
     class Meta(UserCreationForm.Meta):
         model = get_user_model()
@@ -43,6 +52,7 @@ class InvitationRegisterForm(UserCreationForm):
             "first_name",
             "last_name",
             "username",
+            "whatsapp",
         ]
 
     def __init__(self, *args, email, **kwargs):

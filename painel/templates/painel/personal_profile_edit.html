@@ -4,7 +4,7 @@
 <main class="container ministry-profile-page">
     <p class="eyebrow">MEU PERFIL</p>
     <h1>Editar meu perfil</h1>
-    <p class="muted">Compartilhe suas habilidades musicais com os integrantes da sua igreja.</p>
+    <p class="muted">Personalize seu perfil e compartilhe suas habilidades musicais com os integrantes da sua igreja.</p>
     <form method="post" enctype="multipart/form-data" class="management-form ministry-profile-form">
         {% csrf_token %}
         {{ form.non_field_errors }}
@@ -12,6 +12,7 @@
             {% include "painel/profile_avatar.html" with person=user has_photo=profile_has_photo large=True only %}
             <div><strong>{{ user.get_full_name|default:"Meu perfil" }}</strong><p class="muted">Foto opcional</p></div>
         </div>
+        <div class="ministry-photo-field">{{ form.status.label_tag }}{{ form.status }}{{ form.status.errors }}<p class="muted">{{ form.status.help_text }}</p></div>
         <div class="ministry-photo-field">{{ form.photo.label_tag }}{{ form.photo }}{{ form.photo.errors }}<p class="muted">{{ form.photo.help_text }}</p></div>
         {% if form.remove_photo %}
         <div class="ministry-remove-photo"><label>{{ form.remove_photo }} {{ form.remove_photo.label }}</label>{{ form.remove_photo.errors }}</div>

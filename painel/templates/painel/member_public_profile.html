@@ -6,7 +6,7 @@
     <section class="ministry-person-card ministry-profile-summary">
         <div class="ministry-profile-head">
             {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo large=True only %}
-            <div><h1>{{ person.get_full_name|default:"Integrante" }}</h1><p class="muted">Perfil do integrante</p></div>
+            <div><h1>{{ person.get_full_name|default:"Integrante" }}</h1><p class="muted">Perfil do integrante</p>{% if person.public_status %}<p class="ministry-person-status">{{ person.public_status }}</p>{% endif %}</div>
         </div>
         <h2>Equipes</h2>
         <div class="ministry-skill-tags">

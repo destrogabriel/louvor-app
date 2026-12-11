@@ -138,6 +138,7 @@ class InvitationSecurityTests(TestCase):
         self.client.get(accept_url)
         response = self.client.post(reverse("painel:invitation_register"), {
             "first_name": "Novo", "last_name": "Integrante", "username": "new_guest",
+            "whatsapp": "(21) 90000-0001",
             "password1": "Long-test-pass-873!", "password2": "Long-test-pass-873!",
         })
         self.assertEqual(response.status_code, 302)

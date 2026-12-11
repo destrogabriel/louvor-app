@@ -19,6 +19,14 @@
     </section>
 
     {% include "painel/active_team_notice.html" %}
+    {% include "painel/louvor_pwa_control.html" with install_variant="home" only %}
+    {% if show_whatsapp_reminder %}
+        <section class="team-card louvor-contact-reminder" aria-label="Atualizar contato">
+            <h2>Complete seu cadastro</h2>
+            <p class="muted">Adicione seu WhatsApp para facilitar o contato da liderança sobre suas escalas.</p>
+            <a class="secondary-button" href="{% url 'painel:account' %}#id_whatsapp">Informar WhatsApp</a>
+        </section>
+    {% endif %}
 
     <section class="stats">
 

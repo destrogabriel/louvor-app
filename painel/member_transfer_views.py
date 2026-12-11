@@ -38,14 +38,19 @@ def destination_teams(actor, source, operation):
             .order_by("name", "pk"))
 
 
-def has_open_assignments(member):
-    # Include drafts, future events and events in progress. Declined and
-    # cancelled assignments remain untouched as historical records.
+def open_assignments(member):
+    # Include drafts, future events and events in progress, even for an
+    # inactive membership. Preserve declined, completed and cancelled history.
     return EventAssignment.objects.filter(
         member=member,
         event__status=Event.Status.SCHEDULED,
         event__end_at__gt=timezone.now(),
-    ).exclude(status=EventAssignment.Status.DECLINED).exists()
+        status__in=(EventAssignment.Status.PENDING, EventAssignment.Status.CONFIRMED),
+    )
+
+
+def has_open_assignments(member):
+    return open_assignments(member).exists()
 
 
 class DestinationField(forms.ModelChoiceField):
@@ -77,6 +82,7 @@ class ChangeTeamForm(forms.Form):
 def member_manage(request, pk):
     memberships = list(TeamMember.objects.filter(
         team__in=teams_for(request.user, leaders_only=True), user_id=pk,
+        removed_at__isnull=True,
     ).select_related("user", "team__church").prefetch_related("functions")
         .order_by("team__church__name", "team__name", "pk"))
     if not memberships:
@@ -146,7 +152,8 @@ def member_change_team(request, pk, operation):
                         elif not destination.is_active:
                             # Preserve the destination's own historical functions.
                             destination.is_active = True
-                            destination.save(update_fields=["is_active"])
+                            destination.removed_at = None
+                            destination.save(update_fields=["is_active", "removed_at"])
                         if operation == "transfer":
                             from .member_lifecycle_views import revoke_pending_member_invitations
                             revoke_pending_member_invitations(source)

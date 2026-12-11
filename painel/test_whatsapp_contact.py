@@ -57,3 +57,14 @@ class WhatsAppContactTests(TestCase):
         client.force_login(self.member)
         self.assertEqual(client.post(url, {"whatsapp": "21900000001"}).status_code, 403)
         self.assertFalse(MemberContact.objects.filter(user=self.member).exists())
+
+
+    def test_dashboard_reminds_existing_users_and_has_both_install_controls(self):
+        self.client.force_login(self.member)
+        response = self.client.get(reverse("painel:dashboard"))
+        self.assertContains(response, "Complete seu cadastro")
+        self.assertContains(response, 'id="louvor-install-help"', count=1)
+        self.assertContains(response, 'id="louvor-install-help-home"', count=1)
+        self.assertContains(response, "Agora não")
+        self.client.force_login(self.peer)
+        self.assertNotContains(self.client.get(reverse("painel:dashboard")), "Complete seu cadastro")

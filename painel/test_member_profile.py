@@ -191,3 +191,38 @@ class MemberProfileTests(TestCase):
         for user in (self.leader, self.admin):
             self.client.force_login(user)
             self.assertNotContains(self.client.get(self.url("member_directory")), 'class="sidebar sidebar--member"')
+
+
+    def test_status_is_optional_and_only_owner_can_change_it(self):
+        self.client.force_login(self.member)
+        status = "Tudo para a glória de Deus!"
+        edit_url = self.url("personal_profile_edit")
+        response = self.client.post(edit_url, {"status": status, "user": self.peer.pk})
+        self.assertRedirects(response, self.url("account"))
+        self.assertEqual(MemberProfile.objects.get(user=self.member).status, status)
+        self.assertEqual(MemberProfile.objects.get(user=self.peer).status, "")
+        self.assertContains(self.client.get(self.url("account")), status)
+        self.assertContains(self.client.get(edit_url), status)
+        response = self.client.post(edit_url, {"status": "x" * 151})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("status", response.context["form"].errors)
+        self.assertEqual(MemberProfile.objects.get(user=self.member).status, status)
+        self.client.force_login(self.peer)
+        self.assertContains(self.client.get(self.url("member_public_profile", self.member.pk)), status)
+        self.assertContains(self.client.get(self.url("member_directory")), status)
+        self.client.force_login(self.foreign)
+        self.assertEqual(self.client.get(self.url("member_public_profile", self.member.pk)).status_code, 404)
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.post(edit_url, {"status": ""}).status_code, 302)
+        self.assertEqual(MemberProfile.objects.get(user=self.member).status, "")
+
+    def test_status_is_escaped_and_missing_field_preserves_it(self):
+        self.client.force_login(self.member)
+        edit_url = self.url("personal_profile_edit")
+        status = "<script>alert(1)</script>"
+        self.client.post(edit_url, {"status": status})
+        self.client.post(edit_url, {})
+        self.assertEqual(MemberProfile.objects.get(user=self.member).status, status)
+        response = self.client.get(self.url("account"))
+        self.assertNotContains(response, status)
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")

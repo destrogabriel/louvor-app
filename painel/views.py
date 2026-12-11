@@ -5,6 +5,7 @@ from django.db.models import Count, Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
+from usuarios.models import MemberContact
 from equipe.permissions import teams_for, can_manage_team
 from escalas.models import Event, EventAssignment
 from escalas.publication import visible_events_for, own_future_assignments
@@ -57,6 +58,7 @@ def dashboard(request):
 
     context = {
         "total_teams": teams.count(),
+        "show_whatsapp_reminder": not request.user.is_superuser and not MemberContact.objects.filter(user=request.user).exists(),
         "total_events": stats["total_events"],
         "pending": stats["pending"],
         "next_event": next_event,

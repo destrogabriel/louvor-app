@@ -25,6 +25,7 @@
             {% include "painel/profile_avatar.html" with person=user has_photo=profile_has_photo large=True only %}
             <div>
                 <h2>{{ user.get_full_name|default:user.username }}</h2>
+                {% if personal_status %}<p class="ministry-person-status">{{ personal_status }}</p>{% endif %}
                 <p class="muted">Nome de usuário para login: <strong>{{ user.get_username }}</strong></p>
                 <p class="muted">E-mail: {{ user.email|default:"Não cadastrado" }}</p>
             </div>

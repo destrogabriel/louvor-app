@@ -20,6 +20,7 @@
                 {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo only %}
                 <div class="ministry-person-info"><h2>{{ person.get_full_name|default:"Integrante" }}</h2>
                     <p class="muted">{% for membership in person.directory_memberships %}{{ membership.team.name }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}{% if not forloop.last %} / {% endif %}{% endfor %}</p>
+                    {% if person.public_status %}<p class="ministry-person-status">{{ person.public_status }}</p>{% endif %}
                 </div>
                 <span class="ministry-chevron" aria-hidden="true">›</span>
             </a>

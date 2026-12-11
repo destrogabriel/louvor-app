@@ -634,3 +634,5 @@ html[data-louvor-theme="dark"] .louvor-report-kpis .is-declined {background:#472
 @media(max-width:360px) {
     .louvor-report-filters {grid-template-columns:minmax(0,1fr);}
 }
+
+.ministry-person-status { overflow-wrap: anywhere; white-space: normal; margin: .35rem 0; }

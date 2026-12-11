@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from equipe.models import Team, TeamMember
 from igrejas.models import Church
-from usuarios.models import TeamInvitation
+from usuarios.models import MemberContact, TeamInvitation
 from .invitation_share_views import SHARE_SALT, _sign
 
 
@@ -29,7 +29,7 @@ class InvitationBrowserTests(TestCase):
 
     def data(self):
         return {"first_name": "Novo", "last_name": "Integrante", "username": "novo_integrante",
-                "password1": "Unrelated-test-pass-872!", "password2": "Unrelated-test-pass-872!"}
+                "whatsapp": "(21) 90000-0001", "password1": "Unrelated-test-pass-872!", "password2": "Unrelated-test-pass-872!"}
 
     def open_invitation(self):
         invite, token = self.invite()
@@ -55,6 +55,7 @@ class InvitationBrowserTests(TestCase):
         invite.refresh_from_db()
         self.assertIsNotNone(invite.accepted_at)
         self.assertEqual(invite.accepted_by.verified_email, invite.email)
+        self.assertEqual(MemberContact.objects.get(user=invite.accepted_by).whatsapp_number, "5521900000001")
 
     def test_https_registration_with_origin_only_referer(self):
         client, invite, url, data = self.open_invitation()
@@ -112,3 +113,19 @@ class InvitationBrowserTests(TestCase):
         self.assertEqual(msg.alternatives[0][1], "text/html")
         self.assertIn("Aceitar convite", msg.alternatives[0][0])
         self.assertIn("Igreja teste", msg.alternatives[0][0])
+
+
+    def test_registration_requires_valid_whatsapp(self):
+        client, invite, url, data = self.open_invitation()
+        for number in ("", "1234", "+1 212 555 0100"):
+            with self.subTest(number=number):
+                response = client.post(url, {**data, "whatsapp": number}, secure=True, HTTP_ORIGIN="https://testserver")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("whatsapp", response.context["form"].errors)
+                invite.refresh_from_db()
+                self.assertIsNone(invite.accepted_at)
+                self.assertFalse(get_user_model().objects.filter(email=invite.email).exists())
+        response = client.post(url, {**data, "whatsapp": "+55 (21) 90000-0001"}, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        invite.refresh_from_db()
+        self.assertEqual(MemberContact.objects.get(user=invite.accepted_by).whatsapp_number, "5521900000001")

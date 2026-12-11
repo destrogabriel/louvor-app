@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Prefetch, Value, CharField
+from django.db.models import Exists, OuterRef, Prefetch, Subquery, Value, CharField
 from django.db.models.functions import Concat
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -41,6 +41,7 @@ def directory_users(actor):
 def with_public_profile(users, actor):
     return users.only("id", "first_name", "last_name").annotate(
         has_profile_photo=Exists(MemberProfilePhoto.objects.filter(user_id=OuterRef("pk"))),
+        public_status=Subquery(MemberProfile.objects.filter(user_id=OuterRef("pk")).values("status")[:1]),
         directory_name=Concat("first_name", Value(" "), "last_name", output_field=CharField()),
     ).prefetch_related(
         Prefetch("team_memberships", queryset=directory_memberships(actor).select_related("team__church").order_by("team__church__name", "team__name", "pk"), to_attr="directory_memberships"),
@@ -51,6 +52,7 @@ def with_public_profile(users, actor):
 def own_profile_context(actor):
     skills = personal_skills().filter(personal_profiles__user=actor)
     return {
+        "personal_status": MemberProfile.objects.filter(user=actor).values_list("status", flat=True).first() or "",
         "personal_instruments": skills.filter(category="INSTRUMENT"),
         "personal_voices": skills.filter(category="VOCAL"),
         "profile_has_photo": MemberProfilePhoto.objects.filter(user=actor).exists(),
@@ -126,6 +128,9 @@ def personal_profile_edit(request):
             # Serialize changes to this account, including initial profile creation.
             get_user_model().objects.select_for_update().get(pk=actor.pk, is_active=True)
             profile, _ = MemberProfile.objects.get_or_create(user=actor)
+            if "status" in request.POST:
+                profile.status = form.cleaned_data["status"]
+                profile.save(update_fields=["status"])
             profile.skills.set([*form.cleaned_data["instruments"], *form.cleaned_data["voices"]])
             if form.cleaned_data.get("remove_photo"):
                 MemberProfilePhoto.objects.filter(user=actor).delete()

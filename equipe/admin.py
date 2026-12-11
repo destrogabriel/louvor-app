@@ -30,8 +30,16 @@ class TeamMemberAdmin(admin.ModelAdmin):
         "user",
         "team",
         "access_level",
-        "is_active"
+        "is_active",
+        "removed_at",
     )
+
+    readonly_fields = ("removed_at",)
+
+    def save_model(self, request, obj, form, change):
+        if obj.is_active:
+            obj.removed_at = None
+        super().save_model(request, obj, form, change)
 
     search_fields = (
         "user__username",

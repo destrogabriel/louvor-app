@@ -4,6 +4,7 @@ from django import forms
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from equipe.models import MinistryFunction
+from usuarios.models import MemberProfile
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -41,6 +42,11 @@ def clean_photo(upload):
 
 
 class PersonalProfileForm(forms.Form):
+    status = forms.CharField(
+        label="Meu status", required=False, max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Escreva uma frase sobre você"}),
+        help_text="Opcional, até 150 caracteres. Visível no perfil aos integrantes autorizados da sua igreja.",
+    )
     instruments = forms.ModelMultipleChoiceField(
         label="Instrumentos que toco", queryset=MinistryFunction.objects.none(),
         required=False, widget=forms.CheckboxSelectMultiple,
@@ -61,6 +67,7 @@ class PersonalProfileForm(forms.Form):
         self.fields["instruments"].queryset = personal_skills().filter(category=MinistryFunction.Category.INSTRUMENT)
         self.fields["voices"].queryset = personal_skills().filter(category=MinistryFunction.Category.VOCAL)
         if not self.is_bound:
+            self.initial["status"] = MemberProfile.objects.filter(user=actor).values_list("status", flat=True).first() or ""
             current = personal_skills().filter(personal_profiles__user=actor).values_list("pk", flat=True)
             ids = list(current)
             self.initial["instruments"] = ids

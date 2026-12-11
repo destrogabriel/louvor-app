@@ -19,7 +19,7 @@ from . import member_lifecycle_views
 from . import event_lifecycle_views
 from . import recurring_views, substitution_views, announcement_views
 from notificacoes import views as notification_views
-from notificacoes import push_views, push_cron
+from notificacoes import push_views, push_cron, preference_views
 from django.conf import settings
 from django.urls import reverse_lazy
 from . import invitation_share_views
@@ -264,6 +264,7 @@ urlpatterns = [
         name="notification_list"
     ),
 
+    path("notificacoes/preferencias/", preference_views.reminder_preferences, name="reminder_preferences"),
     path("notificacoes/push/", push_views.push_device, name="push_device"),
     path("interno/push/disparar/", push_cron.push_cron, name="push_cron"),
     path(

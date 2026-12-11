@@ -12,6 +12,7 @@ from .models import EventUpdateNotice, PushDelivery, PushSubscription
 from .push_config import config, decode_key, public_key, push_enabled, validate_endpoint
 from .views import visible_updates
 from .announcements import unread_announcements
+from .reminders import reminder_keys, reminder_message
 
 
 class PushFailure(Exception):
@@ -66,7 +67,7 @@ def send_payload(subscription, payload):
 
 def pending_keys(subscription, now):
     user = subscription.user
-    assignments = own_future_assignments(user).exclude(status=EventAssignment.Status.DECLINED)
+    assignments = own_future_assignments(user).filter(member__removed_at__isnull=True).exclude(status=EventAssignment.Status.DECLINED)
     updates = visible_updates(user).filter(read_at__isnull=True, created_at__gte=subscription.created_at)
     seen = set(subscription.deliveries.values_list("notice_key", flat=True))
     # Include currently unread, upcoming assignments, even when a draft was created earlier.
@@ -74,10 +75,7 @@ def pending_keys(subscription, now):
     notices.update(f"n:{pk}" for pk in updates.values_list("pk", flat=True))
     bulletins = unread_announcements(user).filter(created_at__gte=subscription.created_at)
     notices.update(f"b:{pk}" for pk in bulletins.values_list("pk", flat=True))
-    reminders = {f"r:{event_id}:{int(start.timestamp())}"
-                 for event_id, start in assignments.filter(event__start_at__lte=now+timedelta(hours=24))
-                 .order_by().values_list("event_id", "event__start_at").distinct()}
-    return notices-seen, reminders-seen
+    return notices-seen, reminder_keys(subscription, now, assignments, seen)
 
 
 @transaction.atomic
@@ -95,13 +93,21 @@ def dispatch_device(pk, *, test=False):
     else:
         notices, reminders = pending_keys(sub, now)
         if not notices and not reminders:
+            # A read, response or cancellation may have cleared the work while
+            # a previous failed delivery was waiting for its retry.
+            if sub.next_attempt_at:
+                sub.next_attempt_at = None
+                sub.save(update_fields=["next_attempt_at"])
             return "skipped"
         if reminders and notices:
-            title = "Novos avisos e lembrete"
-            message = "Você tem novos avisos e um compromisso nas próximas 24 horas. Confira o aplicativo."
+            if all(key.startswith("r:") for key in reminders):
+                title = "Novos avisos e lembrete"
+                message = "Você tem novos avisos e um compromisso nas próximas 24 horas. Confira o aplicativo."
+            else:
+                title = "Novos avisos e lembretes"
+                message = "Você tem novos avisos e ações pendentes. Confira o aplicativo."
         elif reminders:
-            title = "Lembrete de compromisso"
-            message = "Você tem um compromisso nas próximas 24 horas. Confira sua escala e o repertório."
+            title, message = reminder_message(reminders)
         else:
             # A single category gets a useful, privacy-preserving title. Mixed
             # categories are grouped into one generic notification per device.

@@ -1,0 +1,54 @@
+{% extends "painel/base.html" %}
+{% block title %}Preferências de lembretes | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">NOTIFICAÇÕES</p>
+    <h1>Preferências de lembretes</h1>
+    <p class="muted">Escolha os lembretes adicionais que deseja receber em todos os seus aparelhos registrados. Novas escalações, alterações e comunicados continuam chegando normalmente. Para desligar todos os pushes, desative as notificações no aparelho.</p>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
+        <div class="notice-reminder-option">
+            <label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+            {{ field.errors }}
+            <p class="muted">{{ field.help_text }}</p>
+        </div>
+        {% endfor %}
+        <p class="muted">Os lembretes extras não são repetidos para a mesma pendência no mesmo aparelho. O horário depende da execução do serviço de envio. Não há garantia de entrega instantânea.</p>
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url 'painel:notification_list' %}">Voltar</a>
+            <button class="action" type="submit">Salvar preferências</button>
+        </div>
+    </form>
+    <h2 class="section-title">Diagnóstico de notificações</h2>
+    <section class="team-card" aria-label="Diagnóstico pessoal">
+        <h2>Meus aparelhos</h2>
+        <p>Push habilitado no servidor: <strong>{{ push_configured|yesno:"Sim,Não" }}</strong></p>
+        <p>Aparelhos registrados: <strong>{{ diagnostics.registered }}</strong></p>
+        <p>Aparelhos com reenvio pendente: <strong>{{ diagnostics.retry_pending }}</strong></p>
+        <p>Último aceite registrado: <strong>{% if diagnostics.last_accepted %}{{ diagnostics.last_accepted|date:"d/m/Y H:i" }}{% else %}Sem registro{% endif %}</strong></p>
+        <p>Itens aceitos nos últimos 7 dias: <strong>{{ diagnostics.recent_keys }}</strong></p>
+        <p class="muted">O aceite é a resposta do serviço push, não uma confirmação de que você recebeu ou leu a mensagem. Uma notificação pode agrupar vários itens. Registros de aparelhos removidos e envios de teste não entram nesses totais.</p>
+        {% if not diagnostics.registered %}<p class="muted">Ative as notificações no aparelho pela central de notificações para receber lembretes.</p>{% endif %}
+        <a class="secondary-button" href="{% url 'painel:notification_list' %}">Abrir central de notificações</a>
+    </section>
+    {% if admin_diagnostics %}
+    <section class="team-card" aria-label="Diagnóstico geral da administração">
+        <h2>Diagnóstico geral — Administração</h2>
+        <p>Agendador em nuvem habilitado e token configurado: <strong>{{ cron_configured|yesno:"Sim,Não" }}</strong></p>
+        <p>Total de aparelhos registrados: <strong>{{ admin_diagnostics.registered }}</strong></p>
+        <p>Aparelhos com reenvio pendente: <strong>{{ admin_diagnostics.retry_pending }}</strong></p>
+        <p>Itens aceitos nos últimos 7 dias: <strong>{{ admin_diagnostics.recent_keys }}</strong></p>
+        {% if cron_state.last_run_at %}
+        <h3>Último lote automático concluído</h3>
+        <p>{{ cron_state.last_run_at|date:"d/m/Y H:i" }}</p>
+        <p>Verificados: {{ cron_state.last_run_summary.checked }} · Aceitos: {{ cron_state.last_run_summary.sent }} · Sem envio: {{ cron_state.last_run_summary.skipped }}</p>
+        <p>Expirados: {{ cron_state.last_run_summary.expired }} · Falhas: {{ cron_state.last_run_summary.failed }}</p>
+        {% if cron_state.last_run_summary.budget_reached or cron_state.last_run_summary.batch_limit_reached %}<p class="muted">O lote atingiu o limite de tempo ou de aparelhos. A próxima execução continuará a partir do cursor.</p>{% endif %}
+        {% else %}<p class="muted">Nenhum lote automático registrado desde a atualização.</p>{% endif %}
+        <p class="muted">Dados agregados de todas as igrejas administradas pelo sistema. O estado da configuração não comprova que o agendamento externo está funcionando. Confira a data do último lote e os logs do Render.</p>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

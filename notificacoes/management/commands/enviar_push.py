@@ -5,7 +5,7 @@ from notificacoes.push_dispatch import dispatch_device, sender_ready
 
 
 class Command(BaseCommand):
-    help = "Envia novos avisos e lembretes de 24h. Execute fora do servidor HTTP."
+    help = "Envia novos avisos e lembretes configurados. Execute fora do servidor HTTP."
 
     def add_arguments(self, parser):
         parser.add_argument("--usuario", help="Restringe ao nome de usuário informado.")

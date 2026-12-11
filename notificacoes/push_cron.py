@@ -98,6 +98,8 @@ def push_cron(request):
     if not claim_run(now):
         return JsonResponse({"ok": True, "status": "busy_or_recent"})
     result = run_batch(now)
+    # Only aggregate operational data, never endpoints or user identifiers.
+    PushCronState.objects.filter(pk=1).update(last_run_at=timezone.now(), last_run_summary=result)
     logger.info("Cloud push: checked=%s sent=%s skipped=%s expired=%s failed=%s",
                 result["checked"], result["sent"], result["skipped"], result["expired"], result["failed"])
     return JsonResponse({"ok": not result["failed"], "status": "completed", **result},

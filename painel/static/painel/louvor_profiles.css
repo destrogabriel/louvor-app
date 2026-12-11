@@ -636,3 +636,9 @@ html[data-louvor-theme="dark"] .louvor-report-kpis .is-declined {background:#472
 }
 
 .ministry-person-status { overflow-wrap: anywhere; white-space: normal; margin: .35rem 0; }
+
+/* Account-wide reminder preferences */
+.notice-reminder-option {padding:12px 0;border-bottom:1px solid var(--border);}
+.notice-reminder-option label {display:flex;align-items:center;gap:10px;cursor:pointer;}
+.notice-reminder-option label input[type="checkbox"] {flex:none;}
+.notice-reminder-option p {margin:0 0 4px 28px;}

@@ -76,6 +76,8 @@ class PushCronState(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, serialize=False)
     lease_until = models.DateTimeField(null=True, blank=True)
     last_device_id = models.PositiveBigIntegerField(default=0)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_run_summary = models.JSONField(default=dict, blank=True)
 
 
 class Announcement(models.Model):
@@ -122,3 +124,17 @@ class AnnouncementRead(models.Model):
                                                name="unique_announcement_read")]
         verbose_name = "Leitura de comunicado"
         verbose_name_plural = "Leituras de comunicados"
+
+
+class ReminderPreference(models.Model):
+    """Account-wide opt-outs for optional reminders; new notices stay enabled."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name="reminder_preference")
+    upcoming = models.BooleanField(default=True)
+    confirmations = models.BooleanField(default=True)
+    substitutions = models.BooleanField(default=True)
+    pinned_announcements = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Preferência de lembretes"
+        verbose_name_plural = "Preferências de lembretes"

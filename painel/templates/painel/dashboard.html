@@ -28,6 +28,13 @@
         </section>
     {% endif %}
 
+    {% if louvor_can_manage %}
+    <section class="team-card">
+        <h2>Substituições de escala</h2>
+        <p class="muted">Confira os pedidos dos integrantes das equipes que você lidera.</p>
+        <a class="secondary-button" href="{% url 'painel:substitution_list' %}">Analisar solicitações</a>
+    </section>
+    {% endif %}
     <section class="stats">
 
         <div class="stat-card">

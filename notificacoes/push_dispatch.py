@@ -121,6 +121,9 @@ def dispatch_device(pk, *, test=False):
             elif categories == {EventUpdateNotice.Kind.REMOVED}:
                 title = "Escala alterada"
                 message = "Sua escala foi atualizada. Confira seus avisos."
+            elif categories == {EventUpdateNotice.Kind.SUBSTITUTION}:
+                title = "Substituição de escala"
+                message = "Confira suas solicitações de substituição no Louvor APP."
             else:
                 title = "Nova notificação"
                 message = "Você tem novos avisos no Louvor APP."

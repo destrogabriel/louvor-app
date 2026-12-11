@@ -17,7 +17,7 @@ from . import pwa_views
 from . import member_transfer_views
 from . import member_lifecycle_views
 from . import event_lifecycle_views
-from . import recurring_views
+from . import recurring_views, substitution_views
 from notificacoes import views as notification_views
 from notificacoes import push_views, push_cron
 from django.conf import settings
@@ -28,6 +28,10 @@ app_name = "painel"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("substituicoes/", substitution_views.substitution_list, name="substitution_list"),
+    path("escalas/<int:pk>/substituir/", substitution_views.substitution_create, name="substitution_create"),
+    path("substituicoes/<int:pk>/analisar/", substitution_views.substitution_review, name="substitution_review"),
+    path("substituicoes/<int:pk>/cancelar/", substitution_views.substitution_cancel, name="substitution_cancel"),
     path("relatorios/", report_views.ministry_reports, name="ministry_reports"),
 
     path(

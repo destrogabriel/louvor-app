@@ -1,0 +1,22 @@
+{% extends "painel/base.html" %}
+{% block title %}Solicitar substituição | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">MINHAS ESCALAS</p>
+    <h1>Solicitar substituição</h1>
+    <section class="team-card">
+        <h2>{{ slot.event.title }}</h2>
+        <p class="muted">{{ slot.member.team.name }} · {{ slot.event.start_at|date:"d/m/Y H:i" }}</p>
+        <p>Função: <strong>{{ slot.function.name }}</strong></p>
+        <p>A liderança analisará seu pedido. Sua escala continua confirmada até que a substituição seja aprovada. Caso não possa comparecer de jeito nenhum, registre sua indisponibilidade em Minhas escalas.</p>
+    </section>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="form-actions">
+            <a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar</a>
+            <button type="submit" class="action">Enviar solicitação</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

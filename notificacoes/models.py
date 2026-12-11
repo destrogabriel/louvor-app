@@ -26,6 +26,7 @@ class EventUpdateNotice(models.Model):
         EVENT = "EVENT", "Programação alterada"
         REPERTOIRE = "REPERTOIRE", "Repertório atualizado"
         REMOVED = "REMOVED", "Escala alterada"
+        SUBSTITUTION = "SUBSTITUTION", "Substituição de escala"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,

@@ -8,6 +8,7 @@
 <main class="container louvor-event-manage louvor-event-hub">
     {% include "painel/event_hub_header.html" with can_edit_event=can_manage %}
     {% if coordination %}{% include "painel/event_confirmation_panel.html" %}{% endif %}
+    {% if can_manage_assignments and event.is_published %}<p><a class="secondary-button" href="{% url 'painel:substitution_list' %}">Solicitações de substituição</a></p>{% endif %}
     <section id="escala" aria-label="Escala do evento" class="louvor-hub-section">
         <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{% if coordination and coordination.selected != "todos" %}{{ coordination.selected|title }}{% else %}{{ roster_count }} funções{% endif %}</span></div>
         {% if can_reuse_programming %}<div class="louvor-reuse-entry"><a class="secondary-button louvor-reuse-link" href="{% url 'painel:event_reuse' event.pk 'escala' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Reaproveitar escala</a></div>{% endif %}

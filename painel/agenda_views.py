@@ -12,7 +12,8 @@ from django.views.decorators.http import require_POST
 
 from equipe.models import TeamMember
 from equipe.permissions import can_manage_team, teams_for
-from escalas.models import Event, EventAssignment
+from escalas.models import Event, EventAssignment, SubstitutionRequest
+from escalas.substitutions import close_pending_for_assignment
 from escalas.publication import (
     visible_events_for, manageable_events_for, managed_participants,
     own_future_assignments, valid_assignments, agenda_events_for, readable_events_for,
@@ -240,6 +241,7 @@ def assignment_remove(request, pk):
     )
     event_id = event.pk
     notify_removal(event, assignment)
+    close_pending_for_assignment(assignment)
     assignment.delete()
 
     return redirect("painel:event_detail", pk=event_id)
@@ -253,7 +255,9 @@ def my_assignments_for(user):
 def my_assignments(request):
     assignments = my_assignments_for(request.user).select_related(
         "event__team", "member__team", "function"
-    ).order_by("event__start_at", "function__name")
+    ).annotate(has_substitution=Exists(SubstitutionRequest.objects.filter(
+        assignment_id=OuterRef("pk"), status=SubstitutionRequest.Status.PENDING,
+    ))).order_by("event__start_at", "function__name")
 
     return render(request, "painel/my_assignments.html", {
         "assignments": assignments,
@@ -288,6 +292,8 @@ def assignment_response(request, pk):
     try:
         assignment.full_clean()
         assignment.save(update_fields=["status"])
+        if status == EventAssignment.Status.DECLINED:
+            close_pending_for_assignment(assignment)
 
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))

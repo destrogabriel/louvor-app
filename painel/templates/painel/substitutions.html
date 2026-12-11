@@ -1,0 +1,34 @@
+{% extends "painel/base.html" %}
+{% block title %}Substituições | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">ESCALAS / SUBSTITUIÇÕES</p>
+    <h1>Solicitações de substituição</h1>
+    <p class="muted">Acompanhe seus pedidos e, se for líder, analise os pedidos das suas equipes.</p>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
+    <nav class="louvor-agenda-tabs" aria-label="Filtrar solicitações">
+        <a href="?filtro=pendentes"{% if pending_only %} class="is-current" aria-current="page"{% endif %}>Em aberto</a>
+        <a href="?filtro=historico"{% if not pending_only %} class="is-current" aria-current="page"{% endif %}>Histórico</a>
+    </nav>
+    <section class="my-assignment-grid">
+        {% for item in items %}
+        <article class="my-assignment-card">
+            <p class="eyebrow">{% if item.requester_id == user.pk %}MEU PEDIDO{% else %}PEDIDO DA EQUIPE{% endif %}</p>
+            <h2>{{ item.event.title }}</h2>
+            <p class="muted">{{ item.team.name }} · {{ item.event.start_at|date:"d/m/Y H:i" }}</p>
+            <p><strong>{{ item.function.name }}</strong> · {{ item.requester.get_full_name|default:item.requester.username }}</p>
+            <p class="assignment-status {% if item.status == 'APPROVED' %}confirmed{% elif item.status == 'REJECTED' %}declined{% else %}pending{% endif %}">{% if item.status == "PENDING" and not item.is_open %}Encerrada (escala indisponível){% else %}{{ item.get_status_display }}{% endif %}</p>
+            {% if item.reason %}<p>{{ item.reason }}</p>{% endif %}
+            {% if item.replacement %}<p>Substituto: {{ item.replacement.get_full_name|default:"Integrante" }}</p>{% endif %}
+            <p class="muted">Solicitada em {{ item.created_at|date:"d/m/Y H:i" }}{% if item.resolved_at %} · Resolvida em {{ item.resolved_at|date:"d/m/Y H:i" }}{% endif %}</p>
+            {% if item.can_review %}<a class="action" href="{% url 'painel:substitution_review' item.pk %}">Analisar solicitação</a>{% endif %}
+            {% if item.can_cancel %}
+                <form method="post" action="{% url 'painel:substitution_cancel' item.pk %}">{% csrf_token %}<button type="submit" class="secondary-button">Cancelar solicitação</button></form>
+            {% endif %}
+        </article>
+        {% empty %}<div class="team-card"><h2>Nenhuma solicitação {% if pending_only %}em aberto{% else %}no histórico{% endif %}</h2></div>{% endfor %}
+    </section>
+    {% include "painel/list_pagination.html" %}
+    <p><a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar para minhas escalas</a></p>
+</main>
+{% endblock %}

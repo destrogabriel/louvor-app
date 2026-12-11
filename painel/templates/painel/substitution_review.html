@@ -1,0 +1,31 @@
+{% extends "painel/base.html" %}
+{% block title %}Analisar substituição | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">GERENCIAMENTO / ESCALAS</p>
+    <h1>Analisar substituição</h1>
+    <section class="team-card">
+        <h2>{{ item.event.title }}</h2>
+        <p class="muted">{{ item.team.name }} · {{ item.event.start_at|date:"d/m/Y H:i" }}</p>
+        <p>Integrante: <strong>{{ item.requester.get_full_name|default:item.requester.username }}</strong></p>
+        <p>Função: <strong>{{ item.function.name }}</strong></p>
+        {% if item.reason %}<p>Observação: {{ item.reason }}</p>{% endif %}
+        <p class="muted">A lista sugere integrantes ativos da mesma equipe, habilitados na função e sem conflito de agenda ou indisponibilidade registrada.</p>
+    </section>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        {% if not form.fields.replacement.queryset.exists %}<p class="muted">Nenhum substituto elegível no momento. Você pode deixar o pedido em aberto ou recusá-lo.</p>{% endif %}
+        <p>Ao aprovar, a escalação original será retirada e o substituto receberá uma nova escalação para confirmar. O pedido ficará registrado no histórico.</p>
+        <div class="form-actions">
+            <button class="action" type="submit" name="action" value="approve">Aprovar substituição</button>
+            <a class="secondary-button" href="{% url 'painel:substitution_list' %}">Voltar</a>
+        </div>
+    </form>
+    <form method="post" class="management-form">
+        {% csrf_token %}
+        <p>Recusar mantém a escala original confirmada.</p>
+        <button class="danger-button" type="submit" name="action" value="reject">Recusar solicitação</button>
+    </form>
+</main>
+{% endblock %}

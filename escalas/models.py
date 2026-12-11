@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.db import models
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
@@ -309,3 +310,46 @@ class EventAssignment(models.Model):
                     "em outro evento neste horário."
                 )
             })
+
+
+class SubstitutionRequest(models.Model):
+    """A private request to release a confirmed assignment after approval."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Aguardando análise"
+        APPROVED = "APPROVED", "Aprovada"
+        REJECTED = "REJECTED", "Recusada"
+        CANCELLED = "CANCELLED", "Cancelada"
+
+    assignment = models.ForeignKey(
+        EventAssignment, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="substitution_requests",
+    )
+    # Snapshot of the authorized slot; approval deletes only the old assignment.
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="substitution_requests")
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="substitution_requests")
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requested_substitutions",
+    )
+    function = models.ForeignKey(MinistryFunction, on_delete=models.PROTECT)
+    reason = models.CharField("Observação (opcional)", max_length=300, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    replacement = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="received_substitutions",
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="reviewed_substitutions",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "Solicitação de substituição"
+        verbose_name_plural = "Solicitações de substituição"
+        constraints = [models.UniqueConstraint(
+            fields=["assignment"], condition=models.Q(status="PENDING"),
+            name="unique_pending_substitution",
+        )]

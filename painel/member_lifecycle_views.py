@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from equipe.models import Team, TeamMember
 from equipe.permissions import teams_for
-from escalas.models import Event, EventAssignment
+from escalas.models import Event, EventAssignment, SubstitutionRequest
 from escalas.publication import valid_assignments
 from notificacoes.services import notify_removal
 from usuarios.models import TeamInvitation
@@ -88,7 +88,11 @@ def member_remove(request, pk):
                     for assignment in assignments:
                         notify_removal(assignment.event, assignment)
                     removed_count = len(assignments)
-                    EventAssignment.objects.filter(pk__in=[item.pk for item in assignments]).delete()
+                    assignment_ids = [item.pk for item in assignments]
+                    SubstitutionRequest.objects.filter(assignment_id__in=assignment_ids,
+                        status=SubstitutionRequest.Status.PENDING).update(
+                        status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now())
+                    EventAssignment.objects.filter(pk__in=assignment_ids).delete()
                 revoke_pending_member_invitations(member)
                 historical = has_history(member)
                 if not historical:

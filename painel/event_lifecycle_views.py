@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from equipe.permissions import teams_for
-from escalas.models import Event, EventAssignment
+from escalas.models import Event, EventAssignment, SubstitutionRequest
 from escalas.publication import valid_assignments
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
@@ -101,6 +101,9 @@ def event_remove(request, pk):
 
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status"])
+        SubstitutionRequest.objects.filter(event=event, status=SubstitutionRequest.Status.PENDING).update(
+            status=SubstitutionRequest.Status.CANCELLED, resolved_at=timezone.now(),
+        )
         notify_cancellation(event)
         messages.success(request, "Evento cancelado. Os integrantes escalados foram avisados na central de notificações.")
         return redirect("painel:event_detail", pk=pk)

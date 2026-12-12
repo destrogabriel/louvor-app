@@ -177,9 +177,6 @@ class AssignmentForm(forms.ModelForm):
         # against its original authorized queryset.
         members = list(members)
         member_field = self.fields["member"]
-        member_field.choices = (
-            [("", member_field.empty_label)] if member_field.empty_label is not None else []
-        ) + [(member.pk, self.member_label(member)) for member in members]
         self.unavailable_members = [member for member in members if member.is_unavailable]
 
         # Use user IDs rather than membership IDs: the same musician can
@@ -189,15 +186,33 @@ class AssignmentForm(forms.ModelForm):
             for user_id, category in EventAssignment.active_exclusive_assignments(event.pk)
             .values_list("member__user_id", "function__category")
         }
+        # The unique event/member/function constraint applies even to a
+        # declined assignment and to nonexclusive technical/other functions.
+        existing_pairs = set(EventAssignment.objects.filter(event=event)
+                             .values_list("member_id", "function_id"))
         self.member_functions = {
             str(member.pk): [
                 [str(function.pk), function.name]
                 for function in member.assignment_functions
                 if (member.user_id, EventAssignment.exclusive_function_group(function.category))
-                not in occupied_groups
+                not in occupied_groups and (member.pk, function.pk) not in existing_pairs
             ]
             for member in members
         }
+        # Hide members with no remaining roles, rather than offering a name
+        # whose function selector would be empty. Keep the full queryset and
+        # map for POST validation and precise errors on stale submissions.
+        selectable_members = [member for member in members if self.member_functions[str(member.pk)]]
+        member_field.empty_label = (
+            "Selecione um integrante" if selectable_members else
+            "Nenhum integrante com função disponível"
+        )
+        member_field.choices = [("", member_field.empty_label)] + [
+            (member.pk, self.member_label(member)) for member in selectable_members
+        ]
+        member_field.help_text = (
+            "Integrantes sem funções restantes neste evento não aparecem na lista."
+        )
         selected = self.data.get(self.add_prefix("member")) if self.is_bound else self.initial.get("member")
         try:
             selected_key = str(int(selected))

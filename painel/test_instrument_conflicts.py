@@ -208,3 +208,66 @@ class InstrumentConflictTests(TestCase):
         formset = formset_cls(data, instance=self.event)
         self.assertFalse(formset.is_valid())
         self.assertIn("duas funções vocais ou de ministração", str(formset.non_form_errors()))
+
+    def picker(self, team):
+        self.client.force_login(self.leader)
+        url = reverse("painel:event_detail", args=[self.event.pk])
+        response = self.client.get(url, {"equipe": team.pk})
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        visible = {str(value) for value, label in form.fields["member"].choices if value != ""}
+        return form, visible
+
+    def test_member_picker_hides_occupied_group_and_restores_after_removal(self):
+        assignment = self.add(self.member, self.drums)
+        # Same user in a second team with instruments only.
+        form, visible = self.picker(self.extra)
+        self.assertNotIn(str(self.extra_member.pk), visible)
+        self.assertNotIn(f'value="{self.extra_member.pk}"', str(form["member"]))
+        self.assertIn("Nenhum integrante com função disponível", str(form["member"]))
+        self.assertEqual(self.client.post(reverse("painel:assignment_remove", args=[assignment.pk])).status_code, 302)
+        form, visible = self.picker(self.extra)
+        self.assertIn(str(self.extra_member.pk), visible)
+        self.assertIn(f'value="{self.extra_member.pk}"', str(form["member"]))
+
+    def test_member_picker_keeps_compatible_vocal_role_until_used(self):
+        self.add(self.member, self.drums)
+        form, visible = self.picker(self.base)
+        self.assertIn(str(self.member.pk), visible)
+        self.assertIn(str(self.other_member.pk), visible)
+        self.assertEqual(form.member_functions[str(self.member.pk)], [[str(self.voice.pk), self.voice.name]])
+        url = reverse("painel:event_detail", args=[self.event.pk]) + f"?equipe={self.base.pk}"
+        response = self.client.post(url, {"member": self.member.pk, "function": self.voice.pk, "notes": ""}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertNotIn(f'value="{self.member.pk}"', str(form["member"]))
+        self.assertIn(f'value="{self.other_member.pk}"', str(form["member"]))
+        self.assertEqual(self.event.assignments.count(), 2)
+
+    def test_member_picker_hides_links_without_active_functions(self):
+        self.other_member.functions.clear()
+        inactive = MinistryFunction.objects.create(name="Desativada", category=MinistryFunction.Category.OTHER, is_active=False)
+        self.other_member.functions.add(inactive)
+        form, visible = self.picker(self.base)
+        self.assertNotIn(str(self.other_member.pk), visible)
+        self.assertIn(str(self.member.pk), visible)
+        self.assertEqual(form.member_functions[str(self.other_member.pk)], [])
+
+    def test_member_picker_filters_exact_duplicate_technical_role(self):
+        sound = MinistryFunction.objects.create(name="Som", category=MinistryFunction.Category.TECHNICAL)
+        lights = MinistryFunction.objects.create(name="Luz", category=MinistryFunction.Category.TECHNICAL)
+        self.other_member.functions.set([sound, lights])
+        self.add(self.other_member, sound)
+        form, visible = self.picker(self.base)
+        self.assertIn(str(self.other_member.pk), visible)
+        self.assertEqual(form.member_functions[str(self.other_member.pk)], [[str(lights.pk), lights.name]])
+        self.add(self.other_member, lights)
+        _, visible = self.picker(self.base)
+        self.assertNotIn(str(self.other_member.pk), visible)
+
+    def test_member_picker_preserves_other_role_after_decline(self):
+        self.member.functions.set([self.drums, self.keys])
+        self.add(self.member, self.drums, status=EventAssignment.Status.DECLINED)
+        form, visible = self.picker(self.base)
+        self.assertIn(str(self.member.pk), visible)
+        self.assertEqual(form.member_functions[str(self.member.pk)], [[str(self.keys.pk), self.keys.name]])

@@ -831,3 +831,47 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
 .louvor-rotation-preview .louvor-preview-candidate {display:grid;gap:3px;justify-items:start;min-width:0;}
 .louvor-rotation-preview .louvor-preview-candidate strong {font-weight:600;}
 .louvor-rotation-preview .louvor-preview-top-link {display:block;text-align:center;padding:10px;}
+
+/* Agenda principal: nao afeta os botoes de outras telas de escalas. */
+.agenda-primary-actions {
+    min-width: 0;
+    max-width: 100%;
+}
+.agenda-primary-actions .agenda-label-compact { display: none; }
+
+@media (max-width: 767px) {
+    .agenda-header-actions.agenda-primary-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 8px;
+    }
+    .agenda-primary-actions > a {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        margin: 0;
+        text-align: center;
+        justify-content: center;
+        white-space: normal;
+    }
+    .agenda-primary-actions > a:last-child { grid-column: 1 / -1; }
+    .agenda-primary-actions .agenda-label-full { display: none; }
+    .agenda-primary-actions .agenda-label-compact { display: inline; }
+}
+
+/* Telas estreitas: nao comprimir os textos nem os alvos de toque. */
+@media (max-width: 359px) {
+    .agenda-header-actions.agenda-primary-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Tablets e celulares em paisagem com largura suficiente. */
+@media (min-width: 600px) and (max-width: 767px) {
+    .agenda-header-actions.agenda-primary-actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .agenda-primary-actions > a:last-child { grid-column: auto; }
+}

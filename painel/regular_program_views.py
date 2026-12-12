@@ -28,6 +28,7 @@ from .rotation_views import ChurchScope, RotationScope, rotation_churches, manag
 from .smart_roster_views import MAX_AGE
 
 SALT = "louvor.regular-program.v1"
+DRAFT_SALT = "louvor.month-empty-drafts.v1"
 
 
 class ProgramForm(forms.Form):
@@ -128,6 +129,52 @@ def signature(rule, month, user, form, rows):
                 r["existing"].pk if r["existing"] else None] for r in rows]}
 
 
+def empty_month_drafts(user, church, month, following):
+    """Only untouched recurring drafts owned by a team the actor manages."""
+    start, end = (timezone.make_aware(datetime.combine(day, time.min)) for day in (month, following))
+    return Event.objects.filter(
+        team__in=teams_for(user, leaders_only=True), team__church=church,
+        is_published=False, status=Event.Status.SCHEDULED,
+        start_at__gt=timezone.now(), start_at__gte=start, start_at__lt=end,
+        location="", notes="",
+    ).exclude(regular_key="").exclude(
+        pk__in=EventAssignment.objects.values("event_id"),
+    ).exclude(pk__in=EventSong.objects.values("event_id")).exclude(
+        pk__in=EventUpdateNotice.objects.values("event_id"),
+    ).exclude(pk__in=SubstitutionRequest.objects.values("event_id"))
+
+
+def delete_empty_month_drafts(request, church, month, following):
+    """Delete only the explicitly previewed IDs, rechecking under event locks."""
+    target = reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}"
+    try:
+        data = signing.loads(request.POST.get("draft_token", ""), salt=DRAFT_SALT, max_age=MAX_AGE)
+        if (data["church"], data["month"], data["user"]) != (church.pk, month.isoformat(), request.user.pk):
+            raise signing.BadSignature
+        ids = data["ids"]
+        if not isinstance(ids, list) or not ids or len(ids) > 100 or len(ids) != len(set(ids)):
+            raise signing.BadSignature
+    except (signing.BadSignature, KeyError, ValueError, TypeError):
+        return HttpResponseBadRequest("Confirmação de exclusão inválida ou expirada.")
+    if request.POST.get("confirm_empty") != "1":
+        messages.error(request, "Confirme a exclusão dos rascunhos vazios antes de continuar.")
+        return redirect(target)
+    locked = list(Event.objects.filter(pk__in=ids).order_by("pk").select_for_update(of=("self",)))
+    eligible = set(empty_month_drafts(request.user, church, month, following).filter(pk__in=ids).values_list("pk", flat=True))
+    if len(locked) != len(ids) or eligible != set(ids):
+        messages.error(request, "Os rascunhos mudaram. Nada foi excluído; confira a lista novamente.")
+        return redirect(target)
+    try:
+        with transaction.atomic():
+            for event in locked:
+                event.delete()
+    except (ProtectedError, RestrictedError, IntegrityError):
+        messages.error(request, "Existem registros vinculados. Nenhum rascunho foi excluído.")
+    else:
+        messages.success(request, f"{len(ids)} rascunho(s) vazio(s) excluído(s). As escalas iniciadas foram preservadas.")
+    return redirect(target)
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -160,6 +207,8 @@ def regular_program(request):
     except ValidationError:
         context["error"] = "Revise as regras do rodízio: existem equipes ou funções inválidas."
         return render(request, "painel/regular_program.html", context)
+    if request.method == "POST" and request.POST.get("action") == "delete_empty_drafts":
+        return delete_empty_month_drafts(request, church, month, following)
     data = stored_program(rule)
     approved = None
     action = request.POST.get("action") if request.method == "POST" else None
@@ -245,6 +294,21 @@ def regular_program(request):
     context.update({"rows": rows, "count": sum(not r["existing"] for r in rows),
                     "other_events": other_events, "cards": cards, "can_suggest": can_suggest,
                     "review_cards": [c for c in cards if c.get("event") and not c["event"].is_published]})
+    # Virtual calendar suggestions are not persisted drafts. Keep the saved
+    # events visible and show only actionable suggestions in a collapsed list.
+    owner_team_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
+    saved_cards = [c for c in cards if c.get("event")]
+    for card in saved_cards:
+        event = card["event"]
+        card["can_delete"] = not event.is_published and event.team_id in owner_team_ids
+    pending_cards = [c for c in cards if c.get("can_create")]
+    context.update({"saved_cards": saved_cards, "pending_cards": pending_cards})
+    if not reviewing:
+        empty_drafts = list(empty_month_drafts(request.user, church, month, following).select_related("team").order_by("start_at", "pk")[:100])
+        context["empty_drafts"] = empty_drafts
+        if empty_drafts:
+            context["draft_token"] = signing.dumps({"church": church.pk, "month": month.isoformat(),
+                "user": request.user.pk, "ids": [e.pk for e in empty_drafts]}, salt=DRAFT_SALT, compress=True)
     context["token"] = signing.dumps(current, salt=SALT, compress=True)
     if approved is not None:
         if approved != current:

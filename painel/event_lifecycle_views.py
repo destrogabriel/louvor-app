@@ -15,6 +15,7 @@ from escalas.publication import valid_assignments
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
 from .audit import audited_update
+from .month_navigation import month_mode, month_url, event_detail_url
 
 
 def available_operation(event):
@@ -59,15 +60,18 @@ def notify_cancellation(event):
 @login_required
 @require_http_methods(["GET", "POST"])
 def event_remove(request, pk):
+    mode = month_mode(request)
     if request.method == "GET":
         event = get_object_or_404(managed_events(request.user).select_related("team"), pk=pk)
         operation = available_operation(event)
         if operation is None:
             messages.error(request, "Este evento já foi cancelado ou encerrado.")
-            return redirect("painel:event_detail", pk=pk)
+            return redirect(event_detail_url(event, mode))
         return render(request, "painel/event_remove_confirm.html", {
             "event": event,
             "operation": operation,
+            "month_mode": mode,
+            "return_url": month_url(event, mode) if mode else event_detail_url(event),
         })
 
     with transaction.atomic():
@@ -76,19 +80,21 @@ def event_remove(request, pk):
         operation = available_operation(event)
         if not operation or request.POST.get("operation") != operation:
             messages.error(request, "A situação do evento mudou. Confira os dados e tente novamente.")
-            return redirect("painel:event_detail", pk=pk)
+            return redirect(event_detail_url(event, mode))
 
         if operation == "delete":
             # Protect historical data if an admin ever manually unpublished an event.
             if (
                 EventUpdateNotice.objects.filter(event=event).exists()
+                or SubstitutionRequest.objects.filter(event=event).exists()
                 or EventAssignment.objects.filter(event=event, notice_read__isnull=False).exists()
                 or EventAssignment.objects.filter(event=event).exclude(
                     status=EventAssignment.Status.PENDING
                 ).exists()
             ):
                 messages.error(request, "Este rascunho contém histórico de participação e não pode ser excluído por esta rotina.")
-                return redirect("painel:event_detail", pk=pk)
+                return redirect(event_detail_url(event, mode))
+            target = month_url(event, mode) if mode else reverse("painel:agenda_list") + "?modo=gerenciar"
             try:
                 # A savepoint restores ALL draft rows if another protected dependency exists.
                 with transaction.atomic():
@@ -97,9 +103,9 @@ def event_remove(request, pk):
                     event.delete()
             except (ProtectedError, RestrictedError, IntegrityError):
                 messages.error(request, "Não foi possível excluir o rascunho. Existem registros vinculados que precisam ser preservados.")
-                return redirect("painel:event_detail", pk=pk)
+                return redirect(event_detail_url(event, mode))
             messages.success(request, "Rascunho excluído. Integrantes e músicas da biblioteca foram preservados.")
-            return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
+            return redirect(target)
 
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status"])
@@ -108,4 +114,4 @@ def event_remove(request, pk):
         )
         notify_cancellation(event)
         messages.success(request, "Evento cancelado. Os integrantes escalados foram avisados na central de notificações.")
-        return redirect("painel:event_detail", pk=pk)
+        return redirect(event_detail_url(event, mode))

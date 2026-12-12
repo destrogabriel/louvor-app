@@ -15,11 +15,12 @@
         <form method="post" action="{% url 'painel:event_remove' event.pk %}">
             {% csrf_token %}
             <input type="hidden" name="operation" value="{{ operation }}">
+            {% if month_mode %}<input type="hidden" name="montagem" value="{{ month_mode }}">{% endif %}
             <div class="form-actions" style="display:flex; flex-wrap:wrap; gap:12px;">
                 <button type="submit" class="action" style="background:#b91c1c; color:#fff; border-color:#b91c1c;">
                     {% if operation == "delete" %}Confirmar exclusão{% else %}Confirmar cancelamento{% endif %}
                 </button>
-                <a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Voltar sem alterar</a>
+                <a class="secondary-button" href="{{ return_url }}">Voltar sem alterar</a>
             </div>
         </form>
     </section>

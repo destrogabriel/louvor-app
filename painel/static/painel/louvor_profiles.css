@@ -762,3 +762,37 @@ html[data-louvor-theme="dark"] .ministry-profile-status-label {color:#d0c6ff;}
 .louvor-month-unified .louvor-month-edit :is(a,button),.louvor-month-unified a.louvor-month-edit,.louvor-month-unified .louvor-month-review > a,.louvor-month-unified .louvor-month-primary > button {box-sizing:border-box;width:100%;margin:0;max-width:100%;white-space:normal;text-align:center;justify-content:center;}
 .louvor-month-back {margin:0 0 14px;}
 @media (max-width:600px) {.louvor-month-back > a {width:100%;box-sizing:border-box;text-align:center;justify-content:center;}}
+
+/* 2.0.8: keep virtual suggestions and destructive actions separate. */
+.louvor-month-unified .louvor-month-pending {margin-top:16px;padding:12px;border:1px solid var(--event-border);border-radius:12px;min-width:0;}
+.louvor-month-unified .louvor-month-pending:not([open]) .louvor-pending-hide,
+.louvor-month-unified .louvor-month-pending[open] .louvor-pending-show {display:none;}
+.louvor-month-unified .louvor-month-delete {box-sizing:border-box;width:100%;margin:0;min-height:44px;text-align:center;justify-content:center;white-space:normal;}
+.louvor-month-unified .louvor-cleanup-list {padding-inline-start:22px;overflow-wrap:anywhere;}
+.louvor-month-unified .louvor-cleanup-form {display:grid;gap:12px;margin:0;min-width:0;}
+.louvor-month-unified .louvor-cleanup-confirm {display:flex;align-items:flex-start;gap:10px;line-height:1.45;min-width:0;}
+.louvor-month-unified .louvor-cleanup-confirm input {width:18px;height:18px;flex:none;margin:3px 0 0;}
+.louvor-month-unified .louvor-cleanup-form button {width:100%;margin:0;box-sizing:border-box;min-height:44px;white-space:normal;}
+.louvor-event-hub .louvor-month-delete {background:transparent;color:var(--text,#f8fafc);border-color:var(--event-border);}
+
+/* 2.0.9: compact ministry directory cards. Scoped to the directory only. */
+.ministry-directory-grid {align-items:stretch;}
+.ministry-directory-grid > .ministry-person-card {gap:12px;}
+.ministry-directory-grid .ministry-person-info h2 {margin:0;}
+.ministry-directory-grid .ministry-profile-link {margin-top:auto;}
+.ministry-directory-status {box-sizing:border-box;min-width:0;padding:10px 12px;background:#f4f2ff;border:1px solid #e4defa;border-inline-start:3px solid #6952b5;border-radius:10px;}
+.ministry-directory-status-label,.ministry-directory-teams-label {display:block;font-size:.74rem;font-weight:700;line-height:1.4;letter-spacing:.04em;}
+.ministry-directory-status-label {color:#59439b;margin-bottom:4px;}
+.ministry-directory-status p {margin:0;color:var(--text);font-size:.9rem;line-height:1.5;font-style:italic;overflow-wrap:anywhere;white-space:pre-wrap;}
+.ministry-directory-teams {display:grid;gap:5px;min-width:0;}
+.ministry-directory-teams-label,.ministry-directory-church {color:var(--muted);}
+.ministry-directory-church {display:block;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere;}
+.ministry-directory-team-group {min-width:0;}
+.ministry-directory-team-group p {margin:0;color:var(--text);font-size:.9rem;line-height:1.45;overflow-wrap:anywhere;}
+html[data-louvor-theme="dark"] .ministry-directory-status {background:#25243b;border-color:#484166;border-inline-start-color:#aa9de9;}
+html[data-louvor-theme="dark"] .ministry-directory-status-label {color:#d0c6ff;}
+@media(max-width:767px) {
+    .ministry-directory-grid {align-items:start;}
+    .ministry-directory-grid > .ministry-person-card {gap:10px;}
+    .ministry-directory-grid .ministry-profile-link {margin-top:0;}
+}

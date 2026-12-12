@@ -18,12 +18,25 @@
         <article class="ministry-person-card">
             <a href="{% url 'painel:member_public_profile' person.pk %}" class="ministry-person-link">
                 {% include "painel/profile_avatar.html" with person=person has_photo=person.has_profile_photo only %}
-                <div class="ministry-person-info"><h2>{{ person.get_full_name|default:"Integrante" }}</h2>
-                    <p class="muted">{% for membership in person.directory_memberships %}{{ membership.team.name }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}{% if not forloop.last %} / {% endif %}{% endfor %}</p>
-                    {% if person.public_status %}<p class="ministry-person-status">{{ person.public_status }}</p>{% endif %}
-                </div>
+                <div class="ministry-person-info"><h2>{{ person.get_full_name|default:"Integrante" }}</h2></div>
                 <span class="ministry-chevron" aria-hidden="true">›</span>
             </a>
+            {% if person.public_status %}
+            <div class="ministry-directory-status">
+                <span class="ministry-directory-status-label">Status</span>
+                <p>{{ person.public_status }}</p>
+            </div>
+            {% endif %}
+            {% regroup person.directory_memberships|dictsort:"team.church_id" by team.church as church_groups %}
+            <div class="ministry-directory-teams">
+                <span class="ministry-directory-teams-label">Equipes</span>
+                {% for group in church_groups %}
+                <div class="ministry-directory-team-group">
+                    {% if user.is_superuser or church_groups|length > 1 %}<span class="ministry-directory-church">{{ group.grouper.name }}</span>{% endif %}
+                    <p>{% for membership in group.list %}{{ membership.team.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+                </div>
+                {% endfor %}
+            </div>
             {% include "painel/directory_skills.html" with person=person only %}
             <a class="secondary-button ministry-profile-link" href="{% url 'painel:member_public_profile' person.pk %}">Ver perfil</a>
         </article>

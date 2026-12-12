@@ -28,13 +28,35 @@
                 <p class="muted">A publicação continua individual, pelo responsável autorizado do evento. As vagas não preenchidas podem ser completadas antes de publicar.</p>
             {% else %}
                 {% if can_suggest %}<form method="post" class="louvor-reuse-confirm louvor-month-primary">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="automatic">Sugerir integrantes automaticamente</button></form>
-                <p class="muted">Cria os cultos padrão pendentes em rascunho e sugere apenas vagas livres das suas equipes. Nada será publicado automaticamente.</p>{% endif %}
+                <p class="muted">Cria os cultos padrão pendentes em rascunho (inclusive os recolhidos abaixo) e sugere apenas vagas livres das suas equipes. Nada será publicado automaticamente.</p>{% endif %}
                 <p class="muted">Próximos eventos deste mês. Os indicadores contam as vagas obrigatórias das suas equipes nos cultos padrão.</p>
             {% endif %}
             {% if reviewing %}{% for card in review_cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Nenhum rascunho disponível para revisão.</p>{% endfor %}
-            {% else %}{% for card in cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Não há eventos futuros neste mês.</p>{% endfor %}{% endif %}
+            {% else %}
+                {% for card in saved_cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Nenhum evento salvo neste mês.</p>{% endfor %}
+                {% if pending_cards %}
+                <details class="louvor-month-pending" id="louvor-pending-services">
+                    <summary><span class="louvor-pending-show">Mostrar cultos a criar ({{ pending_cards|length }})</span><span class="louvor-pending-hide">Ocultar cultos a criar</span></summary>
+                    <p class="muted">São sugestões da programação recorrente, ainda não salvas. Ocultar esta lista não exclui nenhum evento.</p>
+                    {% for card in pending_cards %}{% include 'painel/month_event_card.html' %}{% endfor %}
+                </details>
+                {% endif %}
+            {% endif %}
             {% if not reviewing and review_cards %}<div class="louvor-month-review"><a class="action" href="?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}&amp;revisar=1">Revisar e publicar escalas</a></div>{% endif %}
         </section>
+        {% if not reviewing and empty_drafts %}
+        <section class="louvor-hub-panel louvor-month-cleanup">
+            <details><summary>Excluir rascunhos vazios ({{ empty_drafts|length }})</summary>
+                <p class="muted">Somente cultos recorrentes deste mês sem integrantes, repertório, local, observações ou histórico. Os eventos publicados e as escalas iniciadas serão preservados. Eventos especiais podem ser excluídos individualmente.</p>
+                <ul class="louvor-cleanup-list">{% for draft in empty_drafts %}<li>{{ draft.start_at|date:'d/m/Y H:i' }} · {{ draft.title }}</li>{% endfor %}</ul>
+                <form method="post" class="louvor-cleanup-form">{% csrf_token %}
+                    <input type="hidden" name="draft_token" value="{{ draft_token }}">
+                    <label class="louvor-cleanup-confirm"><input type="checkbox" name="confirm_empty" value="1" required> Confirmo a exclusão dos rascunhos listados.</label>
+                    <button type="submit" name="action" value="delete_empty_drafts" class="danger-button">Excluir rascunhos vazios</button>
+                </form>
+            </details>
+        </section>
+        {% endif %}
         {% if not reviewing %}<section class="louvor-hub-panel"><details><summary>Outras opções</summary><div class="agenda-header-actions"><a class="secondary-button" href="{% url 'painel:recurring_settings' %}?church={{ rule.church_id }}">Eventos recorrentes</a><a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>{% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>{% endif %}</div></details></section>{% endif %}
     {% endif %}
 </main>

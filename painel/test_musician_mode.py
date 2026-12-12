@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -13,6 +13,7 @@ from musicas.models import EventSong, Song
 from .repertoire_views import safe_music_url
 
 
+@override_settings(LOUVOR_MUSICIAN_MODE_ENABLED=True)
 class MusicianModeTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -243,3 +244,52 @@ class MusicianModeTests(TestCase):
         self.assertEqual(parse_qs(urlsplit(urls["chord"]).query)["q"], [f"site:cifraclub.com.br {title} {artist} cifra"])
         self.assertEqual(urlsplit(urls["video"]).hostname, "www.youtube.com")
         self.assertEqual(parse_qs(urlsplit(urls["video"]).query)["search_query"], [f"{title} {artist}"])
+
+    @override_settings(LOUVOR_MUSICIAN_MODE_ENABLED=False)
+    def test_disabled_stage_links_hidden_but_repertoire_available(self):
+        self.client.force_login(self.member)
+        repertoire_url = reverse("painel:repertoire", args=[self.event.pk])
+        for name in ("event_detail", "repertoire"):
+            response = self.client.get(reverse("painel:" + name, args=[self.event.pk]))
+            self.assertContains(response, self.song_a.title)
+            self.assertNotContains(response, self.url())
+            self.assertNotContains(response, "Abrir modo músico")
+        response = self.client.get(repertoire_url)
+        self.assertContains(response, self.song_a.youtube_url)
+        self.assertContains(response, self.song_a.chord_url)
+        self.assertContains(response, "Tom: D")
+        self.assertEqual(EventSong.objects.filter(event=self.event).count(), 2)
+
+    @override_settings(LOUVOR_MUSICIAN_MODE_ENABLED=False)
+    def test_disabled_stage_redirects_only_authorized_readers(self):
+        self.assertEqual(self.client.get(self.url()).status_code, 302)
+        for user in (self.foreign_user, self.unlinked):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(self.url()).status_code, 404)
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(self.url(self.draft)).status_code, 404)
+        response = self.client.get(self.url())
+        self.assertRedirects(response, reverse("painel:repertoire", args=[self.event.pk]))
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.client.post(self.url(), {}).status_code, 405)
+
+    @override_settings(LOUVOR_MUSICIAN_MODE_ENABLED=False)
+    def test_disabled_stage_offline_export_unavailable(self):
+        for user in (self.member, self.leader):
+            self.client.force_login(user)
+            response = self.client.get(self.offline_url())
+            self.assertEqual(response.status_code, 404)
+            self.assertFalse(response.has_header("Content-Disposition"))
+
+    @override_settings(LOUVOR_MUSICIAN_MODE_ENABLED=False)
+    def test_disabled_stage_legacy_chords_remain_readable_and_escaped(self):
+        Song.objects.filter(pk=self.song_a.pk).update(
+            chord_key="C", chord_text='[C] <img src=x onerror="alert(1)">', chord_url=""
+        )
+        self.client.force_login(self.member)
+        response = self.client.get(reverse("painel:repertoire", args=[self.event.pk]))
+        self.assertContains(response, "Consultar cifra salva")
+        self.assertContains(response, "Buscar no Cifra Club")
+        self.assertContains(response, '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+        self.assertNotContains(response, '<img src=x')
+        self.assertNotContains(response, 'data-metronome')

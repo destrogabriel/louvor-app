@@ -306,6 +306,7 @@ html[data-louvor-theme="light"] .louvor-role-icon--other {background:#e2e8f0;col
 .louvor-hub-order {padding:8px 0;font-size:.85rem;color:var(--event-muted);flex:none;}
 .louvor-hub-song-content {flex:1;min-width:0;display:grid;gap:7px;}
 .louvor-hub-song-content p,.louvor-hub-song-title h3 {margin:0;}
+.louvor-legacy-chord {margin:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;line-height:1.6;overflow:auto;}
 .louvor-hub-song-content p {font-size:.88rem;}
 .louvor-hub-song-title {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;min-width:0;}
 .louvor-hub-song-title h3 {font-size:1rem;flex:1;min-width:0;}

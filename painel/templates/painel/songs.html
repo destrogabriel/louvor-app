@@ -65,7 +65,7 @@
                         {% endif %}
                         {% if chord_url %}
                             <a class="secondary-button" href="{{ chord_url }}" target="_blank" rel="noopener noreferrer">Ver cifra</a>
-                        {% elif not song.chord_text %}
+                        {% elif not song.chord_text or not louvor_musician_mode_enabled %}
                             <a class="secondary-button" href="{{ refs.chord }}" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>
                         {% endif %}
                     </div>

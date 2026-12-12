@@ -3,6 +3,7 @@ from functools import lru_cache
 from io import BytesIO
 
 from PIL import Image
+from django.conf import settings
 
 from igrejas.models import ChurchLogo
 from equipe.permissions import teams_for
@@ -40,6 +41,7 @@ def louvor_shell(request):
         "louvor_unread_count": unread_count,
         "louvor_can_manage": request.user.is_superuser or teams_for(request.user, leaders_only=True).exists(),
         "louvor_has_active_team": bool(churches),
+        "louvor_musician_mode_enabled": settings.LOUVOR_MUSICIAN_MODE_ENABLED,
     }
     if context["louvor_can_manage"] and getattr(getattr(request, "resolver_match", None), "url_name", "") in ("agenda_list", "monthly_roster", "calendar_view"):
         from .rotation_views import rotation_churches

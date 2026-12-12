@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
@@ -68,6 +69,8 @@ def can_export_repertoire(event):
 @require_safe
 def musician_mode(request, event_pk):
     event = get_event(request, event_pk)
+    if not settings.LOUVOR_MUSICIAN_MODE_ENABLED:
+        return redirect("painel:repertoire", event_pk=event.pk)
     return render(request, "painel/musician_mode.html", {
         "event": event, "items": musician_items(event),
         "can_export_offline": can_export_repertoire(event),
@@ -95,7 +98,7 @@ def offline_assets():
 def musician_offline(request, event_pk):
     # Explicit file export; never cache private pages in the PWA service worker.
     event = get_event(request, event_pk)
-    if not can_export_repertoire(event):
+    if not settings.LOUVOR_MUSICIAN_MODE_ENABLED or not can_export_repertoire(event):
         raise Http404
     items = musician_items(event)
     if not items:

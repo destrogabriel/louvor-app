@@ -227,6 +227,11 @@ INVITATIONS_ENABLED = os.getenv(
     "True" if DEBUG else "False"
 ).lower() == "true"
 
+# Modo musico: desativado na fase beta, reversivel sem migracao.
+LOUVOR_MUSICIAN_MODE_ENABLED = os.getenv(
+    "LOUVOR_MUSICIAN_MODE_ENABLED", "False"
+).lower() == "true"
+
 # Otimizacao da conexao com PostgreSQL
 
 if RENDER_HOSTNAME:

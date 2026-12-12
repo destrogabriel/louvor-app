@@ -74,7 +74,7 @@
                     {% endif %}
                 </div>
                 {% endwith %}
-                {% if song.is_active and song.team.church_id in managed_church_ids %}
+                {% if song.is_active and song.team.church_id in repertoire_church_ids %}
                     <div class="member-actions">
                         <a class="action" href="{% url 'painel:repertoire_add_from_library' song.pk %}">
                             + Adicionar ao repertório

@@ -3,7 +3,8 @@
 Required roles are matched jointly across the vocal and instrumental teams.
 Distinct people are matched across the whole day first. A repeat in the same
 team is allowed only as a fallback for required roles; team switches remain
-blocked. Optional acoustic slots never introduce a same-day repeat.
+blocked. Optional acoustic slots never introduce a same-day repeat. Adjacent
+Sundays prefer fresh people while preserving mandatory coverage.
 """
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
@@ -15,7 +16,7 @@ from django.utils import timezone
 from equipe.models import TeamMember
 from .models import Event, EventAssignment
 from .publication import valid_assignments
-from .rotation_logic import regular_teams, same_day_allowed, choose_required
+from .rotation_logic import regular_teams, same_day_allowed, adjacent_sunday_users
 from .smart_roster import eligible_members, HISTORY_DAYS
 from .slot_matching import match_slots
 
@@ -67,12 +68,13 @@ def plan_rotation(rule, events, *, include_acoustic=True):
     teams = {team.pk: team for team in (rule.worship_team, rule.first_base, rule.second_base)}
     day_usage = defaultdict(set)
     day_events = defaultdict(set)
+    sunday_users = defaultdict(set)
     projected = {}
     results = []
     if not events:
         return {"events": [], "additions": 0, "missing": 0, "changes": 0, "skipped": 0}
-    start = timezone.make_aware(datetime.combine(local_day(events[0]), time.min))
-    end = timezone.make_aware(datetime.combine(local_day(events[-1]) + timedelta(days=1), time.min))
+    start = timezone.make_aware(datetime.combine(local_day(events[0]) - timedelta(days=7), time.min))
+    end = timezone.make_aware(datetime.combine(local_day(events[-1]) + timedelta(days=8), time.min))
     existing_days = valid_assignments(EventAssignment.objects.filter(
         event__team__church_id=rule.church_id, event__status=Event.Status.SCHEDULED,
         event__start_at__gte=start, event__start_at__lt=end,
@@ -82,12 +84,16 @@ def plan_rotation(rule, events, *, include_acoustic=True):
         day = timezone.localtime(stamp).date()
         day_usage[day, user].add(team)
         day_events[day, user].add(event_id)
+        if day.weekday() == 6:
+            sunday_users[day].add(user)
 
     def record(item, row):
         item["rows"].append(row)
         event, member = item["event"], row["member"]
         day_usage[local_day(event), member.user_id].add(member.team_id)
         day_events[local_day(event), member.user_id].add(event.pk)
+        if local_day(event).weekday() == 6:
+            sunday_users[local_day(event)].add(member.user_id)
         projected.setdefault(event.pk, (event, set()))[1].add(member.user_id)
 
     def available_for(event, team, member, occupied):
@@ -130,6 +136,7 @@ def plan_rotation(rule, events, *, include_acoustic=True):
         memberships = {team_id: list(eligible_members(event, teams[team_id])) for team_id in formation["team_ids"]}
         user_ids = {m.user_id for members in memberships.values() for m in members}
         history, older = history_for(event, user_ids)
+        adjacent = adjacent_sunday_users(local_day(event), sunday_users)
         # Reserve people who belong to the active base when alternatives exist
         # for vocals, without excluding those who merely have a second membership.
         base_id = next(t for t in formation["team_ids"] if t != rule.worship_team_id)
@@ -150,7 +157,8 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                               and (not fresh_only or not day_events[local_day(event), m.user_id])]
                 def rank(m):
                     total, last = history.get(m.user_id, (0, older))
-                    return (team_id == rule.worship_team_id and m.user_id in base_users,
+                    return (m.user_id in adjacent,
+                            team_id == rule.worship_team_id and m.user_id in base_users,
                             total, last, m.user.get_full_name().casefold(), m.pk)
                 candidates.sort(key=rank)
                 options[slot] = [m.user_id for m in candidates]
@@ -168,7 +176,13 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                 key = (item["event"].pk, *slot)
                 options[key] = candidates
                 details[key] = (item, *lookup[slot])
-        for key, user in choose_required(options).items():
+        # First maximize fresh Sunday capacities, then augment with previous
+        # or next Sunday participants if that fills more mandatory slots.
+        if not items:
+            return
+        adjacent = adjacent_sunday_users(local_day(items[0]["event"]), sunday_users)
+        preferred = {user for candidates in options.values() for user in candidates if user not in adjacent}
+        for key, user in match_slots(options, preferred=preferred if adjacent else None).items():
             item, members, fn = details[key]
             record(item, {"member": members[user], "function": fn, "optional": optional})
 
@@ -216,6 +230,12 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                         "existing": existing[key], "suggested": added[key], "missing": missing})
                     if missing and not optional:
                         item["missing"] += 1
+    # Recompute after all dates: a later fallback can make an earlier
+    # suggestion consecutive too. Include the warning in the signed preview.
+    for item in results:
+        adjacent = adjacent_sunday_users(local_day(item["event"]), sunday_users)
+        for row in item["rows"]:
+            row["repeat_sunday"] = row["member"].user_id in adjacent
     return {"events": results, "additions": sum(len(i["rows"]) for i in results),
             "missing": sum(i["missing"] for i in results),
             "changes": sum(bool(i["formation"].get("changed")) for i in results),

@@ -58,6 +58,7 @@
                             <span>{{ item.rows|length }} nova{{ item.rows|length|pluralize }}</span>
                             {% if item.missing %}<span class="louvor-reuse-status is-skipped">{{ item.missing }} em aberto</span>{% else %}<span class="louvor-preview-complete">Completa</span>{% endif %}
                             {% if item.repeat_count %}<span class="louvor-reuse-status is-skipped">{{ item.repeat_count }} repeti{{ item.repeat_count|pluralize:"ção,ções" }} no dia</span>{% endif %}
+                            {% if item.repeat_sunday_count %}<span class="louvor-reuse-status is-skipped">{{ item.repeat_sunday_count }} em domingos seguidos</span>{% endif %}
                             {% if item.formation.changed %}<span class="louvor-reuse-status is-skipped">Ajuste de equipes</span>{% endif %}
                         {% endif %}
                     </span>
@@ -72,14 +73,13 @@
                         <h3>{{ group.grouper.name }}</h3>
                         <ul class="louvor-preview-roles">
                             {% for row in group.list %}<li><span>{{ row.function.name }}{% if row.optional %} <small>(opcional)</small>{% endif %}</span>
-                            <span class="louvor-preview-candidate">{% if row.candidate %}<strong>{{ row.candidate }}</strong>{% if row.repeat_day %}<small class="louvor-reuse-status is-skipped">Também escalado neste dia</small>{% endif %}{% elif row.existing %}<span class="muted">Já escalado</span>{% elif row.optional %}<span class="muted">Sem candidato</span>{% else %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% endif %}</span></li>{% endfor %}
+                            <span class="louvor-preview-candidate">{% if row.candidate %}<strong>{{ row.candidate }}</strong>{% if row.repeat_day %}<small class="louvor-reuse-status is-skipped">Também escalado neste dia</small>{% endif %}{% if row.repeat_sunday %}<small class="louvor-reuse-status is-skipped">Domingos seguidos</small>{% endif %}{% elif row.existing %}<span class="muted">Já escalado</span>{% elif row.optional %}<span class="muted">Sem candidato</span>{% else %}<span class="louvor-reuse-status is-skipped">Em aberto</span>{% endif %}</span></li>{% endfor %}
                         </ul>
                     {% endfor %}
                 {% endif %}
             </div>
         </details>
         {% endfor %}
-        <a class="louvor-preview-top-link" href="#louvor-preview-top">Voltar ao resumo</a>
     </section>
     {% endif %}
 </main>

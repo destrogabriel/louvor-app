@@ -8,6 +8,7 @@
         <div class="louvor-hub-section-heading"><h2>Repertório do evento</h2><span class="muted">{{ items|length }} música{{ items|length|pluralize }}</span></div>
         {% if items %}<div class="louvor-card-actions"><a class="action" href="{% url 'painel:musician_mode' event.pk %}">Abrir modo músico</a></div>{% endif %}
         {% if can_reuse_programming %}<div class="louvor-reuse-entry"><a class="secondary-button louvor-reuse-link" href="{% url 'painel:event_reuse' event.pk 'repertorio' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Reaproveitar repertório</a></div>{% endif %}
+        {% if minister_editor %}<p class="muted">Você está escalado como ministro neste culto e pode organizar o repertório. Para cadastrar uma música nova na biblioteca, solicite à liderança.</p>{% endif %}
         {% if can_manage %}
         <details class="louvor-hub-panel louvor-hub-add-panel" id="adicionar-musica"{% if search or form.is_bound or not items %} open{% endif %}>
             <summary>Adicionar música</summary>

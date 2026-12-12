@@ -658,6 +658,7 @@ class RotationRosterTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<details class="louvor-preview-event" name="louvor-rotation-events">', count=2)
         self.assertContains(response, "Salvar sugestões em rascunho", count=1)
+        self.assertNotContains(response, "Voltar ao resumo")
         html = response.content.decode()
         self.assertLess(html.index("Salvar sugestões em rascunho"), html.index('class="louvor-preview-event"'))
         self.assertTrue(any(item["repeat_count"] for item in response.context["result"]["events"]))
@@ -737,3 +738,58 @@ class RotationRosterTests(TestCase):
         self.assertRedirects(response, self.program_url(), fetch_redirect_response=False)
         self.assertFalse(Event.objects.filter(pk=self.ebd.pk).exists())
         self.assertTrue(TeamMember.objects.filter(pk=self.vocal_members["soprano"].pk).exists())
+
+    def test_prefers_different_minister_from_prior_sunday_across_month(self):
+        first = self.month + timedelta(days=(6 - self.month.weekday()) % 7)
+        target = self.event(first, 9, self.worship)
+        previous = self.event(first - timedelta(days=7), 18, self.worship, is_published=True)
+        original = self.vocal_members["minister"]
+        alternative = TeamMember.objects.create(team=self.worship, user=get_user_model().objects.create_user(username="minister_alternate"))
+        alternative.functions.add(self.roles["minister"])
+        EventAssignment.objects.create(event=previous, member=original, function=self.roles["minister"])
+        # Even a more-used alternative should take precedence over last Sunday.
+        for days in (12, 13, 14):
+            older = self.event(first - timedelta(days=days), 18, self.worship, is_published=True)
+            EventAssignment.objects.create(event=older, member=alternative, function=self.roles["minister"])
+        result = plan_rotation(self.rule, [target])
+        row = next(row for row in result["events"][0]["rows"] if row["function"] == self.roles["minister"])
+        self.assertEqual(row["member"].pk, alternative.pk)
+        self.assertFalse(row["repeat_sunday"])
+        self.assertEqual(result["missing"], 0)
+
+    def test_alternates_minister_in_same_month_preview(self):
+        alternative = TeamMember.objects.create(team=self.worship, user=get_user_model().objects.create_user(username="minister_alternate_batch"))
+        alternative.functions.add(self.roles["minister"])
+        result = plan_rotation(self.rule, [self.ebd, self.next_sunday])
+        ministers = [row for item in result["events"] for row in item["rows"] if row["function"] == self.roles["minister"]]
+        self.assertEqual(len(ministers), 2)
+        self.assertEqual(len({row["member"].user_id for row in ministers}), 2)
+        self.assertFalse(any(row["repeat_sunday"] for row in ministers))
+        self.assertFalse(EventAssignment.objects.exists())
+
+    def test_next_saved_sunday_and_required_repeat_warning(self):
+        original = self.vocal_members["minister"]
+        EventAssignment.objects.create(event=self.next_sunday, member=original, function=self.roles["minister"])
+        result = plan_rotation(self.rule, [self.ebd])
+        row = next(row for row in result["events"][0]["rows"] if row["function"] == self.roles["minister"])
+        self.assertEqual(row["member"].pk, original.pk)
+        self.assertTrue(row["repeat_sunday"])
+        self.assertEqual(result["missing"], 0)
+        response = self.preview([self.ebd])
+        self.assertContains(response, "Domingos seguidos")
+        alternative = TeamMember.objects.create(team=self.worship, user=get_user_model().objects.create_user(username="minister_next_alternate"))
+        alternative.functions.add(self.roles["minister"])
+        row = next(row for row in plan_rotation(self.rule, [self.ebd])["events"][0]["rows"] if row["function"] == self.roles["minister"])
+        self.assertEqual(row["member"].pk, alternative.pk)
+        self.assertFalse(row["repeat_sunday"])
+
+    def test_configured_custom_minister_role_can_edit_published_repertoire(self):
+        self.ebd.is_published = True
+        self.ebd.save(update_fields=["is_published"])
+        member = self.vocal_members["minister"]
+        EventAssignment.objects.create(event=self.ebd, member=member, function=self.roles["minister"])
+        self.client.force_login(member.user)
+        response = self.client.get(reverse("painel:repertoire", args=[self.ebd.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_manage"])
+        self.assertTrue(response.context["minister_editor"])

@@ -13,9 +13,9 @@ from hashlib import sha256
 from base64 import b64encode
 from django.template.loader import render_to_string
 
-from equipe.permissions import can_manage_team, teams_for
+from equipe.permissions import can_manage_team
 from escalas.models import Event
-from escalas.publication import visible_events_for, manageable_events_for, managed_participants, readable_events_for
+from escalas.publication import managed_participants, readable_events_for
 from musicas.permissions import library_for
 from musicas.models import EventSong
 from notificacoes.services import notify_repertoire
@@ -23,19 +23,22 @@ from notificacoes.services import notify_repertoire
 from .event_reuse import can_reuse
 from .music_references import safe_music_url
 from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
+from .repertoire_permissions import repertoire_events_for, repertoire_church_scope
 
 
 def get_event(request, event_pk, *, manage=False, lock=False):
-    events = (visible_events_for(request.user) if manage else readable_events_for(request.user)).select_related("team")
+    events = readable_events_for(request.user).select_related("team")
     if manage:
-        events = events.filter(
-            pk__in=manageable_events_for(request.user),
-            status=Event.Status.SCHEDULED,
-        )
+        events = events.filter(pk__in=repertoire_events_for(request.user))
     if lock:
         # Serializa as alterações do repertório de um mesmo evento.
         events = events.select_for_update(of=("self",))
-    return get_object_or_404(events, pk=event_pk)
+    event = get_object_or_404(events, pk=event_pk)
+    # Recheck after acquiring the event lock: a refusal or removal may have
+    # completed while this request was waiting.
+    if manage and lock and not repertoire_events_for(request.user).filter(pk=event.pk).exists():
+        raise Http404
+    return event
 
 
 def event_items(event):
@@ -144,10 +147,7 @@ def repertoire(request, event_pk):
         can_manage = True
     else:
         event = get_event(request, event_pk)
-        can_manage = (
-            event.status == Event.Status.SCHEDULED
-            and managed_participants(request.user, event).exists()
-        )
+        can_manage = repertoire_events_for(request.user).filter(pk=event.pk).exists()
         if can_manage:
             form = RepertoireForm(event=event, user=request.user)
 
@@ -157,13 +157,15 @@ def repertoire(request, event_pk):
         field = form.fields["song"]
         field.queryset = field.queryset.filter(Q(title__icontains=search) | Q(artist__icontains=search))
     new_song_team = managed_participants(request.user, event).order_by("pk").first() if can_manage else None
+    manages_event = new_song_team is not None
     return render(request, "painel/repertoire.html", {
         "event": event,
         "items": event_items(event),
         "form": form,
         "can_manage": can_manage,
-        "can_reuse_programming": can_reuse(event, can_manage),
-        "management_view": can_manage,
+        "can_reuse_programming": can_reuse(event, manages_event),
+        "management_view": manages_event,
+        "minister_editor": can_manage and not manages_event,
         "can_edit_event": event.status == Event.Status.SCHEDULED and can_manage_team(request.user, event.team),
         "new_song_team": new_song_team,
         "search": search,
@@ -245,10 +247,9 @@ def repertoire_remove(request, event_pk, pk):
 @login_required
 @require_http_methods(["GET", "POST"])
 def repertoire_add_from_library(request, pk):
-    # Biblioteca da mesma igreja, com destino restrito a eventos que o líder gerencia.
-    managed_churches = teams_for(request.user, leaders_only=True).order_by().values("church_id")
+    # Same-church library; the destination must also be editable.
     source_songs = library_for(request.user).filter(
-        is_active=True, team__church_id__in=managed_churches,
+        repertoire_church_scope(request.user), is_active=True,
     ).select_related("team__church")
     song = get_object_or_404(source_songs, pk=pk)
     form = LibraryRepertoireForm(

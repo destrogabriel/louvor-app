@@ -27,3 +27,12 @@ def same_day_allowed(used_teams, team_id):
 def choose_required(options):
     """One capacity per user across both teams in the same event."""
     return match_slots(options)
+
+
+def adjacent_sunday_users(day, users_by_sunday):
+    """Adjacent weeks across month/year boundaries; ignore non-Sundays."""
+    if day.weekday() != 6:
+        return set()
+    return set(users_by_sunday.get(day - timedelta(days=7), ())) | set(
+        users_by_sunday.get(day + timedelta(days=7), ())
+    )

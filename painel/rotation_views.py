@@ -168,7 +168,7 @@ def signature(rule, month, user, selected, include_acoustic, result):
                     "start": item["event"].start_at.isoformat(), "end": item["event"].end_at.isoformat(),
                     "arrival": item["event"].arrival_at.isoformat(),
                     "formation": {k: list(v) if isinstance(v, tuple) else v for k, v in item["formation"].items()},
-                    "rows": [[r["member"].pk, r["function"].pk, bool(r.get("repeat_day"))] for r in item["rows"]],
+                    "rows": [[r["member"].pk, r["function"].pk, bool(r.get("repeat_day")), bool(r.get("repeat_sunday"))] for r in item["rows"]],
                     "summary": [[r["team"].pk, r["function"].pk, r["optional"], r["existing"], r["suggested"], r["missing"]]
                                 for r in item["summary"]]}
                    for item in result["events"]],
@@ -312,8 +312,10 @@ def rotation_month(request):
             user = suggestion["member"].user if suggestion else None
             row["candidate"] = (user.get_full_name() or user.get_username()) if user else ""
             row["repeat_day"] = bool(suggestion and suggestion.get("repeat_day"))
+            row["repeat_sunday"] = bool(suggestion and suggestion.get("repeat_sunday"))
         # Show important warnings while the details of each event are closed.
         item["repeat_count"] = sum(bool(row["repeat_day"]) for row in item["summary"])
+        item["repeat_sunday_count"] = sum(bool(row["repeat_sunday"]) for row in item["summary"])
     if approved is not None:
         if approved != current:
             context["error"] = "A configuração, programação ou disponibilidade mudou. Revise a nova sugestão."

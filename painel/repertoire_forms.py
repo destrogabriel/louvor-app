@@ -3,7 +3,7 @@ from django import forms
 from django.utils import timezone
 
 from escalas.models import Event
-from escalas.publication import manageable_events_for
+from .repertoire_permissions import repertoire_events_for
 from musicas.permissions import library_for
 from musicas.models import EventSong, Song
 
@@ -80,7 +80,7 @@ class LibraryRepertoireForm(forms.Form):
     def __init__(self, *args, user, song, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["event"].queryset = (
-            manageable_events_for(user).filter(
+            repertoire_events_for(user).filter(
                 team__church_id=song.team.church_id,
                 status=Event.Status.SCHEDULED,
                 end_at__gt=timezone.now(),

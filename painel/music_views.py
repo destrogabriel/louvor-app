@@ -18,6 +18,7 @@ from escalas.models import Event
 from escalas.publication import manageable_events_for, managed_participants
 
 from .music_forms import SongForm
+from .repertoire_permissions import minister_assignments_for
 
 
 @login_required
@@ -37,6 +38,9 @@ def song_list(request):
     library_choices = list(library_by_church.values())
     managed_ids = [team.pk for team in managed_teams]
     managed_church_ids = {team.church_id for team in managed_teams}
+    repertoire_church_ids = managed_church_ids | set(
+        minister_assignments_for(request.user).order_by().values_list("event__team__church_id", flat=True)
+    )
     songs = library_for(request.user)
 
     if search:
@@ -54,6 +58,7 @@ def song_list(request):
         "library_choices": library_choices,
         "managed_ids": managed_ids,
         "managed_church_ids": managed_church_ids,
+        "repertoire_church_ids": repertoire_church_ids,
     })
 
 

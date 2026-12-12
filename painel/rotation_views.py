@@ -341,7 +341,7 @@ def rotation_month(request):
                 return render(request, "painel/rotation_month.html", context)
             messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) e {result['changes']} formação(ões) ajustada(s). Os eventos continuam em rascunho.")
             if regular_only:
-                return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}&manual=1")
+                return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}")
             return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
     if result["additions"] or result["changes"]:
         context["token"] = signing.dumps(current, salt=SALT, compress=True)

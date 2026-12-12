@@ -23,6 +23,7 @@ from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
 from .event_reuse import can_reuse
+from .month_navigation import event_detail_url, month_mode, month_url
 from .agenda_forms import AssignmentForm, EventForm
 from .list_pagination import pagination_context
 from .event_presentation import role_icon
@@ -101,12 +102,13 @@ def event_form(request, pk=None):
                 event, EventUpdateNotice.Kind.EVENT,
                 "A programação foi alterada. Confira os dados atualizados do evento.",
             )
-        return redirect("painel:event_detail", pk=event.pk)
+        return redirect(event_detail_url(event, month_mode(request)))
 
     return render(request, "painel/event_form.html", {
         "form": form,
         "page_title": "Editar evento" if event else "Novo evento",
         "shared_edit": shared_edit,
+        "month_return_url": month_url(event, month_mode(request)) if event and month_mode(request) else "",
     })
 
 
@@ -161,8 +163,8 @@ def event_detail(request, pk):
         if request.method == "POST" and form.is_valid():
             assignment = form.save()
             messages.success(request, "Integrante adicionado à escala.")
-            return redirect(reverse("painel:event_detail", args=[event.pk])
-                            + f"?equipe={assignment.member.team_id}#adicionar-integrante")
+            return redirect(event_detail_url(event, month_mode(request), team=assignment.member.team_id,
+                                             anchor="#adicionar-integrante"))
     elif request.method == "POST":
         raise PermissionDenied
 
@@ -213,8 +215,11 @@ def event_detail(request, pk):
     for group in groups:
         group["show_add_form"] = group["can_manage"] and group["team"].pk == form_group_id
 
+    mode = month_mode(request) if management_view else ""
     return render(request, "painel/event_detail.html", {
         "event": event,
+        "month_mode": mode,
+        "month_return_url": month_url(event, mode) if mode else "",
         "form_group_id": form_group_id,
         "groups": groups,
         "can_view_scale": can_view_scale,
@@ -249,18 +254,17 @@ def assignment_remove(request, pk):
             event=event, member__team__in=managed_participants(request.user, event),
         )).select_related("member__user", "member__team", "function").select_for_update(of=("self",)), pk=pk,
     )
-    event_id = event.pk
     team_id = assignment.member.team_id
     notify_removal(event, assignment)
     close_pending_for_assignment(assignment)
     assignment.delete()
 
-    url = reverse("painel:event_detail", args=[event_id])
+    mode = month_mode(request)
     # Preserve the open form only when the originating team was selected;
     # otherwise return directly to the card whose roster changed.
     if request.POST.get("open_team") == str(team_id):
-        return redirect(url + f"?equipe={team_id}#adicionar-integrante")
-    return redirect(url + f"#equipe-{team_id}")
+        return redirect(event_detail_url(event, mode, team=team_id, anchor="#adicionar-integrante"))
+    return redirect(event_detail_url(event, mode, anchor=f"#equipe-{team_id}"))
 
 
 def my_assignments_for(user):

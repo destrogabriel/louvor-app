@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from equipe.models import TeamMember
 from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
+from .month_navigation import event_detail_url, month_mode
 
 
 @login_required
@@ -23,11 +24,11 @@ def event_publish(request, pk):
     )
     if event.is_published:
         messages.info(request, "Esta programação já está publicada.")
-        return redirect("painel:event_detail", pk=event.pk)
+        return redirect(event_detail_url(event, month_mode(request)))
 
     if event.status != Event.Status.SCHEDULED or event.start_at <= timezone.now():
         messages.error(request, "Somente eventos futuros e não cancelados podem ser publicados.")
-        return redirect("painel:event_detail", pk=event.pk)
+        return redirect(event_detail_url(event, month_mode(request)))
 
     # Revalida as escalações, pois o integrante pode ter registrado
     # uma indisponibilidade depois da montagem do rascunho.
@@ -53,9 +54,9 @@ def event_publish(request, pk):
 
     if errors:
         messages.error(request, "Revise a escala antes de publicar: " + " | ".join(errors))
-        return redirect("painel:event_detail", pk=event.pk)
+        return redirect(event_detail_url(event, month_mode(request)))
 
     event.is_published = True
     event.save(update_fields=["is_published"])
     messages.success(request, "Programação publicada! Os integrantes já podem consultar a escala e o repertório.")
-    return redirect("painel:event_detail", pk=event.pk)
+    return redirect(event_detail_url(event, month_mode(request)))

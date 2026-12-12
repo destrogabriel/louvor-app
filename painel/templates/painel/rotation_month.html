@@ -18,7 +18,7 @@
         <p><strong>Equipes que você pode escalar:</strong> {{ managed_names|join:", " }}</p>
         <p class="muted">As funções, indisponibilidades e o rodízio semanal são considerados automaticamente. Pessoas diferentes são priorizadas nos cultos do mesmo dia; repetições só são sugeridas para vagas obrigatórias.</p>
         {% if skipped %}<h3>Eventos que precisam de revisão manual</h3><ul class="louvor-hub-list">{% for item in skipped %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ item.event.title }} · {{ item.event.start_at|date:"d/m H:i" }}</strong><span>{{ item.reason }}</span></div></li>{% endfor %}</ul>{% endif %}
-        {% if form and has_events %}
+        {% if form and has_events and not regular_only %}
         <details{% if not result %} open{% endif %}><summary>Escolher cultos e opções</summary><form method="post" class="management-form monthly-roster-form">
             {% csrf_token %}{{ form.non_field_errors }}
             <p class="muted">Selecione os cultos que deseja incluir (até {{ max_events }} por vez).</p>
@@ -26,7 +26,7 @@
             {% if form.include_acoustic %}<p>{{ form.include_acoustic }} {{ form.include_acoustic.label_tag }}{{ form.include_acoustic.errors }}</p>{% endif %}
             <button class="action" type="submit" name="action" value="preview">Gerar sugestões</button>
         </form></details>
-        {% elif form %}<p class="muted">Nenhum culto regular futuro em rascunho disponível. Crie os eventos na agenda antes de montar as escalas.</p>{% endif %}
+        {% elif form and not has_events %}<p class="muted">Nenhum culto regular futuro em rascunho disponível para suas equipes.</p>{% elif regular_only and not result %}<p class="muted">Não foi possível gerar a prévia. Volte ao mês para atualizar os eventos e tentar novamente.</p>{% endif %}
     </section>
     {% endif %}
     {% if result %}
@@ -52,6 +52,7 @@
         </section>
         {% endfor %}
         <p class="muted">Escalações existentes serão preservadas. Vagas obrigatórias sem candidato ficam em aberto; o líder pode completá-las manualmente.</p>
+        {% if regular_only and not token %}<p class="muted">Nenhuma nova escalação disponível para aplicar. Volte ao mês para conferir as vagas ou editar os cultos manualmente.</p>{% endif %}
         {% if token %}<form method="post" class="louvor-reuse-confirm">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados. Nada será publicado ou notificado automaticamente.</p><button type="submit" class="action" name="action" value="apply">Salvar sugestões em rascunho</button></form>{% endif %}
     </section>
     {% endif %}

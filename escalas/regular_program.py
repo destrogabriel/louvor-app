@@ -29,7 +29,7 @@ def monthly_services(month, settings, anchor, worship, first_base, second_base):
         for slot, weekday, title in SLOTS:
             if day.weekday() != weekday:
                 continue
-            communion = (slot == "friday" and 15 <= day.day <= 21) or (slot == "evening" and day.day <= 7)
+            communion = (slot == "friday" and 15 <= day.day <= 21) or (slot == "ebd" and day.day <= 7)
             start = datetime.combine(day, settings[f"{slot}_start"])
             end = datetime.combine(day, settings[f"{slot}_end"])
             rehearsal = start - timedelta(minutes=settings["rehearsal_minutes"]) if weekday == 6 and settings["rehearsal_minutes"] else None

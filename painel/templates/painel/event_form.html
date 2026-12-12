@@ -15,26 +15,28 @@
         Configure as informações da programação.
     </p>
 
-    <form method="post" class="management-form">
+    <form method="post" class="management-form louvor-event-form">
 
         {% csrf_token %}
 
         {{ form.as_p }}
-        {% if not form.rehearsal_start_at.field.disabled %}
-        <p><button type="button" class="secondary-button" id="suggest-rehearsal" data-new-event="{% if form.instance.pk %}no{% else %}yes{% endif %}">Sugerir ensaio uma hora antes</button></p>
-        {% endif %}
+        <div class="louvor-event-form-footer">
+            {% if not form.rehearsal_start_at.field.disabled %}
+                <button type="button" class="secondary-button" id="suggest-rehearsal" data-new-event="{% if form.instance.pk %}no{% else %}yes{% endif %}">
+                    Sugerir ensaio uma hora antes
+                </button>
+            {% endif %}
 
-        <div class="form-actions">
+            <div class="form-actions">
+                <a class="secondary-button"
+                   href="{% if month_return_url %}{{ month_return_url }}{% else %}{% url 'painel:agenda_list' %}?modo=gerenciar{% endif %}">
+                    Cancelar edição
+                </a>
 
-            <a class="secondary-button"
-               href="{% url 'painel:agenda_list' %}">
-                Cancelar edição
-            </a>
-
-            <button class="action" type="submit">
-                Salvar evento
-            </button>
-
+                <button class="action" type="submit">
+                    Salvar evento
+                </button>
+            </div>
         </div>
 
     </form>

@@ -1,0 +1,15 @@
+<article class="louvor-month-card"{% if card.event %} id="evento-{{ card.event.pk }}"{% endif %}>
+    <div class="louvor-month-card-head">
+        <div class="louvor-month-date"><strong>{{ card.start|date:'d' }}</strong><small>{{ card.start|date:'D'|upper }}</small></div>
+        <div class="louvor-hub-row-info">
+            <strong>{{ card.title }}</strong>
+            {% if card.communion %}<span class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</span>{% endif %}
+            <span>{{ card.start|time:'H:i' }}–{{ card.end|time:'H:i' }} · {{ card.team_names }}</span>
+            {% if card.rehearsal %}<small class="muted">Ensaio às {{ card.rehearsal|time:'H:i' }}</small>{% endif %}
+            <small class="muted">{% if card.cancelled %}Cancelado · preservado{% elif card.event %}{% if card.event.is_published %}Publicado{% else %}Rascunho{% endif %}{% if not card.registered %} · Evento existente{% endif %}{% elif card.existing %}Programação existente preservada · sem ação para sua equipe{% elif card.can_create %}A criar em rascunho{% else %}Outra equipe{% endif %}</small>
+        </div>
+    </div>
+    {% if card.total %}<div class="louvor-month-progress"><div><strong class="{% if card.filled == card.total %}louvor-month-complete{% endif %}">{{ card.completion }}</strong><span>{{ card.filled }}/{{ card.total }} vagas obrigatórias</span></div><progress value="{{ card.filled }}" max="{{ card.total }}" aria-label="{{ card.filled }} de {{ card.total }} vagas obrigatórias preenchidas"></progress></div>{% endif %}
+    {% if card.event %}<a class="secondary-button louvor-month-edit" href="{% url 'painel:event_detail' card.event.pk %}?montagem={% if reviewing %}revisar{% else %}1{% endif %}">{% if reviewing %}Revisar evento{% else %}Editar escala{% endif %}</a>
+    {% elif card.can_create %}<form method="post" class="louvor-month-edit">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="slot" value="{{ card.key }}"><button class="secondary-button" type="submit" name="action" value="edit_slot">Editar escala</button></form>{% endif %}
+</article>

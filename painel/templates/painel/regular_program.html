@@ -1,33 +1,42 @@
 {% extends "painel/base.html" %}
+{% load static %}
 {% block title %}Montar escala do mês | Louvor APP{% endblock %}
 {% block content %}
-<main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace">
-    <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>Montar escala do mês</h1><p class="muted">Escolha o mês e monte as escalas da programação padrão.</p></div><a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar à agenda</a></header>
+<main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace louvor-month-unified">
+    <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>{% if reviewing %}Revisar escalas{% else %}Montar escala do mês{% endif %}</h1><p class="muted">{% if reviewing %}Abra cada rascunho para conferir e publicar quando estiver pronto.{% else %}Edite cada culto ou preencha as vagas com sugestões automáticas.{% endif %}</p></div><a class="secondary-button" href="{% if reviewing %}{% url 'painel:regular_program' %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% else %}{% url 'painel:agenda_list' %}?modo=gerenciar{% endif %}">{% if reviewing %}Voltar à montagem{% else %}Voltar à agenda{% endif %}</a></header>
     {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
-    {% if has_churches %}<section class="louvor-hub-panel"><form method="get" class="management-form">{{ scope.as_p }}<button type="submit" class="secondary-button">Consultar mês</button></form></section>
+    {% if has_churches %}
+    <section class="louvor-hub-panel louvor-month-picker">
+        <form method="get" class="management-form" id="louvor-month-scope">
+            {{ scope.non_field_errors }}{{ scope.church.errors }}{{ scope.month.errors }}
+            {% if multiple_churches or not rule %}<p>{{ scope.church.label_tag }}{{ scope.church }}</p>{% else %}<input type="hidden" name="church" value="{{ rule.church_id }}">{% endif %}
+            {% if reviewing %}<input type="hidden" name="revisar" value="1">{% endif %}
+            <div class="louvor-month-nav">
+                {% if previous_month %}<a class="secondary-button" aria-label="Mês anterior" href="?church={{ rule.church_id }}&amp;month={{ previous_month|date:'Y-m' }}{% if reviewing %}&amp;revisar=1{% endif %}">&#8249;</a>{% else %}<span aria-hidden="true"></span>{% endif %}
+                <div><label for="{{ scope.month.id_for_label }}" class="louvor-month-label">Mês de referência</label>{{ scope.month }}</div>
+                {% if next_month %}<a class="secondary-button" aria-label="Próximo mês" href="?church={{ rule.church_id }}&amp;month={{ next_month|date:'Y-m' }}{% if reviewing %}&amp;revisar=1{% endif %}">&#8250;</a>{% else %}<span aria-hidden="true"></span>{% endif %}
+            </div>
+            <noscript><button type="submit" class="secondary-button">Selecionar mês</button></noscript>
+        </form>
+    </section>
     {% else %}<section class="louvor-hub-panel"><p>Configure o rodízio para montar a programação padrão.</p>{% if user.is_superuser %}<a class="action" href="{% url 'painel:rotation_settings' %}">Regras de escala</a>{% endif %}<a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a></section>{% endif %}
-    {% if rule %}<section class="louvor-hub-panel louvor-reuse-panel"><h2>{{ rule.church.name }} · {{ month|date:"F/Y" }}</h2>
-    {% if token %}<p class="muted">{{ count }} culto(s) ainda não cadastrado(s). Os novos eventos serão criados em rascunho; os existentes serão preservados.</p>
-    <form method="post" class="louvor-reuse-confirm louvor-month-choices">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><div class="agenda-header-actions"><button type="submit" class="action" name="action" value="automatic">Sugerir integrantes automaticamente</button>{% if not manual or count %}<button type="submit" class="secondary-button" name="action" value="manual">Montar manualmente</button>{% endif %}</div></form>
-    <p class="muted">{% if manual %}Abra cada culto para definir ou ajustar os integrantes da sua equipe.{% else %}Os líderes montam apenas as escalas das equipes que lideram.{% endif %}</p>
-    {% endif %}
-    <ul class="louvor-hub-list">
-    {% for row in rows %}<li class="louvor-hub-row"><div class="louvor-hub-row-info">
-        {% if row.manageable and row.manageable.regular_key == row.key %}
-            <strong>{{ row.manageable.start_at|date:"d/m H:i" }}–{{ row.manageable.end_at|time:"H:i" }} · {{ row.manageable.title }}</strong>
-            {% if row.manageable.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
-            <span>{{ row.manageable.team_names }}{% if row.manageable.rehearsal_start_at %} · Ensaio às {{ row.manageable.rehearsal_start_at|time:"H:i" }}{% endif %}</span>
-        {% else %}
-            <strong>{{ row.start|date:"d/m H:i" }}–{{ row.end|time:"H:i" }} · {{ row.title }}</strong>
-            {% if row.communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
-            <span>{{ row.team_names }}{% if row.rehearsal %} · Ensaio às {{ row.rehearsal|time:"H:i" }}{% endif %}</span>
-        {% endif %}
-        {% if not row.existing %}<small class="muted">A criar</small>{% elif row.cancelled %}<small class="muted">Cancelado · preservado</small>{% elif row.manageable and row.registered %}<small class="muted">{% if row.manageable.is_published %}Publicado{% else %}Rascunho{% endif %}</small>{% elif row.registered %}<small class="muted">Já cadastrado · sem ação para sua equipe</small>{% else %}<small class="muted">Programação existente preservada{% if row.manageable %}: {{ row.manageable.title }}{% endif %}. Confira manualmente.</small>{% endif %}
-    </div>{% if row.manageable %}<a class="secondary-button" href="{% url 'painel:event_detail' row.manageable.pk %}">{% if row.manageable.is_published %}Abrir evento{% else %}Montar escala{% endif %}</a>{% endif %}</li>{% empty %}<li class="muted">Não há cultos padrão futuros neste mês.</li>{% endfor %}
-    </ul></section>
-    {% if other_events %}<section class="louvor-hub-panel"><details><summary>Outros eventos do mês ({{ other_events|length }})</summary><p class="muted">Eventos especiais, ensaios e demais programações são preservados.</p><ul class="louvor-hub-list">{% for event in other_events %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ event.title }}</strong><span>{{ event.start_at|date:"d/m H:i" }} · {{ event.team_names }}</span></div><a class="secondary-button" href="{% url 'painel:event_detail' event.pk %}">Abrir evento</a></li>{% endfor %}</ul></details></section>{% endif %}
-    <section class="louvor-hub-panel"><details><summary>Outras opções</summary><div class="agenda-header-actions"><a class="secondary-button" href="{% url 'painel:recurring_settings' %}?church={{ rule.church_id }}">Eventos recorrentes</a><a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>{% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>{% endif %}</div></details></section>
+    {% if rule and token %}
+        <section class="louvor-hub-panel louvor-reuse-panel">
+            <h2>{{ rule.church.name }}</h2>
+            {% if reviewing %}
+                <p class="muted">A publicação continua individual, pelo responsável autorizado do evento. As vagas não preenchidas podem ser completadas antes de publicar.</p>
+            {% else %}
+                {% if can_suggest %}<form method="post" class="louvor-reuse-confirm louvor-month-primary">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="automatic">Sugerir integrantes automaticamente</button></form>
+                <p class="muted">Cria os cultos padrão pendentes em rascunho e sugere apenas vagas livres das suas equipes. Nada será publicado automaticamente.</p>{% endif %}
+                <p class="muted">Próximos eventos deste mês. Os indicadores contam as vagas obrigatórias das suas equipes nos cultos padrão.</p>
+            {% endif %}
+            {% if reviewing %}{% for card in review_cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Nenhum rascunho disponível para revisão.</p>{% endfor %}
+            {% else %}{% for card in cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Não há eventos futuros neste mês.</p>{% endfor %}{% endif %}
+            {% if not reviewing and review_cards %}<div class="louvor-month-review"><a class="action" href="?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}&amp;revisar=1">Revisar e publicar escalas</a></div>{% endif %}
+        </section>
+        {% if not reviewing %}<section class="louvor-hub-panel"><details><summary>Outras opções</summary><div class="agenda-header-actions"><a class="secondary-button" href="{% url 'painel:recurring_settings' %}?church={{ rule.church_id }}">Eventos recorrentes</a><a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>{% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>{% endif %}</div></details></section>{% endif %}
     {% endif %}
 </main>
+<script src="{% static 'painel/louvor_month_scope.js' %}" defer></script>
 {% endblock %}

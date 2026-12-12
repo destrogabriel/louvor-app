@@ -13,8 +13,22 @@ class RegularProgramLogicTests(unittest.TestCase):
         self.assertEqual({r["start"].weekday() for r in rows}, {4, 6})
         self.assertEqual(len({r["key"] for r in rows}), 15)
 
-    def test_communion_first_sunday_evening_and_third_friday(self):
-        self.assertEqual([r["key"] for r in self.rows() if r["communion"]], ["2027-01-03:evening", "2027-01-15:friday"])
+    def test_communion_first_sunday_ebd_and_third_friday(self):
+        self.assertEqual([r["key"] for r in self.rows() if r["communion"]], ["2027-01-03:ebd", "2027-01-15:friday"])
+
+    def test_communion_across_months_and_years(self):
+        for year in (2026, 2027, 2028):
+            for month in range(1, 13):
+                with self.subTest(year=year, month=month):
+                    first = date(year, month, 1)
+                    sunday = first + timedelta(days=(6 - first.weekday()) % 7)
+                    friday = first + timedelta(days=(4 - first.weekday()) % 7 + 14)
+                    rows = self.rows(first, ebd_start=time(10))
+                    self.assertEqual(
+                        {r["key"] for r in rows if r["communion"]},
+                        {f"{sunday}:ebd", f"{friday}:friday"},
+                    )
+                    self.assertFalse(any(r["communion"] for r in rows if r["key"].endswith(":evening")))
 
     def test_hours_and_rehearsal(self):
         friday, morning, evening = self.rows()[:3]
@@ -42,4 +56,5 @@ class RegularProgramLogicTests(unittest.TestCase):
         rows = self.rows(ebd_title='Escola Bíblica Dominical')
         self.assertEqual(rows[1]['title'], 'Escola Bíblica Dominical')
         self.assertEqual(rows[1]['key'], '2027-01-03:ebd')
-        self.assertTrue(rows[2]['communion'])
+        self.assertTrue(rows[1]['communion'])
+        self.assertFalse(rows[2]['communion'])

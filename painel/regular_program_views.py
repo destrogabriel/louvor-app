@@ -6,7 +6,8 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
+from collections import defaultdict
 from equipe.permissions import teams_for
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.http import HttpResponseBadRequest
@@ -18,7 +19,8 @@ from django.views.decorators.http import require_http_methods
 
 from escalas.models import Event, EventAssignment, SubstitutionRequest, WeeklyRotation
 from escalas.regular_program import DEFAULTS, SLOTS, monthly_services, default_program_settings
-from escalas.publication import manageable_events_for
+from escalas.publication import manageable_events_for, valid_assignments
+from escalas.rotation_roster import roles_for
 from igrejas.models import Church
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
@@ -136,7 +138,7 @@ def regular_program(request):
     if not first and not request.user.is_superuser and not teams_for(request.user, leaders_only=True).exists():
         raise PermissionDenied
     scope = RotationScope(request.GET or ({"church": first.pk, "month": timezone.localdate().strftime("%Y-%m")} if first else {}), churches=churches)
-    context = {"scope": scope, "has_churches": first is not None}
+    context = {"scope": scope, "has_churches": first is not None, "multiple_churches": churches.count() > 1}
     if not first or not scope.is_valid():
         return render(request, "painel/regular_program.html", context)
     church, month = scope.cleaned_data["church"], scope.cleaned_data["month"]
@@ -146,7 +148,13 @@ def regular_program(request):
     rule = get_object_or_404(rules)
     if not managed_rotation_ids(request.user, rule):
         raise PermissionDenied
-    context.update({"rule": rule, "month": month})
+    managed = managed_rotation_ids(request.user, rule)
+    reviewing = request.GET.get("revisar") == "1" and request.method == "GET"
+    previous = (month - timedelta(days=1)).replace(day=1)
+    following = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    context.update({"rule": rule, "month": month, "reviewing": reviewing,
+                    "previous_month": previous if previous >= timezone.localdate().replace(day=1) else None,
+                    "next_month": following if following.year < 9999 else None})
     try:
         rule.full_clean()
     except ValidationError:
@@ -158,7 +166,7 @@ def regular_program(request):
     if request.method == "POST":
         if action == "preview":  # compatibility with the earlier batch form
             data = request.POST
-        elif action in ("apply", "manual", "automatic"):
+        elif action in ("apply", "manual", "automatic", "edit_slot"):
             try:
                 approved = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=MAX_AGE)
                 if (approved["rule"], approved["church"], approved["month"], approved["user"]) != (rule.pk, church.pk, month.isoformat(), request.user.pk):
@@ -176,7 +184,6 @@ def regular_program(request):
         return render(request, "painel/regular_program.html", context)
     rows = preview_program(rule, month, form.cleaned_data)
     current = signature(rule, month, request.user, form, rows)
-    following = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
     month_start, month_end = (timezone.make_aware(datetime.combine(day, time.min)) for day in (month, following))
     managed_events = manageable_events_for(request.user).filter(
         team__church=church, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
@@ -184,20 +191,76 @@ def regular_program(request):
     ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
     existing_ids = {r["existing"].pk for r in rows if r["existing"]}
     managed_by_id = {e.pk: e for e in managed_events}
+    cards = []
+    used_events = set()
+    can_suggest = False
+    filled_by_event = defaultdict(set)
+    for event_id, team_id, function_id in valid_assignments(EventAssignment.objects.filter(
+            event_id__in=managed_by_id, member__team_id__in=managed,
+            member__is_active=True, member__removed_at__isnull=True, member__user__is_active=True,
+            member__team__is_active=True, function__is_active=True,
+            status__in=(EventAssignment.Status.PENDING, EventAssignment.Status.CONFIRMED),
+    )).values_list("event_id", "member__team_id", "function_id"):
+        filled_by_event[event_id].add((team_id, function_id))
+
+    def required_progress(card, team_ids, event=None):
+        required = {(team_id, fn.pk) for team_id in managed.intersection(team_ids)
+                    for fn, optional in roles_for(rule, team_id, False) if not optional}
+        if required:
+            filled = len(required & filled_by_event[event.pk]) if event else 0
+            card.update({"filled": filled, "total": len(required),
+                         "progress": 100 * filled // len(required),
+                         "completion": "Completa" if filled == len(required) else "Parcial" if filled else "Pendente"})
+
     for row in rows:
         event = row["existing"]
         row["manageable"] = managed_by_id.get(event.pk) if event else None
         row["registered"] = bool(event and event.regular_key == row["key"])
         row["cancelled"] = bool(row["registered"] and event.status == Event.Status.CANCELLED)
+        card = {**row, "can_create": not event and bool(managed.intersection(row["teams"]))}
+        if row["manageable"]:
+            e = row["manageable"]
+            if e.pk in used_events:
+                continue
+            used_events.add(e.pk)
+            team_ids = {t.pk for t in e.participating_teams}
+            card.update({"start": e.start_at, "end": e.end_at, "title": e.title,
+                         "communion": e.is_communion, "team_names": e.team_names,
+                         "rehearsal": e.rehearsal_start_at, "event": e})
+            if row["registered"] and team_ids == set(row["teams"]):
+                required_progress(card, team_ids, e)
+                if not e.is_published and managed.intersection(team_ids):
+                    can_suggest = True
+        elif card["can_create"]:
+            required_progress(card, row["teams"])
+            can_suggest = True
+        cards.append(card)
+    other_events = [e for e in managed_by_id.values() if e.pk not in existing_ids]
+    for e in other_events:
+        cards.append({"event": e, "start": e.start_at, "end": e.end_at,
+                      "title": e.title, "communion": e.is_communion,
+                      "team_names": e.team_names, "rehearsal": e.rehearsal_start_at,
+                      "special": not bool(e.regular_key)})
+    cards.sort(key=lambda c: (c["start"], c["event"].pk if c.get("event") else 0))
     context.update({"rows": rows, "count": sum(not r["existing"] for r in rows),
-                    "other_events": [e for e in managed_by_id.values() if e.pk not in existing_ids]})
+                    "other_events": other_events, "cards": cards, "can_suggest": can_suggest,
+                    "review_cards": [c for c in cards if c.get("event") and not c["event"].is_published]})
+    context["token"] = signing.dumps(current, salt=SALT, compress=True)
     if approved is not None:
         if approved != current:
             context["error"] = "A programação mudou. Revise a nova prévia."
         else:
+            selected_rows = rows
+            if action == "edit_slot":
+                selected_rows = [r for r in rows if r["key"] == request.POST.get("slot")]
+                if len(selected_rows) != 1 or selected_rows[0]["existing"]:
+                    return HttpResponseBadRequest("Culto inválido ou já cadastrado. Atualize o mês.")
+                if not managed.intersection(selected_rows[0]["teams"]):
+                    raise PermissionDenied
+            created = []
             try:
                 with transaction.atomic():
-                    for row in rows:
+                    for row in selected_rows:
                         if row["existing"]:
                             continue
                         event = Event(team_id=row["teams"][0], title=row["title"],
@@ -205,19 +268,20 @@ def regular_program(request):
                             rehearsal_start_at=row["rehearsal"], regular_key=row["key"], is_communion=row["communion"])
                         event.full_clean(); event.save()
                         event.additional_teams.set(row["teams"][1:])
+                        created.append(event)
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível criar a programação. Nenhum evento foi salvo."
                 return render(request, "painel/regular_program.html", context)
-            if context["count"]:
-                messages.success(request, f"{context['count']} culto(s) criado(s) em rascunho.")
+            if created:
+                messages.success(request, f"{len(created)} culto(s) criado(s) em rascunho.")
+            if action == "edit_slot":
+                return redirect(reverse("painel:event_detail", args=[created[0].pk]) + "?montagem=1")
             query = f"?church={church.pk}&month={month:%Y-%m}"
             if action == "manual":
                 return redirect(reverse("painel:regular_program") + query + "&manual=1")
             if action == "automatic":
                 return redirect(reverse("painel:rotation_month") + query + "&regular=1&auto=1")
             return redirect(reverse("painel:rotation_month") + query)
-    context["token"] = signing.dumps(current, salt=SALT, compress=True)
-    context["manual"] = request.GET.get("manual") == "1"
     return render(request, "painel/regular_program.html", context)
 
 

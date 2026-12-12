@@ -259,6 +259,28 @@ class RotationRosterTests(TestCase):
         response = self.client.post(self.program_url(), self.program_data())
         self.assertEqual(response.context["count"], 0)
 
+    def test_regular_program_persists_communion_on_ebd_and_third_friday(self):
+        # Remove the pre-existing fixture services so all regular slots are created.
+        Event.objects.filter(team__church=self.church).delete()
+        first_sunday = self.month + timedelta(days=(6 - self.month.weekday()) % 7)
+        third_friday = self.month + timedelta(days=(4 - self.month.weekday()) % 7 + 14)
+        expected = {f"{first_sunday}:ebd", f"{third_friday}:friday"}
+        response = self.client.get(self.program_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({r["key"] for r in response.context["rows"] if r["communion"]}, expected)
+        result = self.client.post(self.program_url(), {"action": "manual", "token": response.context["token"]})
+        self.assertEqual(result.status_code, 302)
+        events = Event.objects.filter(team__church=self.church).exclude(regular_key="")
+        self.assertEqual(set(events.filter(is_communion=True).values_list("regular_key", flat=True)), expected)
+        self.assertFalse(events.filter(regular_key__endswith=":evening", is_communion=True).exists())
+        # Respect a manual edit instead of reapplying the default to existing events.
+        events.filter(regular_key=f"{first_sunday}:ebd").update(is_communion=False)
+        response = self.client.get(self.program_url())
+        self.assertEqual(response.context["count"], 0)
+        result = self.client.post(self.program_url(), {"action": "manual", "token": response.context["token"]})
+        self.assertEqual(result.status_code, 302)
+        self.assertFalse(events.get(regular_key=f"{first_sunday}:ebd").is_communion)
+
     def test_regular_program_rejects_invalid_hours_and_nonleader(self):
         data = self.program_data(); data["ebd_end"] = "08:00"
         response = self.client.post(self.program_url(), data)
@@ -371,8 +393,10 @@ class RotationRosterTests(TestCase):
     def test_unified_month_manual_creates_only_drafts_and_reuses_events(self):
         self.client.force_login(self.leader)
         response = self.client.get(self.program_url())
-        self.assertContains(response, "Montar manualmente")
-        self.assertContains(response, "Sugerir integrantes automaticamente")
+        self.assertNotContains(response, "Montar manualmente")
+        self.assertNotContains(response, "Consultar mês")
+        self.assertContains(response, "Editar escala")
+        self.assertContains(response, "Sugerir integrantes automaticamente", count=1)
         count = response.context["count"]
         self.assertGreater(count, 0)
         self.assertFalse(Event.objects.exclude(regular_key="").exists())
@@ -399,6 +423,8 @@ class RotationRosterTests(TestCase):
         preview = self.client.get(result.url)
         self.assertEqual(preview.status_code, 200)
         self.assertTrue(preview.context["token"])
+        self.assertNotContains(preview, "Gerar sugestões")
+        self.assertNotContains(preview, "Consultar cultos")
         rows = preview.context["result"]["events"]
         self.assertTrue(rows)
         self.assertTrue(all(item["event"].regular_key for item in rows))
@@ -475,3 +501,87 @@ class RotationRosterTests(TestCase):
         self.assertFalse(any(row["repeat_day"] for row in rows if row["optional"]))
         response = self.preview([self.ebd, self.evening])
         self.assertContains(response, "Também escalado neste dia")
+
+    def test_month_workspace_opens_current_month_without_creating_events(self):
+        response = self.client.get(reverse("painel:regular_program"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["month"], timezone.localdate().replace(day=1))
+        self.assertContains(response, "Próximo mês")
+        self.assertNotContains(response, "Consultar mês")
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+
+    def test_month_card_creates_only_one_selected_draft_and_returns_to_month(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.program_url())
+        card = next(c for c in response.context["cards"] if c.get("can_create"))
+        created = self.client.post(self.program_url(), {
+            "action": "edit_slot", "slot": card["key"], "token": response.context["token"],
+        })
+        self.assertEqual(created.status_code, 302)
+        self.assertEqual(Event.objects.exclude(regular_key="").count(), 1)
+        event = Event.objects.get(regular_key=card["key"])
+        self.assertFalse(event.is_published)
+        self.assertFalse(event.assignments.exists())
+        self.assertIn("montagem=1", created.url)
+        detail = self.client.get(created.url.split("#")[0])
+        self.assertContains(detail, "Voltar à escala do mês")
+        self.assertNotContains(detail, "Gerar sugestão")
+        self.assertEqual(detail.context["month_return_url"], self.program_url())
+        self.assertContains(self.client.get(self.program_url()), "Editar escala")
+
+    def test_month_card_rejects_slot_from_unmanaged_team(self):
+        self.client.force_login(self.leader)
+        response = self.client.get(self.program_url())
+        row = next(r for r in response.context["rows"] if not r["existing"] and self.worship.pk not in r["teams"])
+        denied = self.client.post(self.program_url(), {
+            "action": "edit_slot", "slot": row["key"], "token": response.context["token"],
+        })
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
+
+    def test_month_progress_counts_managed_required_roles_and_special_events(self):
+        self.ebd.regular_key = f"{self.sunday}:ebd"
+        self.ebd.save()
+        self.ebd.additional_teams.add(self.base_x)
+        EventAssignment.objects.create(event=self.ebd, member=self.vocal_members["soprano"], function=self.roles["soprano"])
+        EventAssignment.objects.create(event=self.ebd, member=self.vocal_members["contralto"], function=self.roles["contralto"], status=EventAssignment.Status.DECLINED)
+        EventAssignment.objects.create(event=self.ebd, member=self.x_members["guitar"], function=self.roles["guitar"])
+        special = self.event(self.sunday, 14, self.worship, title="Congresso especial", event_type=Event.EventType.SPECIAL)
+        self.client.force_login(self.leader)
+        response = self.client.get(self.program_url())
+        cards = response.context["cards"]
+        card = next(c for c in cards if c.get("event") == self.ebd)
+        self.assertEqual((card["filled"], card["total"], card["completion"]), (1, 4, "Parcial"))
+        self.assertTrue(any(c.get("event") == special for c in cards))
+        self.assertEqual([c["start"] for c in cards], sorted(c["start"] for c in cards))
+        self.assertContains(response, "Congresso especial")
+
+    def test_month_context_survives_assignment_add_remove_and_publish(self):
+        self.client.force_login(self.leader)
+        self.ebd.regular_key = f"{self.sunday}:ebd"
+        self.ebd.save()
+        self.ebd.additional_teams.add(self.base_x)
+        url = reverse("painel:event_detail", args=[self.ebd.pk])
+        result = self.client.post(url + f"?equipe={self.worship.pk}&montagem=1", {
+            "member": self.vocal_members["soprano"].pk, "function": self.roles["soprano"].pk, "notes": "",
+        })
+        self.assertEqual(result.status_code, 302)
+        self.assertIn("montagem=1", result.url)
+        self.assertIn("#adicionar-integrante", result.url)
+        assignment = self.ebd.assignments.get()
+        removed = self.client.post(reverse("painel:assignment_remove", args=[assignment.pk]), {
+            "montagem": "1", "open_team": str(self.worship.pk),
+        })
+        self.assertEqual(removed.status_code, 302)
+        self.assertIn("montagem=1", removed.url)
+        self.assertIn("#adicionar-integrante", removed.url)
+        review = self.client.get(self.program_url() + "&revisar=1")
+        self.assertContains(review, "Revisar evento")
+        self.assertNotContains(review, "Sugerir integrantes automaticamente")
+        self.assertFalse(self.ebd.is_published)
+        published = self.client.post(reverse("painel:event_publish", args=[self.ebd.pk]), {"montagem": "revisar"})
+        self.assertEqual(published.status_code, 302)
+        self.assertIn("montagem=revisar", published.url)
+        self.ebd.refresh_from_db()
+        self.assertTrue(self.ebd.is_published)
+        self.assertFalse(any(c.get("event") == self.ebd for c in self.client.get(self.program_url() + "&revisar=1").context["review_cards"]))

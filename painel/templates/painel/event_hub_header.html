@@ -22,9 +22,9 @@
     {% if can_edit_event %}
         <div class="louvor-hub-actions">
             {% if not event.is_published %}
-                <form method="post" action="{% url 'painel:event_publish' event.pk %}">{% csrf_token %}<button type="submit" class="action">Publicar programação</button></form>
+                <form method="post" action="{% url 'painel:event_publish' event.pk %}">{% csrf_token %}{% if month_mode %}<input type="hidden" name="montagem" value="{{ month_mode }}">{% endif %}<button type="submit" class="action">Publicar programação</button></form>
             {% endif %}
-            <a class="secondary-button" href="{% url 'painel:event_edit' event.pk %}">Editar evento</a>
+            <a class="secondary-button" href="{% url 'painel:event_edit' event.pk %}{% if month_mode %}?montagem={{ month_mode }}{% endif %}">Editar evento</a>
             <details class="louvor-hub-more">
                 <summary class="secondary-button">Mais opções <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div class="louvor-hub-more-menu"><a class="danger-button" href="{% url 'painel:event_remove' event.pk %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg>{% if event.is_published %}Cancelar evento{% else %}Excluir rascunho{% endif %}</a></div>
@@ -33,7 +33,7 @@
     {% endif %}
 </header>
 <nav class="louvor-agenda-tabs louvor-hub-tabs" aria-label="Seções do evento">
-    <a class="{% if not repertoire_tab %}is-current{% endif %}" href="{% url 'painel:event_detail' event.pk %}"{% if not repertoire_tab %} aria-current="page"{% endif %}>Escala</a>
+    <a class="{% if not repertoire_tab %}is-current{% endif %}" href="{% url 'painel:event_detail' event.pk %}{% if month_mode %}?montagem={{ month_mode }}{% endif %}"{% if not repertoire_tab %} aria-current="page"{% endif %}>Escala</a>
     <a class="{% if repertoire_tab %}is-current{% endif %}" href="{% url 'painel:repertoire' event.pk %}"{% if repertoire_tab %} aria-current="page"{% endif %}>Repertório</a>
 </nav>
 {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}

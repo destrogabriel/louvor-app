@@ -312,6 +312,8 @@ def rotation_month(request):
             user = suggestion["member"].user if suggestion else None
             row["candidate"] = (user.get_full_name() or user.get_username()) if user else ""
             row["repeat_day"] = bool(suggestion and suggestion.get("repeat_day"))
+        # Show important warnings while the details of each event are closed.
+        item["repeat_count"] = sum(bool(row["repeat_day"]) for row in item["summary"])
     if approved is not None:
         if approved != current:
             context["error"] = "A configuração, programação ou disponibilidade mudou. Revise a nova sugestão."

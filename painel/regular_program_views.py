@@ -215,7 +215,7 @@ def regular_program(request):
     if request.method == "POST":
         if action == "preview":  # compatibility with the earlier batch form
             data = request.POST
-        elif action in ("apply", "manual", "automatic", "edit_slot"):
+        elif action in ("apply", "manual", "create_services", "automatic", "edit_slot"):
             try:
                 approved = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=MAX_AGE)
                 if (approved["rule"], approved["church"], approved["month"], approved["user"]) != (rule.pk, church.pk, month.isoformat(), request.user.pk):
@@ -282,7 +282,6 @@ def regular_program(request):
                     can_suggest = True
         elif card["can_create"]:
             required_progress(card, row["teams"])
-            can_suggest = True
         cards.append(card)
     other_events = [e for e in managed_by_id.values() if e.pk not in existing_ids]
     for e in other_events:
@@ -294,15 +293,15 @@ def regular_program(request):
     context.update({"rows": rows, "count": sum(not r["existing"] for r in rows),
                     "other_events": other_events, "cards": cards, "can_suggest": can_suggest,
                     "review_cards": [c for c in cards if c.get("event") and not c["event"].is_published]})
-    # Virtual calendar suggestions are not persisted drafts. Keep the saved
-    # events visible and show only actionable suggestions in a collapsed list.
+    # Virtual calendar slots are not persisted drafts. They are now created
+    # explicitly in a batch, separate from assignment suggestions.
     owner_team_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
     saved_cards = [c for c in cards if c.get("event")]
     for card in saved_cards:
         event = card["event"]
         card["can_delete"] = not event.is_published and event.team_id in owner_team_ids
-    pending_cards = [c for c in cards if c.get("can_create")]
-    context.update({"saved_cards": saved_cards, "pending_cards": pending_cards})
+    pending_count = sum(not row["existing"] for row in rows)
+    context.update({"saved_cards": saved_cards, "pending_count": pending_count})
     if not reviewing:
         empty_drafts = list(empty_month_drafts(request.user, church, month, following).select_related("team").order_by("start_at", "pk")[:100])
         context["empty_drafts"] = empty_drafts
@@ -314,6 +313,14 @@ def regular_program(request):
         if approved != current:
             context["error"] = "A programação mudou. Revise a nova prévia."
         else:
+            query = f"?church={church.pk}&month={month:%Y-%m}"
+            if action == "automatic":
+                # A preview must never create events. The explicit creation
+                # action above the calendar is the only new UI entry point.
+                if not can_suggest:
+                    messages.info(request, "Crie os cultos do mês antes de sugerir integrantes. Caso já existam, confira se há rascunhos disponíveis para suas equipes.")
+                    return redirect(reverse("painel:regular_program") + query)
+                return redirect(reverse("painel:rotation_month") + query + "&regular=1&auto=1")
             selected_rows = rows
             if action == "edit_slot":
                 selected_rows = [r for r in rows if r["key"] == request.POST.get("slot")]
@@ -340,11 +347,12 @@ def regular_program(request):
                 messages.success(request, f"{len(created)} culto(s) criado(s) em rascunho.")
             if action == "edit_slot":
                 return redirect(reverse("painel:event_detail", args=[created[0].pk]) + "?montagem=1")
-            query = f"?church={church.pk}&month={month:%Y-%m}"
+            if action == "create_services":
+                if not created:
+                    messages.info(request, "Todos os cultos previstos já estão cadastrados.")
+                return redirect(reverse("painel:regular_program") + query)
             if action == "manual":
                 return redirect(reverse("painel:regular_program") + query + "&manual=1")
-            if action == "automatic":
-                return redirect(reverse("painel:rotation_month") + query + "&regular=1&auto=1")
             return redirect(reverse("painel:rotation_month") + query)
     return render(request, "painel/regular_program.html", context)
 

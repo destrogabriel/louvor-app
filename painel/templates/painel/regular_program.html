@@ -27,20 +27,21 @@
             {% if reviewing %}
                 <p class="muted">A publicação continua individual, pelo responsável autorizado do evento. As vagas não preenchidas podem ser completadas antes de publicar.</p>
             {% else %}
-                {% if can_suggest %}<form method="post" class="louvor-reuse-confirm louvor-month-primary">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="automatic">Sugerir integrantes automaticamente</button></form>
-                <p class="muted">Cria os cultos padrão pendentes em rascunho (inclusive os recolhidos abaixo) e sugere apenas vagas livres das suas equipes. Nada será publicado automaticamente.</p>{% endif %}
-                <p class="muted">Próximos eventos deste mês. Os indicadores contam as vagas obrigatórias das suas equipes nos cultos padrão.</p>
+                <div class="louvor-month-actions">
+                    {% if pending_count %}
+                    <form method="post" class="louvor-month-primary">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="{% if can_suggest %}secondary-button{% else %}action{% endif %}" name="action" value="create_services">{% if saved_cards %}Criar cultos pendentes{% else %}Criar cultos{% endif %} ({{ pending_count }})</button></form>
+                    <p class="muted">Cria os cultos recorrentes do mês em rascunho, sem duplicar os existentes.</p>
+                    {% endif %}
+                    {% if can_suggest %}
+                    <form method="post" class="louvor-month-primary">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="automatic">Sugerir integrantes automaticamente</button></form>
+                    <p class="muted">Preenche somente vagas livres dos cultos já criados, após sua revisão.</p>
+                    {% endif %}
+                </div>
+                {% if saved_cards %}<p class="muted">Próximos eventos do mês. As vagas correspondem às suas equipes.</p>{% endif %}
             {% endif %}
             {% if reviewing %}{% for card in review_cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Nenhum rascunho disponível para revisão.</p>{% endfor %}
             {% else %}
                 {% for card in saved_cards %}{% include 'painel/month_event_card.html' %}{% empty %}<p class="muted">Nenhum evento salvo neste mês.</p>{% endfor %}
-                {% if pending_cards %}
-                <details class="louvor-month-pending" id="louvor-pending-services">
-                    <summary><span class="louvor-pending-show">Mostrar cultos a criar ({{ pending_cards|length }})</span><span class="louvor-pending-hide">Ocultar cultos a criar</span></summary>
-                    <p class="muted">São sugestões da programação recorrente, ainda não salvas. Ocultar esta lista não exclui nenhum evento.</p>
-                    {% for card in pending_cards %}{% include 'painel/month_event_card.html' %}{% endfor %}
-                </details>
-                {% endif %}
             {% endif %}
             {% if not reviewing and review_cards %}<div class="louvor-month-review"><a class="action" href="?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}&amp;revisar=1">Revisar e publicar escalas</a></div>{% endif %}
         </section>

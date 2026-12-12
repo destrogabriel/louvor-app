@@ -796,3 +796,38 @@ html[data-louvor-theme="dark"] .ministry-directory-status-label {color:#d0c6ff;}
     .ministry-directory-grid > .ministry-person-card {gap:10px;}
     .ministry-directory-grid .ministry-profile-link {margin-top:0;}
 }
+
+/* 2.0.10: separate calendar creation from the compact roster preview. */
+.louvor-month-actions {display:grid;gap:8px;margin:12px 0;min-width:0;}
+.louvor-month-actions:empty {display:none;}
+.louvor-month-actions > :is(form,p) {margin:0;min-width:0;}
+.louvor-month-actions > p + form {margin-top:6px;}
+.louvor-month-actions .louvor-month-primary > button {width:100%;min-height:44px;}
+.louvor-rotation-preview .louvor-preview-summary,.louvor-rotation-preview .louvor-preview-events {display:grid;gap:10px;}
+.louvor-rotation-preview :is(.louvor-preview-summary,.louvor-preview-events) > :is(h2,p) {margin:0;}
+.louvor-rotation-preview .louvor-reuse-stats {margin:2px 0;}
+.louvor-rotation-preview .louvor-preview-save {display:grid;gap:8px;margin:0;min-width:0;}
+.louvor-rotation-preview .louvor-preview-save > button {box-sizing:border-box;width:100%;max-width:100%;min-height:44px;margin:0;white-space:normal;}
+.louvor-rotation-preview .louvor-preview-save > p {margin:0;font-size:.83rem;}
+.louvor-rotation-preview .louvor-preview-event {border:1px solid var(--event-border);border-radius:12px;min-width:0;}
+.louvor-rotation-preview .louvor-preview-event > summary {display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:10px 12px;min-width:0;margin:0;}
+.louvor-rotation-preview .louvor-preview-event[open] > summary {margin-bottom:0;}
+.louvor-rotation-preview .louvor-preview-event > summary::after {flex:none;margin-inline-start:auto;}
+.louvor-rotation-preview .louvor-preview-date {display:flex;flex:0 0 46px;flex-direction:column;align-items:center;gap:2px;font-variant-numeric:tabular-nums;line-height:1.35;}
+.louvor-rotation-preview .louvor-preview-date small {font-size:.76rem;font-weight:400;color:var(--muted);}
+.louvor-rotation-preview .louvor-preview-heading {display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere;}
+.louvor-rotation-preview .louvor-preview-heading > strong {font-size:.95rem;line-height:1.35;}
+.louvor-rotation-preview .louvor-preview-meta {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;color:var(--muted);font-size:.76rem;line-height:1.35;font-weight:400;}
+.louvor-rotation-preview .louvor-preview-meta .louvor-reuse-status {padding:2px 6px;font-size:.73rem;}
+.louvor-rotation-preview .louvor-preview-complete {color:#17603b;font-weight:600;}
+.louvor-rotation-preview .louvor-preview-communion {font-size:.75rem;color:#855009;font-weight:600;}
+html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-complete {color:#a0e7bc;}
+html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communion {color:#ffdc85;}
+.louvor-rotation-preview .louvor-preview-details {border-top:1px solid var(--event-border);padding:12px;min-width:0;overflow-wrap:anywhere;}
+.louvor-rotation-preview .louvor-preview-details h3 {margin:0 0 6px;font-size:.87rem;}
+.louvor-rotation-preview .louvor-preview-roles {padding:0;margin:0 0 12px;list-style:none;display:grid;min-width:0;}
+.louvor-rotation-preview .louvor-preview-roles:last-child {margin-bottom:0;}
+.louvor-rotation-preview .louvor-preview-roles > li {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:8px;padding:6px 0;border-top:1px solid var(--event-border);font-size:.83rem;line-height:1.45;min-width:0;}
+.louvor-rotation-preview .louvor-preview-candidate {display:grid;gap:3px;justify-items:start;min-width:0;}
+.louvor-rotation-preview .louvor-preview-candidate strong {font-weight:600;}
+.louvor-rotation-preview .louvor-preview-top-link {display:block;text-align:center;padding:10px;}

@@ -17,3 +17,13 @@
 .louvor-install-dismiss:hover { text-decoration:underline; }
 .louvor-install-dismiss:focus-visible { outline:2px solid var(--primary,#818cf8); outline-offset:2px; }
 .louvor-contact-reminder { margin:16px 0; }
+
+/* Manual installation is a short, inline guide on Apple mobile devices. */
+.louvor-install-button { white-space:normal; text-align:center; overflow-wrap:anywhere; }
+.louvor-install-button span { min-width:0; }
+.louvor-install[data-louvor-install-ios] .louvor-install-button { background:transparent; color:var(--text,#f8fafc); border-color:var(--border,#334155); }
+.louvor-install[data-louvor-install-ios] .louvor-install-button svg { color:var(--primary,#818cf8); }
+.louvor-install-steps { margin:8px 0 10px; padding-inline-start:22px; display:grid; gap:7px; }
+.louvor-install-steps li { padding-inline-start:2px; }
+.louvor-install-steps svg { width:18px; height:18px; vertical-align:middle; color:var(--primary,#818cf8); }
+.louvor-installed-notification .louvor-install-button { text-decoration:none; }

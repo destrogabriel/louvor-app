@@ -17,7 +17,7 @@
     </section>
 
     {% include "painel/active_team_notice.html" %}
-    {% include "painel/louvor_pwa_control.html" with install_variant="home" only %}
+    {% include "painel/louvor_pwa_control.html" with install_variant="home" push_available=push_available only %}
     {% if show_whatsapp_reminder %}
         <section class="team-card louvor-contact-reminder" aria-label="Atualizar contato">
             <h2>Complete seu cadastro</h2>

@@ -12,6 +12,7 @@ from escalas.publication import visible_events_for, own_future_assignments
 
 from .forms import TeamForm
 from notificacoes.announcements import announcement_teams, visible_announcements, with_read_state
+from notificacoes.push_config import push_enabled
 
 
 @login_required
@@ -59,6 +60,7 @@ def dashboard(request):
 
     context = {
         "total_teams": teams.count(),
+        "push_available": push_enabled(),
         "can_publish_announcements": announcement_teams(request.user, leaders_only=True).exists(),
         "dashboard_announcements": with_read_state(visible_announcements(request.user), request.user)
             .select_related("church", "team")[:1],

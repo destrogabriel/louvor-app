@@ -7,13 +7,32 @@
     {% endif %}
     <button class="louvor-install-button" data-louvor-install-button type="button" aria-expanded="false" aria-controls="louvor-install-help{% if install_variant == 'home' %}-home{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 7v7m-3-3 3 3 3-3M10 18h4"/></svg>
-        Instalar aplicativo
+        <span data-louvor-install-label>Instalar aplicativo</span>
     </button>
     <div class="louvor-install-help" id="louvor-install-help{% if install_variant == 'home' %}-home{% endif %}" data-louvor-install-help hidden>
         <p data-louvor-platform="android"><strong>Android:</strong> no Chrome, abra o menu ⋮ e escolha Instalar aplicativo ou Adicionar à tela inicial.</p>
-        <p data-louvor-platform="ios"><strong>iPhone ou iPad:</strong> abra o Louvor APP no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Ative Abrir como App da Web se essa opção aparecer.</p>
+        <div data-louvor-platform="ios" hidden>
+            <p>O iPhone e o iPad precisam de uma instalação manual:</p>
+            <ol class="louvor-install-steps">
+                <li>Abra o Louvor APP no <strong>Safari</strong>.</li>
+                <li>Toque em <strong>Compartilhar</strong> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg> (ou em Mais, depois Compartilhar).</li>
+                <li>Selecione <strong>Adicionar à Tela de Início</strong>. Se não aparecer, role as opções e procure <strong>Editar Ações</strong>.</li>
+                <li>Mantenha <strong>Abrir como App da Web</strong> ativado, se aparecer, e toque em <strong>Adicionar</strong>.</li>
+            </ol>
+            <p>Abra o Louvor APP pelo novo ícone. Entre novamente se necessário.{% if push_available %} Ative os avisos em <strong>Notificações</strong>.{% endif %}</p>
+        </div>
         <p data-louvor-platform="desktop"><strong>Computador:</strong> procure a opção de instalação no menu do Chrome ou Edge.</p>
-        <p>Se a opção não aparecer, use o navegador em uma janela normal e acesse pelo HTTPS. Se estiver no navegador interno de outro aplicativo, abra o link no navegador do dispositivo.</p>
+        <p>Se abriu o link dentro do WhatsApp ou do e-mail, abra-o no navegador do aparelho, em uma aba normal.</p>
     </div>
     {% if install_variant == 'home' %}<button class="louvor-install-dismiss" type="button" data-louvor-install-dismiss>Agora não</button>{% endif %}
 </div>
+{% if install_variant == 'home' and push_available %}
+<section class="louvor-install louvor-install-banner louvor-installed-notification" data-louvor-installed-notification hidden aria-label="Notificações no aparelho">
+    <div class="louvor-install-intro">
+        <strong>Ative as notificações</strong>
+        <p>Receba avisos das suas escalas e lembretes de compromissos.</p>
+    </div>
+    <a class="louvor-install-button" href="{% url 'painel:notification_list' %}#configuracoes-notificacoes">Configurar notificações</a>
+    <button class="louvor-install-dismiss" type="button" data-louvor-notification-dismiss>Agora não</button>
+</section>
+{% endif %}

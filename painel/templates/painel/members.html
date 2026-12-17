@@ -6,8 +6,8 @@
     {% for message in messages %}
         <p class="flash-message {{ message.tags }}" role="status">{{ message }}</p>
     {% endfor %}
-    <div class="member-actions louvor-members-actions">
-        {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:member_create" button_label="Novo integrante" return_search=member_return_search only %}
+    <div class="louvor-members-actions">
+        {% include "painel/team_create_picker.html" with team_choices=managed_teams create_route="painel:member_create" button_label="Novo integrante" return_search=member_return_search show_church=member_show_church only %}
         {% if managed_teams %}
             <a class="secondary-button" href="{% url 'painel:invitation_list' %}">Convites</a>
         {% endif %}
@@ -24,49 +24,31 @@
     </p>
 
     {% regroup members by user_id as member_groups %}
-    <section class="team-grid louvor-members-grid" aria-label="Lista de integrantes">
+    <section class="louvor-member-list" aria-label="Lista de integrantes">
         {% for group in member_groups %}
             {% with person=group.list.0.user %}
-            <article class="team-card louvor-member-card">
-                <header class="louvor-member-header">
-                    <div class="team-avatar" aria-hidden="true">{% if person.is_active and group.list.0.is_active and group.list.0.has_profile_photo %}<img src="{% url 'painel:member_profile_photo' person.pk %}" alt="" width="38" height="38" loading="lazy" decoding="async">{% else %}{{ person.get_full_name|default:person.username|first|upper }}{% endif %}</div>
-                    <div class="louvor-member-identity">
-                        <h2>{{ person.get_full_name|default:person.username }}</h2>
-                        {% if not person.is_active %}<p class="muted">Conta desativada</p>{% endif %}
-                    </div>
-                    <a class="secondary-button louvor-members-manage" href="{% url 'painel:member_manage' person.pk %}{{ member_return_search }}" aria-label="Gerenciar vínculos de {{ person.get_full_name|default:person.username }}">Gerenciar</a>
-                </header>
-                <div class="louvor-member-teams">
-                    {% for membership in group.list %}
-                        <section class="louvor-member-team">
-                            <div class="louvor-member-team-header">
-                                <div class="louvor-member-team-info">
-                                    <h3>{{ membership.team.name }}</h3>
-                                    <p class="muted">{{ membership.get_access_level_display }}{% if user.is_superuser %} · {{ membership.team.church.name }}{% endif %}</p>
-                                </div>
-                                {% if membership.is_active and person.is_active %}
-                                    <span class="louvor-member-state is-active">Ativo</span>
-                                {% else %}
-                                    <span class="louvor-member-state is-inactive">Inativo</span>
-                                {% endif %}
-                            </div>
-                            <div class="function-tags louvor-member-tags">
-                                {% for function in membership.functions.all %}
-                                    <span class="function-tag louvor-category-{{ function.category|lower }}">{{ function.name }}{% if not function.is_active %} (inativa){% endif %}</span>
-                                {% empty %}
-                                    <span class="muted">Sem funções</span>
-                                {% endfor %}
-                            </div>
-                            {% if user.is_superuser or membership.access_level != 'LEADER' %}
-                                <details class="louvor-member-options">
-                                    <summary>Opções do vínculo</summary>
-                                    <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}{{ member_return_search }}">Editar vínculo</a>
-                                </details>
+            <a class="louvor-member-list-row" href="{% url 'painel:member_manage' person.pk %}{{ member_return_search }}">
+                <span class="louvor-member-row-avatar" aria-hidden="true">{% if person.is_active and group.list.0.is_active and group.list.0.has_profile_photo %}<img src="{% url 'painel:member_profile_photo' person.pk %}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ person.get_full_name|default:person.username|first|upper }}{% endif %}</span>
+                <div class="louvor-member-row-body">
+                    <h2><span class="louvor-member-search-label">Gerenciar vínculos de </span>{{ person.get_full_name|default:person.username }}</h2>
+                    {% if not person.is_active %}<span class="louvor-member-row-account">Conta desativada</span>{% endif %}
+                    <div class="louvor-member-row-teams">
+                        {% for membership in group.list %}
+                        <div class="louvor-member-row-team">
+                            <span class="louvor-member-row-team-name">{{ membership.team.name }}{% if membership.access_level == 'LEADER' %} · {{ membership.get_access_level_display }}{% endif %}{% if member_show_church %} · {{ membership.team.church.name }}{% endif %}</span>
+                            {% if membership.is_active and person.is_active %}
+                                <span class="louvor-member-state is-active">Ativo</span>
+                            {% else %}
+                                <span class="louvor-member-state is-inactive">Inativo</span>
                             {% endif %}
-                        </section>
-                    {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
-            </article>
+                <span class="louvor-member-row-arrow" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+            </a>
             {% endwith %}
         {% empty %}
             <p class="muted">Nenhum integrante encontrado. Altere a situação ou os filtros.</p>

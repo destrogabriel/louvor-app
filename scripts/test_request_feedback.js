@@ -15,13 +15,12 @@ function element(attrs = {}) {
     };
 }
 function setup() {
-    const doc = {}, win = {}, notice = element();
+    const doc = {}, win = {};
     const loc = new URL("https://app.test/agenda/");
-    let slow = null;
     vm.runInNewContext(src, {
-        document: {getElementById: () => notice, addEventListener: (type, fn) => doc[type] = fn},
+        document: {addEventListener: (type, fn) => doc[type] = fn},
         window: {location: loc, addEventListener: (type, fn) => win[type] = fn},
-        location: loc, URL, setTimeout: fn => {slow = fn; return 1;}, clearTimeout: () => {slow = null;}
+        location: loc, URL
     });
     const button = element({name:"action", value:"apply"});
     const form = Object.assign(element(), {method:"post", action:loc.href});
@@ -34,14 +33,14 @@ function setup() {
         const e = {target:{closest:()=>a}, button:0, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
         doc.click(e); return {e,a};
     };
-    return {notice, button, form, submit, click, reset:win.pageshow, slow:()=>slow()};
+    return {button, form, submit, click, reset:win.pageshow};
 }
 let count = 0;
 function test(name, fn) {fn(); count++; console.log("OK", name);}
 test("POST preserva submitter e bloqueia segundo envio",()=>{
     const s=setup();
     assert.equal(s.submit().defaultPrevented,false);
-    assert.equal(s.notice.hidden,false);
+    assert.equal(s.button.getAttribute("aria-busy"),"true");
     assert.equal(s.button.getAttribute("name"),"action");
     assert.equal(s.button.getAttribute("value"),"apply");
     assert.equal(s.button.hasAttribute("disabled"),false);
@@ -50,15 +49,16 @@ test("POST preserva submitter e bloqueia segundo envio",()=>{
 });
 test("confirmação cancelada não trava página",()=>{
     const s=setup(); s.submit({defaultPrevented:true});
-    assert.equal(s.notice.hidden,true);
+    assert.equal(s.button.getAttribute("aria-busy"),null);
     assert.equal(s.submit().defaultPrevented,false);
 });
 test("links comuns, repetidos e restauração",()=>{
     const s=setup(); const {e,a}=s.click("/integrantes/");
     assert.equal(e.defaultPrevented,false);
-    assert.equal(a.getAttribute("aria-busy"),"true");
+    assert.equal(a.getAttribute("aria-busy"),null);
+    assert.equal(a.classList.contains("louvor-request-pending"),false);
     assert.equal(s.click("/integrantes/").e.defaultPrevented,true);
-    s.reset(); assert.equal(s.notice.hidden,true);
+    s.reset(); assert.equal(s.button.getAttribute("aria-busy"),null);
     assert.equal(a.getAttribute("aria-busy"),null);
     assert.equal(s.click("/integrantes/").e.defaultPrevented,false);
 });
@@ -70,31 +70,37 @@ test("links externos, nova aba, download e fragmentos não bloqueiam",()=>{
         ["/integrantes/",{},{ctrlKey:true}], ["/integrantes/",{"data-louvor-no-feedback":""},{}]
     ]) {
         assert.equal(s.click(url,attrs,extra).e.defaultPrevented,false);
-        assert.equal(s.notice.hidden,true);
+        assert.equal(s.button.getAttribute("aria-busy"),null);
     }
 });
 test("demora não repete escrita automaticamente",()=>{
-    const s=setup();s.submit();s.slow();
-    assert.match(s.notice.textContent,/Aguarde/);
+    const s=setup();s.submit();
+    assert.equal(s.button.getAttribute("aria-busy"),"true");
     assert.equal(s.submit().defaultPrevented,true);
     s.reset();assert.equal(s.submit().defaultPrevented,false);
 });
 test("formulários externos, nova aba e opt-out",()=>{
     const s=setup();s.form.action="https://outro.test/";
     assert.equal(s.submit().defaultPrevented,false);
-    assert.equal(s.notice.hidden,true);
+    assert.equal(s.button.getAttribute("aria-busy"),null);
     s.form.action="https://app.test/agenda/";
     s.button.setAttribute("formtarget","_blank");
-    s.submit();assert.equal(s.notice.hidden,true);
+    s.submit();assert.equal(s.button.getAttribute("aria-busy"),null);
     s.button.removeAttribute("formtarget");
     s.form.setAttribute("data-louvor-no-feedback","");
-    s.submit();assert.equal(s.notice.hidden,true);
+    s.submit();assert.equal(s.button.getAttribute("aria-busy"),null);
 });
 test("GET nativo sem botão e envio pelo teclado",()=>{
     const s=setup();s.form.method="get";
     const e=s.submit({submitter:null});assert.equal(e.defaultPrevented,false);
-    assert.equal(s.notice.textContent,"Carregando…");
-    assert.equal(s.form.getAttribute("aria-busy"),"true");
+    assert.equal(s.form.getAttribute("aria-busy"),null);
+    assert.equal(s.submit({submitter:null}).defaultPrevented,true);
     s.reset();assert.equal(s.form.getAttribute("aria-busy"),null);
+});
+test("navegação GET diferente não fica presa a uma navegação anterior",()=>{
+    const s=setup();
+    assert.equal(s.click("/integrantes/").e.defaultPrevented,false);
+    assert.equal(s.click("/agenda/").e.defaultPrevented,false);
+    assert.equal(s.click("/agenda/").e.defaultPrevented,true);
 });
 console.log(count+" grupos aprovados.");

@@ -1,32 +1,26 @@
 /* Native navigation feedback. Never resubmit or alter form data. */
 (() => {
     "use strict";
-    const notice = document.getElementById("louvor-request-feedback");
-    if (!notice) return;
     let pending = null;
-    let slowTimer;
     function reset() {
-        clearTimeout(slowTimer);
-        if (pending && pending.control) {
+        if (pending && pending.write && pending.control) {
             pending.control.classList.remove("louvor-request-pending");
             if (pending.previousBusy === null) pending.control.removeAttribute("aria-busy");
             else pending.control.setAttribute("aria-busy", pending.previousBusy);
         }
         pending = null;
-        notice.hidden = true;
-        notice.textContent = "";
     }
-    function start(control, write) {
-        pending = {control, previousBusy: control ? control.getAttribute("aria-busy") : null};
-        if (control) {
+    function start(control, write, key) {
+        reset();
+        pending = {control, write, key, previousBusy: control ? control.getAttribute("aria-busy") : null};
+        // Ordinary navigation is silent. Only writing actions have local feedback.
+        if (write && control) {
             control.classList.add("louvor-request-pending");
             control.setAttribute("aria-busy", "true");
         }
-        notice.hidden = false;
-        notice.textContent = write ? "Processando… aguarde." : "Carregando…";
-        slowTimer = setTimeout(() => {
-            notice.textContent = "Ainda carregando. Aguarde a resposta antes de tentar novamente.";
-        }, 8000);
+    }
+    function blocked(key) {
+        return pending && (pending.write || pending.key === key);
     }
     function sameWindow(target) {
         return !target || target.toLowerCase() === "_self";
@@ -47,13 +41,13 @@
         const method = ((button && button.getAttribute("formmethod")) || form.method || "get").toLowerCase();
         const action = (button && button.getAttribute("formaction")) || form.action;
         if (!sameWindow(target) || !["get", "post"].includes(method) || !localAction(action)) return;
-        if (pending) {
+        if (blocked(form)) {
             event.preventDefault();
             return;
         }
         // aria-busy is visual/semantic only: disabling a submitter here would
         // remove its name/value from Django's POST (e.g. action=apply).
-        start(button || form, method === "post");
+        start(button || form, method === "post", form);
     });
     document.addEventListener("click", event => {
         if (event.defaultPrevented || event.button !== 0 ||
@@ -66,11 +60,11 @@
         const url = new URL(anchor.href);
         // Same-document fragments do not cause a load; no pending state.
         if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
-        if (pending) {
+        if (blocked(url.href)) {
             event.preventDefault();
             return;
         }
-        start(anchor, false);
+        start(anchor, false, url.href);
     });
     // Back/forward cache can restore the old DOM after a successful submission.
     window.addEventListener("pageshow", reset);

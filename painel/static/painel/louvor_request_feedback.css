@@ -1,10 +1,4 @@
-#louvor-request-feedback[hidden] { display: none !important; }
-#louvor-request-feedback {
-    position: fixed; z-index: 1000; top: max(10px, env(safe-area-inset-top));
-    left: 50%; transform: translateX(-50%);
-    width: max-content; max-width: calc(100% - 24px); box-sizing: border-box;
-    padding: 12px 18px; border-radius: 12px; border: 1px solid #a5b4fc;
-    background: #312e81; color: #fff; font-size: .86rem; font-weight: 600;
-    box-shadow: 0 4px 20px #0004; text-align: center; pointer-events: none;
-}
-.louvor-request-pending { opacity: .68 !important; cursor: progress !important; outline: 2px solid #818cf8; outline-offset: 2px; }
+/* Keep old cached markup hidden too. Navigation itself has no visible banner. */
+#louvor-request-feedback { display: none !important; }
+/* Local feedback only on the control that submitted a write. */
+.louvor-request-pending { opacity: .72 !important; cursor: progress !important; }

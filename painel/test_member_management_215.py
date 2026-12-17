@@ -93,3 +93,31 @@ class MemberManagement215Tests(TestCase):
     def test_server_timing_header(self):
         response = self.client.get(self.url)
         self.assertRegex(response["Server-Timing"], r"louvor;dur=\d+\.\d")
+
+    def test_compact_row_preserves_management_and_membership_status(self):
+        response = self.client.get(self.url, {"status": "all"})
+        self.assertContains(response, 'class="louvor-member-list-row"', count=4)
+        manage = reverse("painel:member_manage", args=[self.person.pk])
+        self.assertContains(response, f'href="{manage}?status=all"')
+        self.assertContains(response, "Ativo")
+        self.assertContains(response, "Inativo")
+        self.assertNotContains(response, "Opções do vínculo")
+        self.assertNotContains(response, 'id="louvor-request-feedback"')
+        self.assertContains(self.client.get(manage), "Editar vínculo")
+
+    def test_create_picker_with_multiple_teams_and_preserved_filter(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url, {"status": "all"})
+        self.assertContains(response, 'class="louvor-team-picker-option"', count=2)
+        create = reverse("painel:member_create", args=[self.other.pk])
+        self.assertContains(response, f'href="{create}?status=all"')
+        self.assertContains(response, "Outra igreja")
+        self.assertEqual(self.client.get(create + "?status=all").status_code, 200)
+        response = self.client.post(create + "?status=all", {
+            "user": self.person.pk, "access_level": TeamMember.AccessLevel.MEMBER,
+            "is_active": "on",
+        })
+        self.assertRedirects(response, self.url + "?status=all")
+        self.assertTrue(TeamMember.objects.filter(user=self.person, team=self.other, is_active=True).exists())
+        self.client.force_login(self.leader)
+        self.assertEqual(self.client.get(create).status_code, 404)

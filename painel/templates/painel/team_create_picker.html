@@ -19,7 +19,7 @@
                             <li>
                                 <a class="louvor-team-picker-option" href="{% url create_route team.pk %}{{ return_search }}">
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg>
-                                    <span>{{ team.name }}{% if team.church.name %}<small>{{ team.church.name }}</small>{% endif %}</span>
+                                    <span>{{ team.name }}{% if team.church.name and show_church != False %}<small>{{ team.church.name }}</small>{% endif %}</span>
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                                 </a>
                             </li>

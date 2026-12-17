@@ -45,6 +45,7 @@ def member_list(request):
         "members": members,
         "managed_teams": managed_teams,
         "managed_ids": managed_ids,
+        "member_show_church": len({team.church_id for team in managed_teams}) > 1,
         "search": search,
     })
 

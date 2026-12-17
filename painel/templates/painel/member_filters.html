@@ -2,13 +2,13 @@
     <input type="hidden" name="status" value="{{ member_status }}">
     <div class="louvor-member-search-row">
         <div class="louvor-filter-search">
-            <label for="member-search">Buscar integrante</label>
-            <input id="member-search" type="search" name="q" maxlength="100" placeholder="Nome, usuário ou equipe..." value="{{ search }}">
+            <label for="member-search" class="louvor-member-search-label">Buscar integrante</label>
+            <input id="member-search" type="search" name="q" maxlength="100" placeholder="Buscar integrante..." value="{{ search }}">
         </div>
         <button class="action" type="submit">Buscar</button>
     </div>
     <details class="louvor-member-advanced" {% if advanced_filters_open %}open{% endif %}>
-        <summary>Filtros por equipe, igreja e função</summary>
+        <summary>Mais filtros</summary>
         <div class="louvor-filter-grid">
             {% for field in member_filters %}
             {% if field.name != 'status' %}

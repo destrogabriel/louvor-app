@@ -37,9 +37,12 @@ def louvor_shell(request):
     unread_count = getattr(request, "_louvor_unread_count", None)
     if unread_count is None:
         unread_count = unread_total(request.user)
+    can_manage = getattr(request, "_louvor_can_manage", None)
+    if can_manage is None:
+        can_manage = request.user.is_superuser or teams_for(request.user, leaders_only=True).exists()
     context = {
         "louvor_unread_count": unread_count,
-        "louvor_can_manage": request.user.is_superuser or teams_for(request.user, leaders_only=True).exists(),
+        "louvor_can_manage": can_manage,
         "louvor_has_active_team": bool(churches),
         "louvor_musician_mode_enabled": settings.LOUVOR_MUSICIAN_MODE_ENABLED,
     }

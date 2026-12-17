@@ -35,12 +35,12 @@
                 <p><label><input type="checkbox" name="confirm" value="yes" required> Confirmo a remoção deste vínculo.</label></p>
                 {% if has_open_assignments %}<p><label><input type="checkbox" name="force_remove" value="yes" required> Confirmo também a retirada de todas as escalações em aberto deste integrante.</label></p>{% endif %}
                 <div class="form-actions">
-                    <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}">Voltar</a>
+                    <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}{{ member_return_search }}">Voltar</a>
                     <button class="danger-button" type="submit">{% if has_open_assignments %}Remover integrante e escalações{% else %}Confirmar remoção{% endif %}</button>
                 </div>
             </form>
         {% else %}
-            <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}">Voltar</a>
+            <a class="secondary-button" href="{% url 'painel:member_manage' member.user_id %}{{ member_return_search }}">Voltar</a>
         {% endif %}
     </section>
 </main>

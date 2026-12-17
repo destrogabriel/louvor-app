@@ -4,9 +4,9 @@
 <main class="container louvor-members-page">
     <p class="eyebrow">GERENCIAMENTO / INTEGRANTES</p>
     <h1>{{ person.get_full_name|default:person.username }}</h1>
-    <p class="muted">Gerencie os vínculos, funções e equipes deste integrante.</p>
+    {% if not person.is_active %}<p class="muted">Conta desativada</p>{% endif %}
     <div class="member-actions">
-        <a class="secondary-button" href="{% url 'painel:member_list' %}">Voltar aos integrantes</a>
+        <a class="secondary-button" href="{% url 'painel:member_list' %}{{ member_return_search }}">Voltar aos integrantes</a>
     </div>
     {% for message in messages %}
         <p class="muted" role="status">{{ message }}</p>
@@ -19,7 +19,7 @@
                         <h2>{{ membership.team.name }}</h2>
                         <p class="muted">{{ membership.team.church.name }} · {{ membership.get_access_level_display }}</p>
                     </div>
-                    {% if membership.is_active %}
+                    {% if membership.is_active and person.is_active %}
                         <span class="louvor-member-state is-active">Ativo</span>
                     {% else %}
                         <span class="louvor-member-state is-inactive">Inativo</span>
@@ -32,16 +32,16 @@
                         <span class="muted">Nenhuma função cadastrada.</span>
                     {% endfor %}
                 </div>
-                <div class="member-actions" style="flex-wrap: wrap; gap: 8px;">
+                <div class="member-actions louvor-member-manage-actions">
                     {% if membership.can_edit %}
-                        <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}">Editar vínculo</a>
+                        <a class="secondary-button" href="{% url 'painel:member_edit' membership.pk %}{{ member_return_search }}">Editar vínculo</a>
                     {% endif %}
                     {% if membership.can_remove %}
-                        <a class="danger-button" href="{% url 'painel:member_remove' membership.pk %}">Remover da equipe</a>
+                        <a class="danger-button" href="{% url 'painel:member_remove' membership.pk %}{{ member_return_search }}">Remover da equipe</a>
                     {% endif %}
                     {% if membership.can_change_team %}
-                        <a class="action" href="{% url 'painel:member_transfer' membership.pk %}">Transferir equipe</a>
-                        <a class="secondary-button" href="{% url 'painel:member_link' membership.pk %}">Vincular a outra equipe</a>
+                        <a class="action" href="{% url 'painel:member_transfer' membership.pk %}{{ member_return_search }}">Transferir equipe</a>
+                        <a class="secondary-button" href="{% url 'painel:member_link' membership.pk %}{{ member_return_search }}">Vincular a outra equipe</a>
                     {% endif %}
                 </div>
             </article>

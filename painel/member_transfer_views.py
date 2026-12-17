@@ -7,6 +7,8 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.urls import reverse
+from .member_filters import member_return_query
 from django.views.decorators.http import require_http_methods
 
 from equipe.models import Team, TeamMember
@@ -87,7 +89,9 @@ def member_manage(request, pk):
         .order_by("team__church__name", "team__name", "pk"))
     if not memberships:
         raise Http404
-    managed_ids = set(teams_for(request.user, leaders_only=True).values_list("pk", flat=True))
+    # The memberships above are already scoped to the actor’s managed teams.
+    managed_ids = {membership.team_id for membership in memberships}
+    request._louvor_can_manage = True
     from .member_lifecycle_views import removable_memberships
     removable_ids = set(removable_memberships(request.user).filter(
         user_id=pk,
@@ -104,6 +108,7 @@ def member_manage(request, pk):
         )
     return render(request, "painel/member_manage.html", {
         "person": memberships[0].user,
+        "member_return_search": member_return_query(request),
         "memberships": memberships,
     })
 
@@ -160,7 +165,7 @@ def member_change_team(request, pk, operation):
                             source.is_active = False
                             source.save(update_fields=["is_active"])
                         messages.success(request, "Integrante transferido com sucesso!" if operation == "transfer" else "Integrante vinculado com sucesso!")
-                        return redirect("painel:member_manage", pk=source.user_id)
+                        return redirect(reverse("painel:member_manage", args=[source.user_id]) + member_return_query(request))
         except IntegrityError:
             # Do not leave a partial transfer if a concurrent insert wins.
             form = ChangeTeamForm(request.POST, actor=request.user, source=source, operation=operation)
@@ -169,6 +174,7 @@ def member_change_team(request, pk, operation):
 
     return render(request, "painel/member_change_team.html", {
         "source": source,
+        "member_return_search": member_return_query(request),
         "form": form,
         "is_transfer": operation == "transfer",
         "has_destinations": form.fields["destination"].queryset.exists(),

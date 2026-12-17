@@ -16,6 +16,7 @@ from notificacoes.services import notify_removal
 from usuarios.models import TeamInvitation
 from .member_transfer_views import open_assignments
 from .audit import audited_update
+from .member_filters import member_return_query, redirect_member_list
 
 
 def removable_memberships(actor):
@@ -119,7 +120,7 @@ def member_remove(request, pk):
         if removed_count:
             message += f" Escalações em aberto removidas: {removed_count}."
         messages.success(request, message)
-        return redirect("painel:member_list")
+        return redirect_member_list(request)
     return render_confirmation(request, member)
 
 
@@ -132,6 +133,7 @@ def render_confirmation(request, member, error=""):
         assignments = valid_assignments(assignments)
     return render(request, "painel/member_remove_confirm.html", {
         "member": member,
+        "member_return_search": member_return_query(request),
         "has_history": has_history(member),
         "has_open_assignments": count > 0,
         "open_count": count,

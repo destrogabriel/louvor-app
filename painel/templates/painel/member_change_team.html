@@ -30,12 +30,12 @@
                 {{ form.confirm.errors }}
                 <div class="form-actions">
                     <button type="submit" class="action"{% if has_open_assignments %} disabled{% endif %}>{% if is_transfer %}Confirmar transferência{% else %}Confirmar vínculo{% endif %}</button>
-                    <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}">Cancelar</a>
+                    <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}{{ member_return_search }}">Cancelar</a>
                 </div>
             </form>
         {% else %}
             <p class="muted">Não há outra equipe autorizada disponível nesta igreja.</p>
-            <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}">Voltar</a>
+            <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}{{ member_return_search }}">Voltar</a>
         {% endif %}
     </article>
 </main>

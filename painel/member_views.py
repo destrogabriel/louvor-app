@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from .member_filters import render_member_list
+from .member_filters import render_member_list, member_return_query, redirect_member_list
 from django.shortcuts import render, redirect, get_object_or_404
 
 from equipe.models import Team, TeamMember
@@ -15,16 +15,18 @@ from .member_lifecycle_views import revoke_pending_member_invitations
 @login_required
 def member_list(request):
 
-    search = request.GET.get("q", "").strip()
+    search = request.GET.get("q", "").strip()[:100]
 
     managed_teams = teams_for(
         request.user,
         leaders_only=True
     )
 
-    managed_ids = list(
-        managed_teams.values_list("id", flat=True)
-    )
+    # Reuse the evaluated teams for the picker and permission check; joining
+    # church here avoids an extra query for each team in its template.
+    managed_teams = managed_teams.select_related("church").order_by("church__name", "name", "pk")
+    managed_ids = [team.pk for team in managed_teams]
+    request._louvor_can_manage = request.user.is_superuser or bool(managed_ids)
 
     if not request.user.is_superuser and not managed_ids:
         return redirect("painel:member_directory")
@@ -38,12 +40,6 @@ def member_list(request):
             Q(user__last_name__icontains=search) |
             Q(team__name__icontains=search)
         )
-
-    members = members.select_related(
-        "user", "team"
-    ).prefetch_related(
-        "functions"
-    ).order_by("user__first_name", "user__username")
 
     return render_member_list(request, "painel/members.html", {
         "members": members,
@@ -121,10 +117,11 @@ def member_form(request, team_id=None, pk=None):
             )
 
         else:
-            return redirect("painel:member_list")
+            return redirect_member_list(request)
 
     return render(request, "painel/member_form.html", {
         "form": form,
+        "member_return_search": member_return_query(request),
         "team": team,
         "page_title": (
             "Editar integrante" if member

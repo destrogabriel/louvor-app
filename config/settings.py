@@ -80,6 +80,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "painel.performance_middleware.PerformanceMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -241,3 +242,9 @@ if RENDER_HOSTNAME:
     )
 
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+# Optional diagnostics: log only route name, status, method and milliseconds.
+# 0 disables slow request logging; Server-Timing remains available in DevTools.
+try:
+    LOUVOR_SLOW_REQUEST_MS = max(0, int(os.getenv("LOUVOR_SLOW_REQUEST_MS", "0")))
+except ValueError:
+    LOUVOR_SLOW_REQUEST_MS = 0

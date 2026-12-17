@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="{% static 'painel/louvor_profiles.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_announcements.css' %}">
     <link rel="stylesheet" href="{% static 'painel/louvor_home_actions.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_request_feedback.css' %}">
 </head>
 <body>
 
@@ -187,7 +188,9 @@
     </div>
 
 </div>
+<div id="louvor-request-feedback" role="status" aria-live="polite" hidden></div>
 <script src="{% static 'painel/password.js' %}" defer></script>
+<script src="{% static 'painel/louvor_request_feedback.js' %}" defer></script>
 {% if user.is_authenticated %}
 <script src="{% static 'painel/louvor_mobile.js' %}" defer></script>
 {% endif %}

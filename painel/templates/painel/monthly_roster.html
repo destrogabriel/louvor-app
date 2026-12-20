@@ -8,7 +8,7 @@
             <h1>Montar escalas do mês</h1>
             <p class="muted">Planeje vários cultos e ensaios em uma única revisão.</p>
         </div>
-        <a class="secondary-button" href="{% url 'painel:agenda_list' %}?modo=gerenciar">Voltar aos eventos</a>
+        <a class="secondary-button" href="{% url 'painel:calendar_view' %}?modo=gerenciar">Voltar aos eventos</a>
     </header>
     {% if louvor_can_rotate %}<section class="louvor-hub-panel louvor-reuse-panel"><h2>Louvor + base</h2><p class="muted">Use os eventos padrão da igreja para montar a escala mensal.</p><a class="secondary-button" href="{% url 'painel:regular_program' %}">Montar programação padrão</a></section>{% endif %}
     <section class="louvor-hub-panel louvor-reuse-panel">

@@ -81,14 +81,18 @@ class AgendaHistoryTests(TestCase):
         self.assertTrue(response.context["history_form"].errors)
         self.assertFalse(self.history(mes="invalid").context["events"].exists())
 
-    def test_leader_management_only_active_events_and_history_is_personal(self):
+    def test_leader_legacy_management_redirects_and_history_is_personal(self):
         self.assertFalse(self.client.get(self.url, {"modo":"gerenciar"}).context["management"])
         for actor in (self.leader, self.admin):
             self.client.force_login(actor)
             response = self.client.get(self.url, {"modo":"gerenciar"})
-            self.assertTrue(response.context["management"])
-            self.assertContains(response, "Gerenciar eventos")
-            self.assertEqual(list(response.context["events"]), [self.live, self.future])
+            self.assertRedirects(response, reverse("painel:calendar_view") + "?modo=gerenciar", fetch_redirect_response=False)
+            day = timezone.localtime(self.future.start_at).date()
+            calendar = self.client.get(reverse("painel:calendar_view"), {"modo":"gerenciar", "mes":day.strftime("%Y-%m"), "dia":day.isoformat()})
+            self.assertTrue(calendar.context["management"])
+            self.assertContains(calendar, "Minhas equipes")
+            self.assertNotContains(calendar, "Gerenciar eventos")
+            self.assertIn(self.future, calendar.context["selected_events"])
             self.assertFalse(self.history().context["events"].exists())
         self.assertEqual(Event.objects.count(), 7)
 

@@ -54,7 +54,7 @@
             </a>
 
             <a href="{% url 'painel:calendar_view' %}"
-               class="{% if current_page == 'agenda_list' and request.GET.modo != 'gerenciar' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
+               class="{% if current_page == 'agenda_list' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
                 Agenda
             </a>
 
@@ -95,11 +95,6 @@
 
             {% if louvor_can_manage %}
             <small class="side-heading">{% if user.is_superuser %}ADMINISTRAÇÃO{% else %}GESTÃO MINISTERIAL{% endif %}</small>
-
-            <a href="{% url 'painel:agenda_list' %}?modo=gerenciar"
-               class="{% if current_page == 'agenda_list' and request.GET.modo == 'gerenciar' %}active{% endif %}">
-                Gerenciar eventos
-            </a>
 
             <a href="{% url 'painel:substitution_manage' %}"
                class="{% if current_page == 'substitution_manage' or current_page == 'substitution_review' %}active{% endif %}">

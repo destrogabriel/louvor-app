@@ -232,12 +232,15 @@ class IntegratedEventTests(TestCase):
         url = reverse("painel:agenda_list")
         self.client.force_login(self.vocal_leader)
         self.assertFalse(self.client.get(url).context["events"].exists())
-        managed = self.client.get(url, {"modo": "gerenciar"})
+        self.assertRedirects(self.client.get(url, {"modo": "gerenciar"}), reverse("painel:calendar_view") + "?modo=gerenciar", fetch_redirect_response=False)
+        day = timezone.localtime(self.start).date()
+        query = {"mes": day.strftime("%Y-%m"), "dia": day.isoformat(), "modo": "gerenciar"}
+        managed = self.client.get(reverse("painel:calendar_view"), query)
         self.assertTrue(managed.context["management"])
-        self.assertEqual([event.pk for event in managed.context["events"]], [self.event.pk])
+        self.assertEqual([event.pk for event in managed.context["selected_events"]], [self.event.pk])
         self.client.force_login(self.admin)
-        managed = self.client.get(url, {"modo": "gerenciar"})
-        self.assertIn(extra, managed.context["events"])
+        managed = self.client.get(reverse("painel:calendar_view"), query)
+        self.assertIn(extra, managed.context["selected_events"])
 
     def test_calendar_shows_church_events_and_preserves_management_scope(self):
         self.add_assignment()
@@ -295,7 +298,8 @@ class IntegratedEventTests(TestCase):
     def test_delete_draft_returns_to_manage_events(self):
         self.client.force_login(self.base_leader)
         response = self.client.post(reverse("painel:event_remove", args=[self.event.pk]), {"operation": "delete"})
-        self.assertRedirects(response, reverse("painel:agenda_list") + "?modo=gerenciar", fetch_redirect_response=False)
+        from .month_navigation import managed_calendar_url
+        self.assertRedirects(response, managed_calendar_url(self.event), fetch_redirect_response=False)
         self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
 
     def test_consecutive_manual_assignments_keep_authorized_team_form_open(self):

@@ -21,3 +21,13 @@ def event_detail_url(event, mode="", *, team=None, anchor=""):
 def month_url(event, mode="1"):
     month = timezone.localtime(event.start_at).strftime("%Y-%m")
     return reverse("painel:regular_program") + f"?church={event.team.church_id}&month={month}" + ("&revisar=1" if mode == "revisar" else "")
+
+
+def managed_calendar_url(event=None, month=None):
+    url = reverse("painel:calendar_view") + "?modo=gerenciar"
+    if event is not None:
+        day = timezone.localtime(event.start_at).date()
+        return url + f"&mes={day:%Y-%m}&dia={day:%Y-%m-%d}"
+    if month is not None:
+        return url + f"&mes={month:%Y-%m}"
+    return url

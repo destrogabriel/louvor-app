@@ -22,6 +22,7 @@ from escalas.models import Event, EventAssignment
 from escalas.monthly_roster import MAX_BATCH_SLOTS, MAX_EVENTS, plan_month
 from escalas.publication import events_for_teams
 from escalas.smart_roster import roster_functions_for_events, standard_formation
+from .month_navigation import managed_calendar_url
 from .smart_roster_views import MAX_AGE, RosterRequestForm, snapshot
 
 SALT = "louvor.monthly-roster.v1"
@@ -177,7 +178,7 @@ def monthly_roster(request):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma escalação foi adicionada. Gere uma nova prévia."
                 return render(request, "painel/monthly_roster.html", context)
             messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) em {len(result['events'])} evento(s). O status de publicação dos eventos foi preservado.")
-            return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
+            return redirect(managed_calendar_url(month=month))
     if result["additions"]:
         context["token"] = signing.dumps(current, salt=SALT, compress=True)
     return render(request, "painel/monthly_roster.html", context)

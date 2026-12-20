@@ -71,7 +71,7 @@ class MinisterRepertoireTests(TestCase):
         self.assertTrue(response.context["minister_editor"])
         self.assertFalse(response.context["management_view"])
         self.assertFalse(response.context["can_edit_event"])
-        self.assertIsNone(response.context["new_song_team"])
+        self.assertEqual(response.context["new_song_team"], self.team)
         self.assertEqual(self.add(self.event, self.second).status_code, 302)
         item = EventSong.objects.get(event=self.event, song=self.second)
         response = self.client.post(self.url("repertoire_edit", self.event.pk, item.pk), {"execution_key": "F", "notes": "Nova observação"})
@@ -106,12 +106,12 @@ class MinisterRepertoireTests(TestCase):
         self.assignment.delete()
         self.assertEqual(self.add(self.event, self.second).status_code, 404)
 
-    def test_no_cross_church_song_or_general_library_management(self):
+    def test_no_cross_church_song_or_general_library_editing(self):
         response = self.add(self.event, self.foreign_song)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
         self.assertFalse(EventSong.objects.filter(event=self.event, song=self.foreign_song).exists())
-        self.assertEqual(self.client.get(self.url("song_create", self.team.pk)).status_code, 403)
+        self.assertEqual(self.client.get(self.url("song_create", self.team.pk)).status_code, 200)
         self.assertEqual(self.client.get(self.url("song_edit", self.song.pk)).status_code, 403)
         self.assertEqual(self.client.get(self.url("event_edit", self.event.pk)).status_code, 403)
         self.assertEqual(self.client.post(self.url("assignment_remove", self.assignment.pk)).status_code, 404)
@@ -136,3 +136,45 @@ class MinisterRepertoireTests(TestCase):
             response = self.client.get(self.url("repertoire", self.draft.pk))
             self.assertTrue(response.context["can_manage"])
             self.assertFalse(response.context["minister_editor"])
+
+    def test_minister_can_create_library_song_but_not_edit_or_archive(self):
+        self.assignment.delete()
+        listing = self.client.get(self.url("song_list"))
+        self.assertContains(listing, "Nova música")
+        url = self.url("song_create", self.team.pk)
+        response = self.client.get(url)
+        self.assertNotIn("is_active", response.context["form"].fields)
+        self.assertEqual(self.client.post(url, {"title":"Novo louvor","artist":"Cantor","is_active":""}).status_code, 302)
+        song = Song.objects.get(title="Novo louvor")
+        self.assertTrue(song.is_active)
+        self.assertEqual(song.team_id, self.team.pk)
+        self.assertEqual(self.client.get(self.url("song_edit", song.pk)).status_code, 403)
+        self.assertEqual(self.client.post(self.url("song_edit", song.pk), {"title":"Alterada"}).status_code, 403)
+        response = self.client.post(url, {"title":"NOVO LOUVOR","artist":"CANTOR"})
+        self.assertContains(response, "já está cadastrada")
+        self.assertEqual(Song.objects.filter(title__iexact="novo louvor").count(), 1)
+        for team in (self.base, self.foreign):
+            self.assertEqual(self.client.post(self.url("song_create", team.pk), {"title":"Inválida"}).status_code, 404)
+
+    def test_minister_can_create_from_assigned_event_and_then_add(self):
+        url = self.url("song_create", self.team.pk)
+        page = self.client.get(self.url("repertoire", self.event.pk))
+        self.assertContains(page, f'{url}?evento={self.event.pk}')
+        response = self.client.post(url + f"?evento={self.event.pk}", {"title":"Novo para o culto"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(self.url("repertoire", self.event.pk)))
+        song = Song.objects.get(title="Novo para o culto")
+        self.assertFalse(EventSong.objects.filter(event=self.event, song=song).exists())
+        self.assertEqual(self.add(self.event, song).status_code, 302)
+        self.assertEqual(self.client.post(url + f"?evento={self.other_event.pk}", {"title":"Inválida"}).status_code, 404)
+
+    def test_inactive_minister_function_cannot_create_even_with_other_active_role(self):
+        self.role.is_active = False
+        self.role.save(update_fields=["is_active"])
+        self.assertNotContains(self.client.get(self.url("song_list")), "Nova música")
+        self.assertEqual(self.client.post(self.url("song_create", self.team.pk), {"title":"Inválida"}).status_code, 403)
+        self.role.is_active = True
+        self.role.save(update_fields=["is_active"])
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        self.assertEqual(self.client.post(self.url("song_create", self.team.pk), {"title":"Inválida"}).status_code, 403)

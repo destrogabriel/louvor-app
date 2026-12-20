@@ -69,7 +69,7 @@ class MonthlyRosterTests(TestCase):
                 for item in response.context["result"]["events"] for row in item["plan"]["rows"]]
 
     def test_entry_point_scope_and_preview_no_writes(self):
-        agenda = self.client.get(reverse("painel:agenda_list"), {"modo": "gerenciar"})
+        agenda = self.client.get(reverse("painel:calendar_view"), {"modo": "gerenciar"})
         self.assertContains(agenda, reverse("painel:monthly_roster"))
         response = self.client.get(self.url())
         self.assertEqual(response.status_code, 200)

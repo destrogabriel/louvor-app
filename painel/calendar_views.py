@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
+from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
@@ -85,13 +86,21 @@ def calendar_view(request):
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
     can_create = teams_for(request.user, leaders_only=True).exists()
-    management = can_create and request.GET.get("modo") == "gerenciar"
-    # O calendario geral inclui eventos publicados de toda a igreja.
-    # O modo de gerenciamento continua restrito as equipes lideradas.
-    scoped_events = (
-        agenda_events_for(request.user, management=True)
-        if management else church_calendar_events_for(request.user)
-    )
+    mode = request.GET.get("modo", "") if can_create else ""
+    if mode not in ("gerenciar", "rascunhos"):
+        mode = ""
+    management = bool(mode)
+    published = church_calendar_events_for(request.user)
+    managed = agenda_events_for(request.user, management=True) if can_create else Event.objects.none()
+    if mode == "gerenciar":
+        scoped_events = managed
+    elif mode == "rascunhos":
+        scoped_events = managed.filter(is_published=False)
+    else:
+        scoped_events = Event.objects.filter(
+            Q(pk__in=published.order_by().values("pk")) |
+            Q(pk__in=managed.filter(is_published=False).order_by().values("pk"))
+        )
     events = scoped_events.filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
@@ -135,4 +144,5 @@ def calendar_view(request):
         "selected_events": by_day.get(selected, []),
         "can_create": can_create,
         "management": management,
+        "calendar_filter": mode,
     })

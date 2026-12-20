@@ -25,9 +25,12 @@ class SongForm(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, team, **kwargs):
+    def __init__(self, *args, team, creation_only=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.team = team
+        if creation_only:
+            self.fields.pop("is_active", None)
+            self.instance.is_active = True
 
     def clean(self):
         data = super().clean()

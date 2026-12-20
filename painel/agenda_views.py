@@ -89,7 +89,9 @@ def personal_history(request, now):
 @never_cache
 def agenda_list(request):
     can_create = teams_for(request.user, leaders_only=True).exists()
-    management = can_create and request.GET.get("modo") == "gerenciar"
+    if can_create and request.GET.get("modo") == "gerenciar":
+        return redirect(reverse("painel:calendar_view") + "?modo=gerenciar")
+    management = False
     history = request.GET.get("modo") == "historico"
     now = timezone.now()
     if history:

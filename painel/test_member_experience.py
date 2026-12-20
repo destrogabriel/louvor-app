@@ -297,3 +297,27 @@ class MemberExperienceTests(TestCase):
         for view in ("event_detail", "repertoire"):
             response = self.client.get(self.url(view, self.own_event.pk))
             self.assertContains(response, 'class="louvor-hub-more-menu"', count=1)
+
+    def test_calendar_filters_show_only_authorized_drafts(self):
+        own_draft = Event.objects.create(team=self.team, title="Rascunho autorizado", event_type=Event.EventType.SERVICE,
+            start_at=self.own_event.start_at, end_at=self.own_event.end_at)
+        url = self.url("calendar_view")
+        self.client.force_login(self.leader)
+        page = self.client.get(url, self.query)
+        self.assertSetEqual(set(page.context["selected_events"]), {self.event, self.own_event, own_draft})
+        self.assertContains(page, "Todos os eventos")
+        self.assertContains(page, "Minhas equipes")
+        self.assertNotContains(page, "Gerenciar eventos")
+        self.assertContains(page, 'aria-current="page">Calendário')
+        managed = self.client.get(url, dict(self.query, modo="gerenciar"))
+        self.assertSetEqual(set(managed.context["selected_events"]), {self.own_event, own_draft})
+        drafts = self.client.get(url, dict(self.query, modo="rascunhos"))
+        self.assertEqual(drafts.context["selected_events"], [own_draft])
+        self.assertContains(drafts, "modo=rascunhos")
+        self.assertContains(drafts, 'aria-current="page">Calendário')
+        self.client.force_login(self.member)
+        for mode in ("gerenciar", "rascunhos"):
+            page = self.client.get(url, dict(self.query, modo=mode))
+            self.assertSetEqual(set(page.context["selected_events"]), {self.event, self.own_event})
+            self.assertNotContains(page, "Filtrar eventos")
+            self.assertNotContains(page, own_draft.title)

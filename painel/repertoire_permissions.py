@@ -2,7 +2,7 @@
 from django.db.models import F, Q
 from django.utils import timezone
 
-from equipe.models import MinistryFunction
+from equipe.models import MinistryFunction, Team, TeamMember
 from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import manageable_events_for, own_assignments_for
@@ -41,4 +41,24 @@ def repertoire_church_scope(user):
     return (
         Q(team__church_id__in=teams_for(user, leaders_only=True).order_by().values("church_id"))
         | Q(team__church_id__in=minister_assignments_for(user).order_by().values("event__team__church_id"))
+    )
+
+
+def minister_library_teams(user):
+    """Active ministry qualifications, independent of being scheduled today."""
+    memberships = TeamMember.objects.filter(
+        Q(functions__pk=F("team__church__weekly_rotation__minister_id"))
+        | Q(functions__name__iexact="Ministro de louvor")
+        | Q(functions__name__iexact="Ministro"),
+        user=user, is_active=True, removed_at__isnull=True,
+        team__in=teams_for(user), functions__is_active=True,
+        functions__category=MinistryFunction.Category.MINISTRY,
+    )
+    return Team.objects.filter(pk__in=memberships.order_by().values("team_id"))
+
+
+def library_creation_teams(user):
+    return Team.objects.filter(
+        Q(pk__in=teams_for(user, leaders_only=True))
+        | Q(pk__in=minister_library_teams(user))
     )

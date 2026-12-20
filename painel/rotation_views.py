@@ -21,6 +21,7 @@ from igrejas.models import Church
 from escalas.models import Event, EventAssignment, WeeklyRotation
 from escalas.rotation_logic import week_start
 from escalas.rotation_roster import MAX_EVENTS, desired_teams, event_formation, plan_rotation
+from .month_navigation import managed_calendar_url
 from .smart_roster_views import MAX_AGE
 
 SALT = "louvor.weekly-rotation.v1"
@@ -347,7 +348,7 @@ def rotation_month(request):
             messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) e {result['changes']} formação(ões) ajustada(s). O status de publicação dos eventos foi preservado.")
             if regular_only:
                 return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}")
-            return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
+            return redirect(managed_calendar_url(month=month))
     if result["additions"] or result["changes"]:
         context["token"] = signing.dumps(current, salt=SALT, compress=True)
     return render(request, "painel/rotation_month.html", context)

@@ -24,7 +24,7 @@ from notificacoes.services import notify_repertoire
 from .event_reuse import can_reuse
 from .music_references import safe_music_url
 from .repertoire_forms import LibraryRepertoireForm, RepertoireForm
-from .repertoire_permissions import repertoire_events_for, repertoire_church_scope
+from .repertoire_permissions import repertoire_events_for, repertoire_church_scope, minister_assignments_for
 
 
 def get_event(request, event_pk, *, manage=False, lock=False):
@@ -161,6 +161,10 @@ def repertoire(request, event_pk):
         field.queryset = field.queryset.filter(Q(title__icontains=search) | Q(artist__icontains=search))
     new_song_team = managed_participants(request.user, event).order_by("pk").first() if can_manage else None
     manages_event = new_song_team is not None
+    if can_manage and not manages_event:
+        assignment = minister_assignments_for(request.user).filter(event=event).select_related("member__team").order_by("pk").first()
+        if assignment:
+            new_song_team = assignment.member.team
     return render(request, "painel/repertoire.html", {
         "event": event,
         "items": event_items(event),

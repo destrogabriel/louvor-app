@@ -15,7 +15,7 @@ from escalas.publication import valid_assignments
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
 from .audit import audited_update
-from .month_navigation import month_mode, month_url, event_detail_url
+from .month_navigation import month_mode, month_url, event_detail_url, managed_calendar_url
 
 
 def available_operation(event):
@@ -94,7 +94,7 @@ def event_remove(request, pk):
             ):
                 messages.error(request, "Este rascunho contém histórico de participação e não pode ser excluído por esta rotina.")
                 return redirect(event_detail_url(event, mode))
-            target = month_url(event, mode) if mode else reverse("painel:agenda_list") + "?modo=gerenciar"
+            target = month_url(event, mode) if mode else managed_calendar_url(event)
             try:
                 # A savepoint restores ALL draft rows if another protected dependency exists.
                 with transaction.atomic():

@@ -15,10 +15,10 @@ from musicas.models import Song
 from musicas.permissions import library_for
 from igrejas.models import Church
 from escalas.models import Event
-from escalas.publication import manageable_events_for, managed_participants
+from escalas.publication import managed_participants
 
 from .music_forms import SongForm
-from .repertoire_permissions import minister_assignments_for
+from .repertoire_permissions import minister_assignments_for, library_creation_teams, repertoire_events_for
 
 
 @login_required
@@ -35,7 +35,9 @@ def song_list(request):
     library_by_church = {}
     for team in managed_teams:
         library_by_church.setdefault(team.church_id, team)
-    library_choices = list(library_by_church.values())
+    for team in library_creation_teams(request.user).select_related("church").order_by("church__name", "church_id", "name", "pk"):
+        library_by_church.setdefault(team.church_id, team)
+    library_choices = sorted(library_by_church.values(), key=lambda team: (team.church.name, team.church_id))
     managed_ids = [team.pk for team in managed_teams]
     managed_church_ids = {team.church_id for team in managed_teams}
     repertoire_church_ids = managed_church_ids | set(
@@ -70,7 +72,8 @@ def song_form(request, team_id=None, pk=None):
         leaders_only=True
     )
 
-    if not teams.exists():
+    create_teams = library_creation_teams(request.user)
+    if not (teams if pk is not None else create_teams).exists():
         raise PermissionDenied
 
     song = None
@@ -86,10 +89,11 @@ def song_form(request, team_id=None, pk=None):
 
     else:
         team = get_object_or_404(
-            teams,
+            create_teams,
             pk=team_id
         )
 
+    minister_create = pk is None and not teams.filter(pk=team.pk).exists()
     return_event = None
     if pk is None and request.GET.get("evento"):
         try:
@@ -99,16 +103,21 @@ def song_form(request, team_id=None, pk=None):
         if not 0 < event_id <= 9223372036854775807:
             return HttpResponseBadRequest("Evento inválido.")
         return_event = get_object_or_404(
-            manageable_events_for(request.user), pk=event_id,
+            repertoire_events_for(request.user), pk=event_id,
             status=Event.Status.SCHEDULED, team__church_id=team.church_id,
         )
-        if not managed_participants(request.user, return_event).filter(pk=team.pk).exists():
+        if not managed_participants(request.user, return_event).filter(pk=team.pk).exists() and not (
+            minister_create and minister_assignments_for(request.user).filter(
+                event=return_event, member__team=team
+            ).exists()
+        ):
             raise PermissionDenied
 
     form = SongForm(
         request.POST if request.method == "POST" else None,
         instance=song,
-        team=team
+        team=team,
+        creation_only=minister_create,
     )
 
     if request.method == "POST":
@@ -116,6 +125,12 @@ def song_form(request, team_id=None, pk=None):
             with transaction.atomic():
                 # Serialize library creations/renames in the same church.
                 Church.objects.select_for_update().get(pk=team.church_id)
+                if pk is None and not library_creation_teams(request.user).filter(pk=team.pk).exists():
+                    raise PermissionDenied
+                if return_event is not None and minister_create and not minister_assignments_for(
+                    request.user
+                ).filter(event=return_event, member__team=team).exists():
+                    raise PermissionDenied
                 if form.is_valid():
                     saved_song = form.save()
                     if return_event is not None:

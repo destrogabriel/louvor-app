@@ -124,8 +124,8 @@ def month_events(rule, month):
     # Do not guess from titles. Only regular services on Fri/Sat/Sun qualify.
     return Event.objects.filter(team__church_id=rule.church_id, team_id__in=rule.team_ids,
         start_at__gte=start, start_at__lt=end, start_at__gt=timezone.now(), start_at__week_day__in=(1, 6, 7),
-        is_published=False, status=Event.Status.SCHEDULED, event_type=Event.EventType.SERVICE,
-    ).select_related("team__church").prefetch_related("additional_teams").order_by("start_at", "pk")
+        status=Event.Status.SCHEDULED, event_type=Event.EventType.SERVICE,
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("additional_teams").order_by("start_at", "pk")
 
 
 class RotationEventField(forms.ModelMultipleChoiceField):
@@ -142,7 +142,7 @@ class RotationEventField(forms.ModelMultipleChoiceField):
 class RotationMonthForm(forms.Form):
     def __init__(self, *args, events, rule, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["events"] = RotationEventField(label="Cultos em rascunho", queryset=events,
+        self.fields["events"] = RotationEventField(label="Cultos disponíveis", queryset=events,
                                                    rule=rule, widget=forms.CheckboxSelectMultiple)
         if rule.acoustic_id:
             self.fields["include_acoustic"] = forms.BooleanField(label="Sugerir violão quando possível", required=False, initial=True)
@@ -164,7 +164,7 @@ def signature(rule, month, user, selected, include_acoustic, result):
         "rule": rule.pk, "church": rule.church_id, "user": user.pk, "month": month.isoformat(),
         "configuration": rule_signature(rule), "selected": sorted(e.pk for e in selected),
         "include_acoustic": include_acoustic,
-        "events": [{"id": item["event"].pk, "title": item["event"].title,
+        "events": [{"id": item["event"].pk, "title": item["event"].title, "published": item["event"].is_published,
                     "start": item["event"].start_at.isoformat(), "end": item["event"].end_at.isoformat(),
                     "arrival": item["event"].arrival_at.isoformat(),
                     "formation": {k: list(v) if isinstance(v, tuple) else v for k, v in item["formation"].items()},
@@ -232,7 +232,7 @@ def rotation_month(request):
             if request.user.is_superuser or managed.intersection(t.pk for t in event.participating_teams):
                 skipped.append({"event": event, "reason": formation["error"]})
         elif managed.intersection(formation["team_ids"]):
-            if formation["changed"] and (regular_only or not request.user.is_superuser):
+            if formation["changed"] and (event.is_published or regular_only or not request.user.is_superuser):
                 if managed.intersection(t.pk for t in event.participating_teams):
                     skipped.append({"event": event, "reason": "A formação deste culto difere do rodízio. Confira as equipes manualmente."})
             else:
@@ -291,8 +291,8 @@ def rotation_month(request):
                               event_formation(rule, event).get("changed") or
                               not managed.intersection(desired_teams(rule, event)) for event in selected):
             raise PermissionDenied
-    if regular_only and any(event_formation(rule, event).get("error") or
-                            event_formation(rule, event).get("changed") for event in selected):
+    if any((regular_only or event.is_published) and (event_formation(rule, event).get("error") or
+                            event_formation(rule, event).get("changed")) for event in selected):
         context["error"] = "A formação dos cultos mudou. Revise o mês antes de aplicar."
         return render(request, "painel/rotation_month.html", context)
     result = plan_rotation(rule, selected, include_acoustic=include_acoustic)
@@ -305,6 +305,7 @@ def rotation_month(request):
         result["missing"] = sum(item["missing"] for item in result["events"])
     current = signature(rule, month, request.user, selected, include_acoustic, result)
     context["result"] = result
+    context["includes_published"] = any(e.is_published for e in selected)
     for item in result["events"]:
         suggestions = {(r["member"].team_id, r["function"].pk): r for r in item["rows"]}
         for row in item["summary"]:
@@ -327,7 +328,7 @@ def rotation_month(request):
                         if formation.get("error"):
                             continue
                         if formation["changed"]:
-                            if not request.user.is_superuser:
+                            if event.is_published or not request.user.is_superuser:
                                 raise PermissionDenied
                             if event.team_id != formation["primary"]:
                                 event.team_id = formation["primary"]
@@ -343,7 +344,7 @@ def rotation_month(request):
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma alteração foi salva. Gere uma nova prévia."
                 return render(request, "painel/rotation_month.html", context)
-            messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) e {result['changes']} formação(ões) ajustada(s). Os eventos continuam em rascunho.")
+            messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) e {result['changes']} formação(ões) ajustada(s). O status de publicação dos eventos foi preservado.")
             if regular_only:
                 return redirect(reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}")
             return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")

@@ -4,7 +4,7 @@
 <main class="container louvor-event-hub louvor-reuse-page">
     <header class="louvor-hub-header">
         <div class="louvor-hub-title">
-            <p class="eyebrow">RASCUNHO · ESCALA INTELIGENTE</p>
+            <p class="eyebrow">{% if event.is_published %}PUBLICADO{% else %}RASCUNHO{% endif %} · ESCALA INTELIGENTE</p>
             <h1>Gerar sugestão de escala</h1>
             <p class="muted">{{ event.title }} · {{ event.start_at|date:"d/m/Y H:i" }} · {{ team.name }}</p>
         </div>
@@ -52,7 +52,7 @@
         <form method="post" class="louvor-reuse-confirm">
             {% csrf_token %}
             <input type="hidden" name="token" value="{{ token }}">
-            <p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados ao aplicar. A escala continuará como rascunho; nenhum comunicado será enviado agora.</p>
+            <p class="muted">A prévia expira em 30 minutos. Os dados serão revalidados ao aplicar. {% if event.is_published %}Os novos integrantes poderão consultar e confirmar a escala ao salvar.{% else %}A escala continuará como rascunho; nenhum comunicado será enviado agora.{% endif %}</p>
             <button class="action" type="submit" name="action" value="apply">Aplicar sugestão</button>
         </form>
         {% endif %}

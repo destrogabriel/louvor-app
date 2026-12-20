@@ -29,6 +29,7 @@ from .smart_roster_views import MAX_AGE
 
 SALT = "louvor.regular-program.v1"
 DRAFT_SALT = "louvor.month-empty-drafts.v1"
+PUBLISH_SALT = "louvor.month-publish-empty.v1"
 
 
 class ProgramForm(forms.Form):
@@ -175,6 +176,39 @@ def delete_empty_month_drafts(request, church, month, following):
     return redirect(target)
 
 
+def publishable_empty_services(user, church, month, following):
+    start, end = (timezone.make_aware(datetime.combine(day, time.min)) for day in (month, following))
+    return Event.objects.filter(
+        team__in=teams_for(user, leaders_only=True), team__church=church,
+        status=Event.Status.SCHEDULED, is_published=False, event_type=Event.EventType.SERVICE,
+        start_at__gt=timezone.now(), start_at__gte=start, start_at__lt=end,
+    ).exclude(regular_key="").exclude(pk__in=EventAssignment.objects.values("event_id"))
+
+
+def publish_empty_services(request, church, month, following):
+    target = reverse("painel:regular_program") + f"?church={church.pk}&month={month:%Y-%m}"
+    try:
+        data = signing.loads(request.POST.get("publish_token", ""), salt=PUBLISH_SALT, max_age=MAX_AGE)
+        if (data["church"], data["month"], data["user"]) != (church.pk, month.isoformat(), request.user.pk):
+            raise signing.BadSignature
+        ids = data["ids"]
+        if not isinstance(ids, list) or not ids or len(ids) > 100 or len(set(ids)) != len(ids):
+            raise signing.BadSignature
+    except (signing.BadSignature, KeyError, ValueError, TypeError):
+        return HttpResponseBadRequest("Confirmação de publicação inválida ou expirada.")
+    locked = list(Event.objects.filter(pk__in=ids).order_by("pk").select_for_update(of=("self",)))
+    eligible = set(publishable_empty_services(request.user, church, month, following)
+                   .filter(pk__in=ids).values_list("pk", flat=True))
+    if len(locked) != len(ids) or eligible != set(ids):
+        messages.error(request, "Os cultos mudaram. Nada foi publicado; confira a lista novamente.")
+    else:
+        for event in locked:
+            event.is_published = True
+            event.save(update_fields=["is_published"])
+        messages.success(request, f"{len(ids)} culto(s) publicado(s). As escalas poderão ser montadas depois.")
+    return redirect(target)
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -209,6 +243,8 @@ def regular_program(request):
         return render(request, "painel/regular_program.html", context)
     if request.method == "POST" and request.POST.get("action") == "delete_empty_drafts":
         return delete_empty_month_drafts(request, church, month, following)
+    if request.method == "POST" and request.POST.get("action") == "publish_empty_services":
+        return publish_empty_services(request, church, month, following)
     data = stored_program(rule)
     approved = None
     action = request.POST.get("action") if request.method == "POST" else None
@@ -278,7 +314,7 @@ def regular_program(request):
                          "rehearsal": e.rehearsal_start_at, "event": e})
             if row["registered"] and team_ids == set(row["teams"]):
                 required_progress(card, team_ids, e)
-                if not e.is_published and managed.intersection(team_ids):
+                if card.get("filled", 0) < card.get("total", 0):
                     can_suggest = True
         elif card["can_create"]:
             required_progress(card, row["teams"])
@@ -303,6 +339,11 @@ def regular_program(request):
     pending_count = sum(not row["existing"] for row in rows)
     context.update({"saved_cards": saved_cards, "pending_count": pending_count})
     if not reviewing:
+        publishable = list(publishable_empty_services(request.user, church, month, following).order_by("start_at", "pk")[:100])
+        if publishable:
+            context["publishable_services"] = publishable
+            context["publish_token"] = signing.dumps({"church": church.pk, "month": month.isoformat(),
+                "user": request.user.pk, "ids": [e.pk for e in publishable]}, salt=PUBLISH_SALT, compress=True)
         empty_drafts = list(empty_month_drafts(request.user, church, month, following).select_related("team").order_by("start_at", "pk")[:100])
         context["empty_drafts"] = empty_drafts
         if empty_drafts:
@@ -318,7 +359,7 @@ def regular_program(request):
                 # A preview must never create events. The explicit creation
                 # action above the calendar is the only new UI entry point.
                 if not can_suggest:
-                    messages.info(request, "Crie os cultos do mês antes de sugerir integrantes. Caso já existam, confira se há rascunhos disponíveis para suas equipes.")
+                    messages.info(request, "Crie os cultos do mês antes de sugerir integrantes. Caso já existam, confira se há vagas disponíveis para suas equipes.")
                     return redirect(reverse("painel:regular_program") + query)
                 return redirect(reverse("painel:rotation_month") + query + "&regular=1&auto=1")
             selected_rows = rows

@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -50,7 +51,7 @@ class EventChoiceField(forms.ModelMultipleChoiceField):
 class MonthlyRosterForm(RosterRequestForm):
     def __init__(self, *args, events, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["events"] = EventChoiceField(label="Eventos em rascunho", queryset=events,
+        self.fields["events"] = EventChoiceField(label="Eventos disponíveis", queryset=events,
                                                 widget=forms.CheckboxSelectMultiple)
         for field in self.fields.values():
             if isinstance(field, forms.IntegerField):
@@ -74,8 +75,8 @@ def month_events(teams, month):
     start, end = [timezone.make_aware(datetime.combine(day, time.min)) for day in (month, next_month)]
     return events_for_teams(teams).filter(
         start_at__gte=start, start_at__lt=end, start_at__gt=timezone.now(),
-        status=Event.Status.SCHEDULED, is_published=False,
-    ).select_related("team__church").order_by("start_at", "pk")
+        status=Event.Status.SCHEDULED,
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").order_by("start_at", "pk")
 
 
 def month_snapshot(team, month, user, quotas, result):
@@ -175,7 +176,7 @@ def monthly_roster(request):
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma escalação foi adicionada. Gere uma nova prévia."
                 return render(request, "painel/monthly_roster.html", context)
-            messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) em {len(result['events'])} evento(s). Revise os rascunhos antes de publicar.")
+            messages.success(request, f"{result['additions']} escalação(ões) adicionada(s) em {len(result['events'])} evento(s). O status de publicação dos eventos foi preservado.")
             return redirect(reverse("painel:agenda_list") + "?modo=gerenciar")
     if result["additions"]:
         context["token"] = signing.dumps(current, salt=SALT, compress=True)

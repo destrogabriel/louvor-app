@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -45,7 +46,7 @@ class RosterRequestForm(forms.Form):
 
 def snapshot(event, team, user, quotas, plan):
     return {
-        "event": event.pk, "team": team.pk, "user": user.pk,
+        "event": event.pk, "team": team.pk, "user": user.pk, "published": event.is_published,
         "start": event.start_at.isoformat(), "end": event.end_at.isoformat(), "arrival": event.arrival_at.isoformat(),
         "quotas": [[pk, count] for pk, count in sorted(quotas.items())],
         "rows": [[row["member"].pk, row["function"].pk] for row in plan["rows"]],
@@ -59,8 +60,8 @@ def snapshot(event, team, user, quotas, plan):
 @transaction.atomic
 def smart_roster(request, pk, team_id):
     events = manageable_events_for(request.user).filter(
-        is_published=False, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
-    ).select_related("team__church")
+        status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church")
     if request.method == "POST":
         events = events.select_for_update(of=("self",))
     event = get_object_or_404(events, pk=pk)
@@ -118,7 +119,7 @@ def smart_roster(request, pk, team_id):
                     error = "Não foi possível aplicar a sugestão. Nenhuma escalação foi adicionada. Gere uma nova prévia."
                     plan = None
                 else:
-                    messages.success(request, f"{len(plan['rows'])} escalação(ões) adicionada(s). Revise o rascunho antes de publicar.")
+                    messages.success(request, f"{len(plan['rows'])} escalação(ões) adicionada(s). As novas escalações já estão visíveis." if event.is_published else f"{len(plan['rows'])} escalação(ões) adicionada(s). Revise o rascunho antes de publicar.")
                     return redirect("painel:event_detail", pk=event.pk)
         if plan and plan["rows"]:
             token = signing.dumps(current, salt=SALT, compress=True)

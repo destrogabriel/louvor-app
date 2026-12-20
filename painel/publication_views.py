@@ -58,5 +58,5 @@ def event_publish(request, pk):
 
     event.is_published = True
     event.save(update_fields=["is_published"])
-    messages.success(request, "Programação publicada! Os integrantes já podem consultar a escala e o repertório.")
+    messages.success(request, "Programação publicada! Os integrantes já podem consultar a agenda. A escala poderá ser montada depois." if not assignments else "Programação publicada! Os integrantes já podem consultar a escala e o repertório.")
     return redirect(event_detail_url(event, month_mode(request)))

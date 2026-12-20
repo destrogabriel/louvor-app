@@ -230,6 +230,7 @@ def event_detail(request, pk):
         "can_edit_regular": bool(event.regular_key and can_manage_assignments),
         "can_manage_assignments": can_manage_assignments,
         "can_reuse_programming": can_reuse(event, can_manage_assignments),
+        "can_suggest_roster": can_manage_assignments and event.start_at > timezone.now() and (not event.is_published or bool(event.regular_key)),
         "management_view": management_view,
         "roster_count": len(assignments),
         "coordination": coordination,

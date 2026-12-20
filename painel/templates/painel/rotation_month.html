@@ -23,7 +23,7 @@
             {% if form.include_acoustic %}<p>{{ form.include_acoustic }} {{ form.include_acoustic.label_tag }}{{ form.include_acoustic.errors }}</p>{% endif %}
             <button class="action" type="submit" name="action" value="preview">Gerar sugestões</button>
         </form></details>
-        {% elif form and not has_events %}<p class="muted">Nenhum culto regular futuro em rascunho disponível para suas equipes.</p>{% elif regular_only and not result %}<p class="muted">Não foi possível gerar a prévia. Volte ao mês para atualizar os eventos e tentar novamente.</p>{% endif %}
+        {% elif form and not has_events %}<p class="muted">Nenhum culto regular futuro disponível para suas equipes.</p>{% elif regular_only and not result %}<p class="muted">Não foi possível gerar a prévia. Volte ao mês para atualizar os eventos e tentar novamente.</p>{% endif %}
     </section>
     {% endif %}
     {% if result %}
@@ -35,8 +35,8 @@
             {% if result.changes %}<div class="louvor-reuse-count"><strong>{{ result.changes }}</strong><span>Formações a ajustar</span></div>{% endif %}
             <div class="louvor-reuse-count louvor-reuse-count--skipped"><strong>{{ result.missing }}</strong><span>Vagas obrigatórias em aberto</span></div>
         </div>
-        <p class="muted">As escalações existentes serão preservadas. Nada será publicado automaticamente.</p>
-        {% if token %}<form method="post" class="louvor-reuse-confirm louvor-preview-save">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="apply">Salvar sugestões em rascunho</button><p class="muted">Prévia válida por 30 minutos. Os dados serão revalidados ao salvar.</p></form>
+        <p class="muted">As escalações existentes serão preservadas. {% if includes_published %}Em cultos publicados, os novos integrantes verão a escala após salvar. Rascunhos continuarão privados.{% else %}Nada será publicado automaticamente.{% endif %}</p>
+        {% if token %}<form method="post" class="louvor-reuse-confirm louvor-preview-save">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><button type="submit" class="action" name="action" value="apply">{% if includes_published %}Salvar sugestões{% else %}Salvar sugestões em rascunho{% endif %}</button><p class="muted">Prévia válida por 30 minutos. Os dados serão revalidados ao salvar.</p></form>
         {% else %}<p class="muted">Nenhuma alteração disponível para salvar. Volte ao mês para editar as escalas manualmente.</p>{% endif %}
     </section>
     {% endif %}

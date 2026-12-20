@@ -22,7 +22,7 @@
     {% if team %}
     <section class="louvor-hub-panel louvor-reuse-panel">
         <h2>Formação da equipe</h2>
-        <p class="muted">{{ team.name }} · {{ month|date:"F/Y" }}. Selecione até {{ max_events }} eventos futuros em rascunho e informe os totais por função. Limite de {{ max_slots }} vagas somadas por lote.</p>
+        <p class="muted">{{ team.name }} · {{ month|date:"F/Y" }}. Selecione até {{ max_events }} eventos futuros disponíveis e informe os totais por função. Limite de {{ max_slots }} vagas somadas por lote.</p>
         <p class="muted">As sugestões são geradas em ordem cronológica, considerando a participação nos 90 dias anteriores, as sugestões anteriores deste lote, as funções e as indisponibilidades. Nenhuma escalação existente será alterada.</p>
         {% if standard_roles or missing_standard_roles %}<p><strong>Formação vocal padrão:</strong> 1 tenor, 1 soprano, 1 contralto e 1 ministro de louvor, quando aplicável à equipe. Ajuste os totais se necessário.</p>{% endif %}
         {% if missing_standard_roles %}<p role="alert" class="unavailability-warning">Funções ausentes ou inativas no catálogo: {{ missing_standard_roles|join:", " }}. Solicite o cadastro e vincule-as aos integrantes habilitados.</p>{% endif %}
@@ -34,7 +34,7 @@
             {% for field in form %}{% if field.name != 'events' %}<p>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</p>{% endif %}{% endfor %}
             <button class="action" type="submit" name="action" value="preview">Gerar sugestões do mês</button>
         </form>
-        {% elif not has_events %}<p class="muted">Nenhum evento futuro em rascunho nesta equipe e neste mês. Crie os eventos na agenda antes de montar as escalas.</p>
+        {% elif not has_events %}<p class="muted">Nenhum evento futuro disponível nesta equipe e neste mês. Crie os eventos na agenda antes de montar as escalas.</p>
         {% else %}<p class="muted">Nenhuma função ativa vinculada à equipe.</p>{% endif %}
     </section>
     {% endif %}
@@ -67,7 +67,7 @@
         <form method="post" class="louvor-reuse-confirm">
             {% csrf_token %}
             <input type="hidden" name="token" value="{{ token }}">
-            <p class="muted">A prévia expira em 30 minutos. Todos os eventos serão revalidados. As escalas continuarão como rascunho, sem disparar notificações.</p>
+            <p class="muted">A prévia expira em 30 minutos. Todos os eventos serão revalidados. Rascunhos continuarão privados; novas escalações de cultos publicados ficarão visíveis após salvar.</p>
             <button class="action" type="submit" name="action" value="apply">Aplicar sugestões do mês</button>
         </form>
         {% endif %}

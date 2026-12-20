@@ -793,3 +793,79 @@ class RotationRosterTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["can_manage"])
         self.assertTrue(response.context["minister_editor"])
+
+    def test_publish_empty_month_and_two_base_leader_can_fill_without_worship(self):
+        from escalas.publication import church_calendar_events_for, own_assignments_for
+        from equipe.permissions import teams_for
+        Event.objects.all().delete()
+        page = self.client.get(self.program_url())
+        self.client.post(self.program_url(), {"action": "create_services", "token": page.context["token"]})
+        page = self.client.get(self.program_url())
+        self.assertContains(page, "Publicar cultos sem escala")
+        ids = {event.pk for event in page.context["publishable_services"]}
+        self.assertTrue(ids)
+        self.assertEqual(self.client.post(self.program_url(), {"action": "publish_empty_services", "publish_token": page.context["publish_token"]}).status_code, 302)
+        self.assertEqual(set(Event.objects.filter(is_published=True).values_list("pk", flat=True)), ids)
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertEqual(set(church_calendar_events_for(self.leader).values_list("pk", flat=True)), ids)
+        base_leader = self.x_members["drums"].user
+        TeamMember.objects.filter(user=base_leader, team=self.base_x).update(access_level="LEADER")
+        TeamMember.objects.create(user=base_leader, team=self.base_y, access_level="LEADER")
+        self.assertSetEqual(set(teams_for(base_leader, leaders_only=True)), {self.base_x, self.base_y})
+        self.client.force_login(base_leader)
+        page = self.client.get(self.program_url())
+        self.assertContains(page, "Sugerir integrantes automaticamente")
+        self.assertNotContains(page, "Publicar cultos sem escala")
+        result = self.client.post(self.program_url(), {"action": "automatic", "token": page.context["token"]})
+        preview = self.client.get(result.url)
+        self.assertTrue(preview.context["includes_published"])
+        self.assertTrue(preview.context["token"])
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertEqual(self.client.post(result.url, {"action": "apply", "token": preview.context["token"]}).status_code, 302)
+        self.assertSetEqual(set(EventAssignment.objects.values_list("member__team_id", flat=True)), {self.base_x.pk, self.base_y.pk})
+        self.assertFalse(EventAssignment.objects.filter(member__team=self.worship).exists())
+        self.assertEqual(set(Event.objects.filter(is_published=True).values_list("pk", flat=True)), ids)
+        self.assertTrue(own_assignments_for(self.x_members["guitar"].user).exists())
+        event = Event.objects.filter(regular_key__endswith=":ebd").first()
+        self.assertEqual(self.client.get(reverse("painel:smart_roster", args=[event.pk, self.worship.pk])).status_code, 404)
+
+    def test_bulk_publish_is_scoped_and_rejects_stale_assignment(self):
+        Event.objects.all().delete()
+        page = self.client.get(self.program_url())
+        self.client.post(self.program_url(), {"action": "create_services", "token": page.context["token"]})
+        page = self.client.get(self.program_url())
+        event = Event.objects.filter(regular_key__endswith=":ebd").first()
+        EventAssignment.objects.create(event=event, member=self.vocal_members["soprano"], function=self.roles["soprano"])
+        self.client.post(self.program_url(), {"action": "publish_empty_services", "publish_token": page.context["publish_token"]})
+        self.assertFalse(Event.objects.filter(is_published=True).exists())
+        self.client.force_login(self.leader)
+        page = self.client.get(self.program_url())
+        self.assertTrue(page.context["publishable_services"])
+        self.assertTrue(all(e.team_id == self.worship.pk and e.pk != event.pk for e in page.context["publishable_services"]))
+        self.client.post(self.program_url(), {"action": "publish_empty_services", "publish_token": page.context["publish_token"]})
+        self.assertFalse(Event.objects.filter(is_published=True).exclude(team=self.worship).exists())
+        event.refresh_from_db()
+        self.assertFalse(event.is_published)
+
+    def test_published_regular_event_manual_and_single_suggestion(self):
+        self.ebd.regular_key = "test:ebd"
+        self.ebd.is_published = True
+        self.ebd.save(update_fields=["regular_key", "is_published"])
+        self.ebd.additional_teams.add(self.base_x)
+        base_leader = self.x_members["drums"].user
+        TeamMember.objects.filter(user=base_leader, team=self.base_x).update(access_level="LEADER")
+        self.client.force_login(base_leader)
+        detail = reverse("painel:event_detail", args=[self.ebd.pk])
+        result = self.client.post(detail + f"?equipe={self.base_x.pk}", {
+            "member": self.x_members["guitar"].pk, "function": self.roles["guitar"].pk,
+        })
+        self.assertEqual(result.status_code, 302)
+        denied = self.client.post(detail, {"member": self.vocal_members["soprano"].pk, "function": self.roles["soprano"].pk})
+        self.assertEqual(denied.status_code, 200)
+        url = reverse("painel:smart_roster", args=[self.ebd.pk, self.base_x.pk])
+        self.assertContains(self.client.get(detail), url)
+        preview = self.client.post(url, {"action": "preview", f"role_{self.roles['drums'].pk}": 1})
+        self.assertTrue(preview.context["token"])
+        self.assertEqual(self.client.post(url, {"action": "apply", "token": preview.context["token"]}).status_code, 302)
+        self.assertEqual(self.ebd.assignments.count(), 2)
+        self.assertFalse(self.ebd.assignments.filter(member__team=self.worship).exists())

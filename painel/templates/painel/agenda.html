@@ -12,7 +12,7 @@
         <div>
             <h1>{% if management %}Gerenciar eventos{% else %}Agenda{% endif %}</h1>
             <p class="muted">
-                {% if management %}Organize os cultos e ensaios.{% else %}Acompanhe seus compromissos.{% endif %}
+                {% if management %}Organize os cultos e ensaios.{% elif history %}Consulte suas escalas anteriores.{% else %}Acompanhe seus compromissos.{% endif %}
             </p>
         </div>
 
@@ -23,10 +23,43 @@
 
     {% include "painel/agenda_mode.html" %}
 
+    {% if history %}
+    <details class="team-card louvor-history-filters"{% if history_form.mes.value or history_form.equipe.value or history_form.errors %} open{% endif %}>
+        <summary>Filtrar histórico</summary>
+        <form method="get" class="management-form">
+            <input type="hidden" name="modo" value="historico">
+            {{ history_form.as_p }}
+            <div class="form-actions">
+                <button type="submit" class="action">Filtrar</button>
+                <a class="secondary-button" href="?modo=historico">Limpar filtros</a>
+            </div>
+        </form>
+    </details>
+    {% endif %}
+
     <section class="event-list">
 
         {% for event in events %}
 
+        {% if history %}
+        <article class="event-card louvor-history-card">
+            <div class="event-date">
+                <strong>{{ event.start_at|date:"d" }}</strong>
+                <small>{{ event.start_at|date:"M" }}</small>
+            </div>
+            <div class="event-information">
+                <small class="muted">{{ event.get_event_type_display }} · {% if event.status == "CANCELLED" %}Cancelado{% else %}Encerrado{% endif %}</small>
+                <h3>{{ event.title }}</h3>
+                <p class="muted">{{ event.start_at|date:"d/m/Y" }} · {{ event.start_at|time:"H:i" }}</p>
+                {% for assignment in event.personal_history %}
+                    <div class="louvor-history-role">
+                        <span>{{ assignment.member.team.name }} · {{ assignment.function.name }}</span>
+                        <span class="assignment-status {{ assignment.status|lower }}">{{ assignment.get_status_display }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+        {% else %}
         <a class="event-card agenda-card"
            href="{% url 'painel:event_detail' event.pk %}">
 
@@ -61,11 +94,12 @@
             <span class="muted">›</span>
 
         </a>
+        {% endif %}
 
         {% empty %}
 
             <p class="muted">
-                {% if management %}Nenhum evento para gerenciar.{% else %}Você não possui compromissos nesta agenda.{% endif %}
+                {% if management %}Nenhum evento futuro para gerenciar.{% elif history %}Nenhuma escala anterior encontrada.{% else %}Você não possui compromissos próximos.{% endif %}
             </p>
 
         {% endfor %}

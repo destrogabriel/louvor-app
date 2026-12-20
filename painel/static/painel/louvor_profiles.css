@@ -876,3 +876,12 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
     }
     .agenda-primary-actions > a:last-child { grid-column: auto; }
 }
+
+/* Keep the agenda's existing tab style; only four-tab leaders need wrapping on small screens. */
+.louvor-history-filters {margin:0 0 12px;}
+.louvor-history-filters summary {cursor:pointer;font-weight:600;}
+.louvor-history-filters .management-form {margin:10px 0 0;padding:0;border:0;background:transparent;box-shadow:none;}
+.louvor-history-role {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;margin-top:7px;}
+@media(max-width:480px) {
+    .louvor-agenda-main-tabs--management a {flex:1 1 calc(50% - 4px);}
+}

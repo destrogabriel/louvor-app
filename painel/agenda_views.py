@@ -1,9 +1,12 @@
+from datetime import datetime, time
+
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,7 +14,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from equipe.models import TeamMember
+from equipe.models import Team, TeamMember
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment, SubstitutionRequest
 from escalas.substitutions import close_pending_for_assignment
@@ -22,6 +25,7 @@ from escalas.publication import (
 from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
+from .calendar_views import next_month
 from .event_reuse import can_reuse
 from .month_navigation import event_detail_url, month_mode, month_url
 from .agenda_forms import AssignmentForm, EventForm
@@ -32,11 +36,72 @@ from .repertoire_views import event_items
 from usuarios.models import MemberProfilePhoto
 
 
+class AgendaHistoryForm(forms.Form):
+    mes = forms.DateField(label="Mês", required=False, input_formats=["%Y-%m"],
+                          widget=forms.DateInput(format="%Y-%m", attrs={"type": "month"}))
+    equipe = forms.ModelChoiceField(label="Equipe", required=False, queryset=Team.objects.none(),
+                                    empty_label="Todas as equipes")
+
+    def __init__(self, *args, assignments, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["equipe"].queryset = Team.objects.filter(
+            pk__in=assignments.order_by().values("member__team_id")
+        ).order_by("name", "pk")
+
+    def clean_mes(self):
+        month = self.cleaned_data["mes"]
+        if month and not 1900 <= month.year <= 2100:
+            raise forms.ValidationError("Informe um mês válido.")
+        return month
+
+
+def personal_history(request, now):
+    # History belongs to the account, even if a past membership has since
+    # been deactivated. Never expand access to other people's assignments.
+    assignments = valid_assignments(EventAssignment.objects.filter(
+        member__user=request.user, event__is_published=True, event__end_at__lte=now,
+    ))
+    form = AgendaHistoryForm(request.GET, assignments=assignments)
+    if form.is_valid():
+        month = form.cleaned_data["mes"]
+        if month:
+            start, end = (timezone.make_aware(datetime.combine(day, time.min))
+                          for day in (month, next_month(month)))
+            assignments = assignments.filter(event__start_at__gte=start, event__start_at__lt=end)
+        if form.cleaned_data["equipe"]:
+            assignments = assignments.filter(member__team=form.cleaned_data["equipe"])
+    else:
+        assignments = assignments.none()
+    events = Event.objects.filter(
+        Exists(assignments.filter(event_id=OuterRef("pk")))
+    ).order_by("-start_at", "-pk")
+    page = Paginator(events, 20).get_page(request.GET.get("page"))
+    page.object_list = page.object_list.prefetch_related(Prefetch(
+        "assignments",
+        queryset=assignments.select_related("member__team", "function").order_by(
+            "member__team__name", "function__name", "pk"),
+        to_attr="personal_history",
+    ))
+    return page, form
+
+
 @login_required
+@never_cache
 def agenda_list(request):
     can_create = teams_for(request.user, leaders_only=True).exists()
     management = can_create and request.GET.get("modo") == "gerenciar"
-    scoped_events = agenda_events_for(request.user, management=management).order_by("start_at", "pk")
+    history = request.GET.get("modo") == "historico"
+    now = timezone.now()
+    if history:
+        page, history_form = personal_history(request, now)
+        return render(request, "painel/agenda.html", {
+            "events": page.object_list, "can_create": can_create,
+            "management": False, "history": True, "history_form": history_form,
+            **pagination_context(request, page),
+        })
+    scoped_events = agenda_events_for(request.user, management=management).filter(
+        end_at__gt=now,
+    ).order_by("start_at", "pk")
     # Count and paginate the authorized event queryset before adding joins
     # for card statistics. Only fetch the data needed by the current page.
     page = Paginator(scoped_events, 20).get_page(request.GET.get("page"))

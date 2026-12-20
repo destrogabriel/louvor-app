@@ -1,6 +1,7 @@
-<nav class="louvor-agenda-tabs" aria-label="Visualização da agenda">
+<nav class="louvor-agenda-tabs louvor-agenda-main-tabs{% if can_create %} louvor-agenda-main-tabs--management{% endif %}" aria-label="Visualização da agenda">
     <a href="{% url 'painel:calendar_view' %}" class="{% if calendar_mode and not management %}is-current{% endif %}"{% if calendar_mode and not management %} aria-current="page"{% endif %}>Calendário</a>
-    <a href="{% url 'painel:agenda_list' %}" class="{% if not calendar_mode and not management %}is-current{% endif %}"{% if not calendar_mode and not management %} aria-current="page"{% endif %}>Meus compromissos</a>
+    <a href="{% url 'painel:agenda_list' %}" class="{% if not calendar_mode and not management and not history %}is-current{% endif %}"{% if not calendar_mode and not management and not history %} aria-current="page"{% endif %}>Meus compromissos</a>
+    <a href="{% url 'painel:agenda_list' %}?modo=historico" class="{% if history %}is-current{% endif %}"{% if history %} aria-current="page"{% endif %}>Histórico</a>
     {% if can_create %}<a href="{% url 'painel:agenda_list' %}?modo=gerenciar" class="{% if management %}is-current{% endif %}"{% if management %} aria-current="page"{% endif %}>Gerenciar eventos</a>{% endif %}
 </nav>
-<p class="muted louvor-agenda-description">{% if management %}Eventos das equipes que você gerencia, incluindo rascunhos.{% elif calendar_mode %}Programação publicada da sua igreja.{% else %}Eventos em que você está escalado.{% endif %}</p>
+<p class="muted louvor-agenda-description">{% if management %}Próximos eventos das equipes que você gerencia, incluindo rascunhos.{% elif history %}Suas escalações anteriores e o status de confirmação.{% elif calendar_mode %}Programação publicada da sua igreja.{% else %}Próximos eventos em que você está escalado.{% endif %}</p>

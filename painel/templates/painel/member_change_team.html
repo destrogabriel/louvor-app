@@ -3,7 +3,7 @@
 {% block content %}
 <main class="container louvor-members-page">
     <p class="eyebrow">GERENCIAMENTO / VÍNCULOS</p>
-    <h1>{% if is_transfer %}Transferir integrante{% else %}Vincular a outra equipe{% endif %}</h1>
+    <h1>{% if is_transfer %}Transferir integrante{% elif is_leader_link %}Vincular líder a outra equipe{% else %}Vincular a outra equipe{% endif %}</h1>
     <p class="muted">{{ source.user.get_full_name|default:source.user.username }} · {{ source.team.church.name }}</p>
     <article class="team-card louvor-member-card">
         <div class="louvor-member-team">
@@ -15,7 +15,12 @@
         {% else %}
             <p>O vínculo de origem continuará ativo.</p>
         {% endif %}
-        <p class="muted">Novos vínculos recebem as funções ativas da origem, com acesso de integrante. Se já existir vínculo no destino, suas funções serão preservadas. Indisponibilidades não serão copiadas.</p>
+        {% if is_leader_link %}
+            <p>O novo vínculo terá acesso de <strong>líder</strong> na equipe selecionada. O vínculo de origem e suas escalas continuarão intactos.</p>
+            <p class="muted">As funções ativas da origem serão copiadas. Se a pessoa já tiver vínculo com a equipe de destino, edite esse vínculo em Gerenciamento de integrantes. Indisponibilidades não serão copiadas.</p>
+        {% else %}
+            <p class="muted">Novos vínculos recebem as funções ativas da origem, com acesso de integrante. Se já existir vínculo no destino, suas funções serão preservadas. Indisponibilidades não serão copiadas.</p>
+        {% endif %}
         {% if has_open_assignments %}
             <div class="unavailability-warning" role="alert">Existem escalações em aberto na origem. Resolva-as antes da transferência.</div>
         {% endif %}
@@ -29,7 +34,7 @@
                 <p>{{ form.confirm }} {{ form.confirm.label_tag }}</p>
                 {{ form.confirm.errors }}
                 <div class="form-actions">
-                    <button type="submit" class="action"{% if has_open_assignments %} disabled{% endif %}>{% if is_transfer %}Confirmar transferência{% else %}Confirmar vínculo{% endif %}</button>
+                    <button type="submit" class="action"{% if has_open_assignments %} disabled{% endif %}>{% if is_transfer %}Confirmar transferência{% elif is_leader_link %}Confirmar vínculo de líder{% else %}Confirmar vínculo{% endif %}</button>
                     <a class="secondary-button" href="{% url 'painel:member_manage' source.user_id %}{{ member_return_search }}">Cancelar</a>
                 </div>
             </form>

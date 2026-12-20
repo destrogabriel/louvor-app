@@ -16,11 +16,16 @@ from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 
 
-def manageable_sources(user):
-    # Leadership changes remain in the existing, restricted member editor.
+def manageable_sources(user, operation):
+    # Only administrators may extend leadership to a second team, and only
+    # through linking. Moving/deactivating leadership remains out of scope.
+    roles = [TeamMember.AccessLevel.MEMBER]
+    if user.is_superuser and operation == "link":
+        roles.append(TeamMember.AccessLevel.LEADER)
     return TeamMember.objects.filter(
         team__in=teams_for(user, leaders_only=True),
-        access_level=TeamMember.AccessLevel.MEMBER,
+        access_level__in=roles,
+        removed_at__isnull=True,
         is_active=True,
         user__is_active=True,
     ).select_related("user", "team__church")
@@ -29,7 +34,11 @@ def manageable_sources(user):
 def destination_teams(actor, source, operation):
     memberships = TeamMember.objects.filter(user_id=source.user_id)
     excluded = memberships.exclude(access_level=TeamMember.AccessLevel.MEMBER)
-    if operation == "link":
+    if operation == "link" and source.access_level == TeamMember.AccessLevel.LEADER:
+        # Never implicitly promote or restore an existing destination. Its
+        # access level, functions and history remain under the admin editor.
+        excluded = memberships
+    elif operation == "link":
         excluded = memberships.filter(
             Q(is_active=True) | ~Q(access_level=TeamMember.AccessLevel.MEMBER)
         )
@@ -106,6 +115,10 @@ def member_manage(request, pk):
             membership.team_id in managed_ids and membership.is_active and
             membership.user.is_active and membership.access_level == TeamMember.AccessLevel.MEMBER
         )
+        membership.can_link_leader = (
+            request.user.is_superuser and membership.is_active and
+            membership.user.is_active and membership.access_level == TeamMember.AccessLevel.LEADER
+        )
     return render(request, "painel/member_manage.html", {
         "person": memberships[0].user,
         "member_return_search": member_return_query(request),
@@ -118,7 +131,7 @@ def member_manage(request, pk):
 def member_change_team(request, pk, operation):
     if operation not in ("transfer", "link"):
         raise Http404
-    source = get_object_or_404(manageable_sources(request.user), pk=pk)
+    source = get_object_or_404(manageable_sources(request.user, operation), pk=pk)
     form = ChangeTeamForm(actor=request.user, source=source, operation=operation)
 
     if request.method == "POST":
@@ -130,7 +143,7 @@ def member_change_team(request, pk, operation):
                 # Consistent lock order serializes these operations for a person.
                 list(TeamMember.objects.filter(user_id=source.user_id)
                      .order_by("pk").select_for_update(of=("self",)))
-                source = get_object_or_404(manageable_sources(request.user), pk=pk)
+                source = get_object_or_404(manageable_sources(request.user, operation), pk=pk)
                 form = ChangeTeamForm(request.POST, actor=request.user,
                                       source=source, operation=operation)
                 if form.is_valid():
@@ -138,7 +151,10 @@ def member_change_team(request, pk, operation):
                     destination = TeamMember.objects.filter(
                         user_id=source.user_id, team_id=team.pk,
                     ).first()
-                    if operation == "transfer" and has_open_assignments(source):
+                    if (source.access_level == TeamMember.AccessLevel.LEADER and
+                            destination is not None):
+                        form.add_error("destination", "Já existe um vínculo nesta equipe. Edite-o no gerenciamento de integrantes.")
+                    elif operation == "transfer" and has_open_assignments(source):
                         form.add_error(None, "Existem escalações pendentes ou confirmadas em eventos futuros ou em andamento, incluindo rascunhos. Resolva essas escalações antes de transferir.")
                     elif destination is not None and destination.access_level != TeamMember.AccessLevel.MEMBER:
                         form.add_error("destination", "O vínculo de destino possui acesso de liderança. Use o gerenciamento administrativo.")
@@ -150,7 +166,7 @@ def member_change_team(request, pk, operation):
                         if destination is None:
                             destination = TeamMember.objects.create(
                                 user_id=source.user_id, team=team,
-                                access_level=TeamMember.AccessLevel.MEMBER,
+                                access_level=source.access_level,
                                 is_active=True,
                             )
                             destination.functions.set(source.functions.filter(is_active=True))
@@ -177,6 +193,7 @@ def member_change_team(request, pk, operation):
         "member_return_search": member_return_query(request),
         "form": form,
         "is_transfer": operation == "transfer",
+        "is_leader_link": operation == "link" and source.access_level == TeamMember.AccessLevel.LEADER,
         "has_destinations": form.fields["destination"].queryset.exists(),
         "has_open_assignments": operation == "transfer" and has_open_assignments(source),
     })

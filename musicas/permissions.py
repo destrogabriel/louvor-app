@@ -7,8 +7,8 @@ from .models import Song
 def library_for(user):
     churches = teams_for(user).order_by().values("church_id")
     managed = teams_for(user, leaders_only=True)
-    # Keep original team for existing links and editing authority; all
-    # active members of its church can consult active songs.
+    # Active songs are shared church-wide. Archived songs stay with the
+    # leaders of the original team.
     return Song.objects.filter(team__church_id__in=churches).filter(
         Q(is_active=True) | Q(team__in=managed)
     )

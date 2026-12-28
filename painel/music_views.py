@@ -11,11 +11,9 @@ from django.urls import reverse
 from django.contrib import messages
 
 from equipe.permissions import teams_for
-from musicas.models import Song
 from musicas.permissions import library_for
 from igrejas.models import Church
 from escalas.models import Event
-from escalas.publication import managed_participants
 
 from .music_forms import SongForm
 from .repertoire_permissions import minister_assignments_for, library_creation_teams, repertoire_events_for
@@ -30,15 +28,13 @@ def song_list(request):
         teams_for(request.user, leaders_only=True).select_related("church")
         .order_by("church__name", "church_id", "name", "pk")
     )
-    # The legacy Song.team relation still records the origin/authority of a
-    # song. Offer one authorized creation link per church, not per team.
+    # Keep the original team on each song. Offer one creation link per church.
     library_by_church = {}
     for team in managed_teams:
         library_by_church.setdefault(team.church_id, team)
     for team in library_creation_teams(request.user).select_related("church").order_by("church__name", "church_id", "name", "pk"):
         library_by_church.setdefault(team.church_id, team)
     library_choices = sorted(library_by_church.values(), key=lambda team: (team.church.name, team.church_id))
-    managed_ids = [team.pk for team in managed_teams]
     managed_church_ids = {team.church_id for team in managed_teams}
     repertoire_church_ids = managed_church_ids | set(
         minister_assignments_for(request.user).order_by().values_list("event__team__church_id", flat=True)
@@ -58,7 +54,6 @@ def song_list(request):
         "search": search,
         "managed_teams": managed_teams,
         "library_choices": library_choices,
-        "managed_ids": managed_ids,
         "managed_church_ids": managed_church_ids,
         "repertoire_church_ids": repertoire_church_ids,
     })
@@ -79,10 +74,12 @@ def song_form(request, team_id=None, pk=None):
     song = None
 
     if pk is not None:
+        editable = library_for(request.user).filter(
+            team__church_id__in=teams.order_by().values("church_id"),
+        )
         song = get_object_or_404(
-            Song,
+            editable.select_related("team__church"),
             pk=pk,
-            team__in=teams
         )
 
         team = song.team
@@ -93,7 +90,8 @@ def song_form(request, team_id=None, pk=None):
             pk=team_id
         )
 
-    minister_create = pk is None and not teams.filter(pk=team.pk).exists()
+    manages_origin = teams.filter(pk=team.pk).exists()
+    minister_create = pk is None and not manages_origin
     return_event = None
     if pk is None and request.GET.get("evento"):
         try:
@@ -106,18 +104,16 @@ def song_form(request, team_id=None, pk=None):
             repertoire_events_for(request.user), pk=event_id,
             status=Event.Status.SCHEDULED, team__church_id=team.church_id,
         )
-        if not managed_participants(request.user, return_event).filter(pk=team.pk).exists() and not (
-            minister_create and minister_assignments_for(request.user).filter(
-                event=return_event, member__team=team
-            ).exists()
-        ):
+        if minister_create and not minister_assignments_for(request.user).filter(
+            event=return_event, member__team=team,
+        ).exists():
             raise PermissionDenied
 
     form = SongForm(
         request.POST if request.method == "POST" else None,
         instance=song,
         team=team,
-        creation_only=minister_create,
+        can_set_active=manages_origin,
     )
 
     if request.method == "POST":
@@ -125,7 +121,17 @@ def song_form(request, team_id=None, pk=None):
             with transaction.atomic():
                 # Serialize library creations/renames in the same church.
                 Church.objects.select_for_update().get(pk=team.church_id)
-                if pk is None and not library_creation_teams(request.user).filter(pk=team.pk).exists():
+                if pk is not None and not editable.filter(
+                    pk=pk, team=team, team__church_id=team.church_id,
+                ).exists():
+                    raise PermissionDenied
+                if manages_origin and not teams.filter(pk=team.pk, church_id=team.church_id).exists():
+                    raise PermissionDenied
+                if minister_create and not create_teams.filter(pk=team.pk, church_id=team.church_id).exists():
+                    raise PermissionDenied
+                if return_event is not None and not repertoire_events_for(request.user).filter(
+                    pk=return_event.pk, team__church_id=team.church_id,
+                ).exists():
                     raise PermissionDenied
                 if return_event is not None and minister_create and not minister_assignments_for(
                     request.user

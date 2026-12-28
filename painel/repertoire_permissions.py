@@ -28,10 +28,16 @@ def minister_assignments_for(user):
 
 
 def repertoire_events_for(user):
+    """Only extend access across teams for published, ongoing or future events."""
     managed = manageable_events_for(user).order_by().values("pk")
     assigned = minister_assignments_for(user).order_by().values("event_id")
+    churches = teams_for(user, leaders_only=True).order_by().values("church_id")
+    shared = Q(
+        team__church_id__in=churches, team__is_active=True,
+        is_published=True, end_at__gt=timezone.now(),
+    )
     return Event.objects.filter(
-        Q(pk__in=managed) | Q(pk__in=assigned),
+        Q(pk__in=managed) | shared | Q(pk__in=assigned),
         status=Event.Status.SCHEDULED,
     )
 

@@ -23,13 +23,13 @@
         </article>
     </section>
     {% if not available_events %}
-        <p class="muted">Nenhum evento disponível. Selecione uma música de uma igreja em que você gerencia eventos ainda não encerrados, ou confira se a música já faz parte do repertório.</p>
+        <p class="muted">Nenhum evento disponível. Confira se o evento já terminou ou se a música já faz parte do repertório.</p>
     {% endif %}
     {% if available_events or form.is_bound %}
         <form method="post" class="management-form">
             {% csrf_token %}
             {{ form.as_p }}
-            <p class="muted">Somente eventos da mesma igreja que você tem permissão para gerenciar são exibidos. Ao adicionar a música, ela fará parte do repertório visível aos participantes quando publicado.</p>
+            <p class="muted">A lista mostra os eventos desta igreja em que você pode ajustar o repertório. Nos eventos publicados, a música fica visível assim que você a adiciona.</p>
             <div class="form-actions">
                 <a class="secondary-button" href="{% url 'painel:song_list' %}">Cancelar</a>
                 <button class="action" type="submit"{% if not available_events %} disabled{% endif %}>Adicionar música</button>

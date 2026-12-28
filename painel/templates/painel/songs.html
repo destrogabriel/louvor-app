@@ -69,7 +69,7 @@
                             <a class="secondary-button" href="{{ refs.chord }}" target="_blank" rel="noopener noreferrer">Buscar no Cifra Club</a>
                         {% endif %}
                     </div>
-                    {% if song.team_id in managed_ids %}
+                    {% if song.team.church_id in managed_church_ids %}
                         <a class="secondary-button louvor-song-edit" href="{% url 'painel:song_edit' song.pk %}">Editar</a>
                     {% endif %}
                 </div>

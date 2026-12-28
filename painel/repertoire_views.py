@@ -14,7 +14,7 @@ from hashlib import sha256
 from base64 import b64encode
 from django.template.loader import render_to_string
 
-from equipe.permissions import can_manage_team
+from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event
 from escalas.publication import managed_participants, readable_events_for
 from musicas.permissions import library_for
@@ -161,9 +161,17 @@ def repertoire(request, event_pk):
         field.queryset = field.queryset.filter(Q(title__icontains=search) | Q(artist__icontains=search))
     new_song_team = managed_participants(request.user, event).order_by("pk").first() if can_manage else None
     manages_event = new_song_team is not None
+    minister_editor = False
     if can_manage and not manages_event:
+        # A church leader can organize music without gaining access to the roster
+        # or registering a song on behalf of a team they do not lead.
+        new_song_team = teams_for(request.user, leaders_only=True).filter(
+            church_id=event.team.church_id,
+        ).order_by("name", "pk").first()
+    if can_manage and new_song_team is None:
         assignment = minister_assignments_for(request.user).filter(event=event).select_related("member__team").order_by("pk").first()
         if assignment:
+            minister_editor = True
             new_song_team = assignment.member.team
     return render(request, "painel/repertoire.html", {
         "event": event,
@@ -172,7 +180,7 @@ def repertoire(request, event_pk):
         "can_manage": can_manage,
         "can_reuse_programming": can_reuse(event, manages_event),
         "management_view": manages_event,
-        "minister_editor": can_manage and not manages_event,
+        "minister_editor": minister_editor,
         "can_edit_event": event.status == Event.Status.SCHEDULED and can_manage_team(request.user, event.team),
         "new_song_team": new_song_team,
         "search": search,

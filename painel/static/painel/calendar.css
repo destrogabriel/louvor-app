@@ -71,15 +71,18 @@
 .calendar-dot {
     display: inline-block;
     flex: 0 0 auto;
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: #cbd5e1;
 }
-.calendar-dot.service, .calendar-event-bar.service { background: #a5b4fc; }
-.calendar-dot.rehearsal, .calendar-event-bar.rehearsal { background: #fbbf24; }
-.calendar-dot.special, .calendar-event-bar.special { background: #6ee7b7; }
-.calendar-dot.other, .calendar-event-bar.other { background: #67e8f9; }
+/* Keep the same category on the day, in the legend and beside the event. */
+.calendar-dot.service, .calendar-event-bar.service { background: #b4adff; }
+.calendar-dot.youth, .calendar-event-bar.youth { background: #ff85c0; }
+.calendar-dot.communion, .calendar-event-bar.communion { background: #fbbf24; }
+.calendar-dot.special, .calendar-event-bar.special { background: #5ee5ab; }
+.calendar-dot.rehearsal, .calendar-event-bar.rehearsal { background: #6ddafb; }
+.calendar-dot.other, .calendar-event-bar.other { background: #cbd5e1; }
 .calendar-dot.cancelled, .calendar-event-bar.cancelled { background: #94a3b8; }
 .calendar-count { font-size: 10px; line-height: 1; color: var(--muted); }
 .calendar-day.is-selected .calendar-count { color: #fff; }
@@ -108,8 +111,15 @@
 @media (max-width: 420px) {
     .calendar-day { min-height: 60px; padding: 6px 1px; gap: 4px; }
     .calendar-number { font-size: 13px; }
-    .calendar-dot { width: 5px; height: 5px; }
+    .calendar-dot { width: 7px; height: 7px; }
     .calendar-dots { gap: 2px; }
 }
 
-.calendar-dot.communion, .calendar-event-bar.communion { background: #d97706; }
+@media (max-width: 520px) {
+    .calendar-legend {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 9px 4px;
+        font-size: clamp(11px, 3vw, 13px);
+    }
+}

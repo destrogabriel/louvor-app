@@ -21,7 +21,7 @@
 
         {{ form.as_p }}
         <div class="louvor-event-form-footer">
-            {% if not form.rehearsal_start_at.field.disabled %}
+            {% if form.rehearsal_start_at and not form.rehearsal_start_at.field.disabled %}
                 <button type="button" class="secondary-button" id="suggest-rehearsal" data-new-event="{% if form.instance.pk %}no{% else %}yes{% endif %}">
                     Sugerir ensaio uma hora antes
                 </button>

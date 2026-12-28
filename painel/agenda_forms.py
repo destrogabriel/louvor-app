@@ -13,6 +13,7 @@ from equipe.models import (
 
 from escalas.models import Event, EventAssignment
 from escalas.team_roles import team_categories
+from escalas.regular_program import EBD_TITLE, YOUTH_TITLE, skips_rehearsal
 
 
 class EventForm(forms.ModelForm):
@@ -50,7 +51,12 @@ class EventForm(forms.ModelForm):
     def __init__(self, *args, teams, shared_edit=False, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields["rehearsal_start_at"].help_text = "Quando houver ensaio, informe o início (normalmente uma hora antes do culto)."
+        rehearsal = self.fields["rehearsal_start_at"]
+        rehearsal.help_text = "Informe o início apenas se houver ensaio."
+        rehearsal.widget.attrs.update({
+            "data-slot": self.instance.regular_key.rsplit(":", 1)[-1],
+            "data-ebd": EBD_TITLE, "data-youth": YOUTH_TITLE,
+        })
         self.fields["team"].queryset = teams.select_related("church")
         self.fields["team"].label = "Equipe principal (coordenação)"
         self.fields["additional_teams"].help_text = (
@@ -79,12 +85,31 @@ class EventForm(forms.ModelForm):
                 self.fields["start_at"].disabled = True
                 self.fields["end_at"].disabled = True
                 self.fields["rehearsal_start_at"].disabled = True
+            fixed_slot = self.instance.regular_key.endswith((":ebd", ":friday"))
+            if (fixed_slot or rehearsal.disabled) and skips_rehearsal(
+                self.instance.event_type, timezone.localtime(self.instance.start_at), self.instance.regular_key,
+                self.instance.title, self.instance.is_communion
+            ):
+                self.fields.pop("rehearsal_start_at")
         self.fields["additional_teams"].queryset = choices.select_related("church").distinct()
 
     def clean(self):
         data = super().clean()
         team = data.get("team")
         additional = data.get("additional_teams")
+        start = data.get("start_at")
+        skip = start and skips_rehearsal(
+            data.get("event_type"), timezone.localtime(start), self.instance.regular_key,
+            data.get("title", ""), data.get("is_communion", False)
+        )
+        if "rehearsal_start_at" not in self.fields:
+            # Changing the event type must not reactivate a hidden legacy time.
+            if not skip:
+                data["rehearsal_start_at"] = None
+        elif skip:
+            # A previously open form may still submit its old suggestion.
+            data["rehearsal_start_at"] = None
+            self.errors.pop("rehearsal_start_at", None)
         if team is None or additional is None:
             return data
         if additional.filter(pk=team.pk).exists():
@@ -108,6 +133,9 @@ class EventForm(forms.ModelForm):
                 else:
                     proposed = copy(self.instance)
                     proposed.start_at, proposed.end_at = start, end
+                    proposed.title = data.get("title", self.instance.title)
+                    proposed.event_type = data.get("event_type", self.instance.event_type)
+                    proposed.is_communion = data.get("is_communion", self.instance.is_communion)
                     proposed.rehearsal_start_at = data.get("rehearsal_start_at")
                     if proposed.arrival_at <= timezone.now():
                         self.add_error("rehearsal_start_at", "O início da programação precisa ser futuro.")

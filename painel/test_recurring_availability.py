@@ -165,6 +165,8 @@ class RecurringAvailabilityTests(TestCase):
                          (midnight.date(), midnight.date()))
         self.assertEqual(self.submit(mode="single", shift="MORNING").status_code, 302)
         event = self.event_on(self.day)
+        # An ad-hoc rehearsal is allowed on any weekday, even a Friday.
+        event.event_type = Event.EventType.SPECIAL
         event.start_at, event.end_at = at(12), at(14)
         self.assertFalse(unavailable_for(event).exists())
         event.rehearsal_start_at = at(11)

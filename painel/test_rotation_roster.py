@@ -282,6 +282,9 @@ class RotationRosterTests(TestCase):
         self.assertTrue(youth.includes_team(self.worship.pk))
         self.assertEqual(len(youth.participating_teams), 2)
         self.assertFalse(youth.is_communion)
+        self.assertEqual(youth.arrival_at, youth.start_at-timedelta(hours=1))
+        self.assertIsNone(ebd.rehearsal_start_at)
+        self.assertEqual(evening.arrival_at, evening.start_at-timedelta(hours=1))
         planned = plan_rotation(self.rule, [ebd, evening, youth], include_acoustic=False)
         for item in planned["events"]:
             self.assertFalse(item["formation"]["changed"])
@@ -351,23 +354,23 @@ class RotationRosterTests(TestCase):
         self.assertEqual(self.ebd.start_at, start)
 
     def test_regular_reschedule_with_assignments_rejects_rehearsal_conflict(self):
-        self.ebd.regular_key = f"{self.sunday}:ebd"; self.ebd.save()
-        self.ebd.additional_teams.add(self.base_x)
+        self.evening.regular_key = f"{self.sunday}:evening"; self.evening.save()
+        self.evening.additional_teams.add(self.base_x)
         member = self.x_members["drums"]
-        EventAssignment.objects.create(event=self.ebd, member=member, function=self.roles["drums"])
-        early = self.event(self.sunday, 7, self.base_x, event_type="SPECIAL")
+        EventAssignment.objects.create(event=self.evening, member=member, function=self.roles["drums"])
+        early = self.event(self.sunday, 16, self.base_x, event_type="SPECIAL")
         EventAssignment.objects.create(event=early, member=member, function=self.roles["drums"])
-        start = timezone.localtime(self.ebd.start_at)
-        end = timezone.localtime(self.ebd.end_at)
-        url = reverse("painel:event_edit", args=[self.ebd.pk])
-        response = self.client.post(url, {"title": self.ebd.title, "team": self.worship.pk,
+        start = timezone.localtime(self.evening.start_at)
+        end = timezone.localtime(self.evening.end_at)
+        url = reverse("painel:event_edit", args=[self.evening.pk])
+        response = self.client.post(url, {"title": self.evening.title, "team": self.worship.pk,
             "additional_teams": [self.base_x.pk], "event_type": "SERVICE",
             "start_at": start.strftime("%Y-%m-%dT%H:%M"), "end_at": end.strftime("%Y-%m-%dT%H:%M"),
             "rehearsal_start_at": (start-timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")})
         self.assertEqual(response.status_code, 200)
         self.assertIn("coincide", str(response.context["form"].errors))
-        self.ebd.refresh_from_db()
-        self.assertIsNone(self.ebd.rehearsal_start_at)
+        self.evening.refresh_from_db()
+        self.assertIsNone(self.evening.rehearsal_start_at)
 
     def recurring_settings_url(self):
         return reverse("painel:recurring_settings") + f"?church={self.church.pk}"
@@ -387,7 +390,10 @@ class RotationRosterTests(TestCase):
         row = next(r for r in response.context["rows"] if r["key"].endswith(":ebd"))
         self.assertEqual(row["title"], "Escola Bíblica Dominical")
         self.assertEqual(row["start"].hour, 10)
-        self.assertEqual(row["rehearsal"].minute, 30)
+        self.assertIsNone(row["rehearsal"])
+        for row in response.context["rows"]:
+            if row["key"].endswith((":evening", ":youth")):
+                self.assertEqual(row["start"]-row["rehearsal"], timedelta(minutes=30))
         self.assertFalse(Event.objects.exclude(regular_key="").exists())
 
     def test_recurring_settings_permissions_and_validation(self):
@@ -1255,3 +1261,102 @@ class RotationRosterTests(TestCase):
         special.additional_teams.add(self.base_x)
         self.assertIn("Louvor", special.team_names)
         self.assertIn("Congresso", special.team_names)
+
+    def test_old_ebd_and_friday_skip_rehearsal_in_forms_cards_and_conflicts(self):
+        for event, slot in ((self.ebd, "ebd"), (self.friday_event, "friday")):
+            with self.subTest(slot=slot):
+                day = timezone.localdate(event.start_at)
+                event.regular_key = f"{day}:{slot}"
+                event.rehearsal_start_at = event.start_at - timedelta(hours=1)
+                event.is_published = True
+                event.save()
+                link = self.vocal_members["tenor"]
+                assigned = EventAssignment.objects.create(event=event, member=link, function=self.roles["tenor"])
+                self.assertEqual(event.arrival_at, event.start_at)
+                self.assertIsNone(event.effective_rehearsal)
+                before = self.event(day, timezone.localtime(event.start_at).hour-2, self.base_x, event_type="SPECIAL")
+                self.assertFalse(EventAssignment.overlapping(before).filter(pk=assigned.pk).exists())
+                before.end_at += timedelta(minutes=1)
+                self.assertTrue(EventAssignment.overlapping(before).filter(pk=assigned.pk).exists())
+                url = reverse("painel:event_edit", args=[event.pk])
+                edit = self.client.get(url)
+                self.assertNotContains(edit, 'name="rehearsal_start_at"')
+                self.assertNotContains(edit, 'id="suggest-rehearsal"')
+                detail = self.client.get(reverse("painel:event_detail", args=[event.pk]))
+                self.assertNotContains(detail, "Ensaio:")
+                calendar = self.client.get(reverse("painel:calendar_view"), {"mes": f"{day:%Y-%m}", "dia": day})
+                self.assertNotContains(calendar, "Ensaio:")
+                page = self.client.get(self.program_url())
+                card = next(c for c in page.context["saved_cards"] if c["event"].pk == event.pk)
+                self.assertIsNone(card["rehearsal"])
+                event.refresh_from_db()
+                self.assertIsNotNone(event.rehearsal_start_at)
+                self.assertTrue(event.assignments.filter(pk=assigned.pk).exists())
+
+    def test_manually_created_friday_and_ebd_ignore_submitted_rehearsal(self):
+        for day, hour, title, expected in (
+            (self.friday, 19, "Culto local", False),
+            (self.sunday, 9, "EBD especial", False),
+            (self.sunday, 9, "Escola Bíblica Dominical", False),
+            (self.sunday, 18, "Culto da noite", True),
+            (self.sunday-timedelta(days=1), 19, "Culto Geral de Jovens", True),
+        ):
+            with self.subTest(title=title):
+                data = {"title": title, "team": self.worship.pk, "event_type": "SERVICE",
+                        "start_at": f"{day}T{hour:02}:00", "end_at": f"{day}T{hour+2:02}:00",
+                        "rehearsal_start_at": f"{day}T{hour-1:02}:00"}
+                result = self.client.post(reverse("painel:event_create"), data)
+                self.assertEqual(result.status_code, 302)
+                event = Event.objects.get(title=title)
+                self.assertEqual(bool(event.rehearsal_start_at), expected)
+                event.rehearsal_start_at = event.start_at - timedelta(hours=1)
+                event.save()
+                self.assertEqual(Event.objects.filter(Event.arrives_before(event.start_at), pk=event.pk).exists(), expected)
+                self.assertEqual(bool(event.effective_rehearsal), expected)
+
+    def test_youth_and_special_calendar_categories_and_communion_priority(self):
+        from painel.calendar_views import event_kind
+        day = self.sunday - timedelta(days=1)
+        youth = self.event(day, 19, self.base_x, title="Novo título", regular_key=f"{day}:youth", is_published=True)
+        other = self.event(day, 13, self.base_x, title="Culto de aniversário", is_published=True)
+        self.assertEqual(event_kind(youth), "youth")
+        self.assertEqual(event_kind(other), "special")
+        self.assertEqual(event_kind(self.event(day, 10, self.base_x, title="Culto Geral de Jovens")), "youth")
+        self.assertEqual(event_kind(self.event(day, 12, self.base_x, event_type="SPECIAL")), "special")
+        self.assertEqual(event_kind(self.event(day, 12, self.base_x, event_type="REHEARSAL")), "rehearsal")
+        self.evening.regular_key = f"{self.sunday}:evening"
+        self.assertEqual(event_kind(self.evening), "service")
+        youth.is_communion = True
+        self.assertEqual(event_kind(youth), "communion")
+        self.client.force_login(self.vocal_members["tenor"].user)
+        result = self.client.get(reverse("painel:calendar_view"), {"mes": f"{day:%Y-%m}", "dia": day})
+        self.assertContains(result, 'calendar-event-bar youth')
+        self.assertContains(result, 'calendar-event-bar special')
+        self.assertContains(result, "Especial, Jovens")
+        self.assertContains(result, 'calendar-dot youth', count=2)
+        self.assertEqual([e.pk for e in result.context["selected_events"]], [other.pk, youth.pk])
+
+    def test_youth_rehearsal_must_fit_and_not_overwrite_a_prior_event(self):
+        data = self.program_data()
+        data.update(youth_start="00:30", rehearsal_minutes=60)
+        response = self.client.post(self.recurring_settings_url(), data)
+        self.assertIn("rehearsal_minutes", response.context["form"].errors)
+        row = next(r for r in self.client.get(self.program_url()).context["rows"] if r["key"].endswith(":youth"))
+        other = self.event(row["start"].date(), 17, self.special, event_type="SPECIAL")
+        page = self.client.get(self.program_url())
+        self.assertEqual(next(r["existing"] for r in page.context["rows"] if r["key"] == row["key"]), other)
+        self.client.post(self.program_url(), {"action": "create_services", "token": page.context["token"]})
+        self.assertFalse(Event.objects.filter(regular_key=row["key"]).exists())
+
+    def test_changing_legacy_ebd_to_special_does_not_restore_hidden_time(self):
+        self.ebd.regular_key = f"{self.sunday}:ebd"
+        self.ebd.rehearsal_start_at = self.ebd.start_at - timedelta(hours=1)
+        self.ebd.save()
+        response = self.client.post(reverse("painel:event_edit", args=[self.ebd.pk]), {
+            "title": "Conferência", "event_type": "SPECIAL", "team": self.worship.pk,
+            "start_at": f"{self.sunday}T08:00", "end_at": f"{self.sunday}T11:00",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.ebd.refresh_from_db()
+        self.assertEqual(self.ebd.event_type, "SPECIAL")
+        self.assertIsNone(self.ebd.rehearsal_start_at)

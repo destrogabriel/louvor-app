@@ -1,4 +1,5 @@
 """Regular weekly service slots, independent of the database and Django."""
+import re
 from datetime import date, datetime, time, timedelta
 
 from .rotation_logic import regular_teams
@@ -18,6 +19,35 @@ SLOTS = (
 )
 
 
+REHEARSAL_SLOTS = ("youth", "evening")
+# These expressions also run in the event form and in the overlap query.
+EBD_TITLE = r"(^|[^a-z0-9])(ebd|escola b[ií]blica dominical)([^a-z0-9]|$)"
+YOUTH_TITLE = r"(^|[^a-z0-9])culto (geral )?(de|dos) jovens([^a-z0-9]|$)"
+
+
+def service_slot(key, title, start, communion=False):
+    """Prefer the recurrence identifier. Recognize individual services by local date and title."""
+    if key:
+        return key.rsplit(":", 1)[-1]
+    if re.search(EBD_TITLE, title, re.I) or (
+        communion and start.weekday() == 6 and start.day <= 7 and start.hour < 12
+    ):
+        return "ebd"
+    if re.search(YOUTH_TITLE, title, re.I):
+        return "youth"
+    if start.weekday() == 4 and title.casefold() in ("culto de ensino", "culto de ensino da palavra"):
+        return "friday"
+    if start.weekday() == 6 and title.casefold() == "culto de louvor e adoração":
+        return "evening"
+    return ""
+
+
+def skips_rehearsal(event_type, start, key, title, communion):
+    return event_type == "SERVICE" and (
+        start.weekday() == 4 or service_slot(key, title, start, communion) in ("ebd", "friday")
+    )
+
+
 def default_program_settings():
     """Serializable defaults; existing churches need no backfill."""
     return {**{k: v if isinstance(v, int) else v.strftime("%H:%M") for k, v in DEFAULTS.items()},
@@ -34,7 +64,9 @@ def monthly_services(month, settings, anchor, worship, first_base, second_base):
             communion = (slot == "friday" and 15 <= day.day <= 21) or (slot == "ebd" and day.day <= 7)
             start = datetime.combine(day, settings[f"{slot}_start"])
             end = datetime.combine(day, settings[f"{slot}_end"])
-            rehearsal = start - timedelta(minutes=settings["rehearsal_minutes"]) if weekday == 6 and settings["rehearsal_minutes"] else None
+            rehearsal = None
+            if slot in REHEARSAL_SLOTS and settings["rehearsal_minutes"]:
+                rehearsal = start - timedelta(minutes=settings["rehearsal_minutes"])
             yield {"key": f"{day.isoformat()}:{slot}", "title": settings.get(f"{slot}_title") or title,
                    "start": start, "end": end, "rehearsal": rehearsal,
                    "communion": communion, "teams": regular_teams(day, anchor, worship, first_base, second_base, slot=slot)}

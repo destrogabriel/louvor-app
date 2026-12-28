@@ -898,3 +898,5 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
 #invite-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:2px 10px;}
 #invite-options label {display:flex;align-items:center;min-height:44px;margin:0;overflow-wrap:anywhere;cursor:pointer;}
 #invite-options input {flex:none;}
+
+.louvor-event-form :is(p, #suggest-rehearsal)[hidden] {display:none !important;}

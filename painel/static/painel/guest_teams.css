@@ -1,15 +1,89 @@
-.guest-mark, .guest-team { margin:0 12px 10px; font-size:.9rem; overflow-wrap:anywhere; }
-.guest-mark { margin-top:-8px; margin-bottom:0; }
-.guest-team { background:var(--background); padding:0 12px 10px; border:1px solid var(--event-border); border-radius:12px; }
-.guest-team-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; align-items:center; }
-.guest-team-row strong { color:var(--primary); }
-.guest-team small { display:block; font-size:.86rem; }
-.guest-action, .guest-team summary {
-    color:var(--primary); font:inherit; font-weight:600; line-height:1.4; border:0;
-    padding:10px 0; min-height:44px; background:transparent; cursor:pointer;
+/* Each card has a team setting, then the available roster actions. */
+.louvor-hub-groups .roster-heading {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    padding:6px 14px;
+    min-height:52px;
+    gap:8px;
 }
-.guest-team summary { margin-top:6px; border-top:1px solid var(--event-border); }
-.guest-team ul { list-style:none; padding:0; margin:10px 0; }
-.guest-team li { padding:6px 0; }
-.guest-team p { margin:6px 0 10px; }
-.guest-team .danger-button { min-height:44px; font-size:.88rem; white-space:normal; }
+.roster-heading h3 {font-size:1rem;line-height:1.25;text-wrap:balance;}
+.roster-heading form {margin:0;}
+.guest-switch, .guest-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:transparent;
+    color:var(--muted);
+    font:inherit;
+    font-size:.84rem;
+    line-height:1.25;
+    font-weight:600;
+    padding:0;
+    border:0;
+}
+.guest-switch {cursor:pointer;min-height:44px;}
+.guest-switch:hover {color:var(--text);}
+.guest-switch:focus-visible, .guest-team summary:focus-visible {outline:2px solid var(--primary);outline-offset:2px;}
+.guest-switch span {
+    display:flex;
+    flex:none;
+    align-items:center;
+    width:36px;
+    height:21px;
+    border-radius:20px;
+    padding:3px;
+    background:#64748b;
+    box-sizing:border-box;
+}
+.guest-switch span::before {content:"";width:15px;height:15px;background:white;border-radius:50%;}
+.guest-switch[aria-checked=true], .guest-badge, .guest-team {color:#6ee7b7;}
+.guest-switch[aria-checked=true] span {justify-content:flex-end;background:#05845f;}
+html[data-louvor-theme=light] :is(.guest-switch[aria-checked=true],.guest-badge,.guest-team) {color:#066047;}
+.roster-actions {
+    display:grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    gap:8px;
+    padding:0 14px 14px;
+}
+.roster-actions > :only-child {grid-column:1/-1;}
+.louvor-event-hub .roster-actions :is(.action, .secondary-button) {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:6px;
+    width:100%;
+    min-width:0;
+    min-height:44px;
+    padding:8px 5px;
+    line-height:1.25;
+    font-size:.88rem;
+    text-align:center;
+    text-wrap:balance;
+    white-space:normal;
+    overflow-wrap:anywhere;
+}
+.guest-team {margin:0 14px 12px;font-size:.9rem;overflow-wrap:anywhere;}
+.guest-team small {display:block;font-size:.84rem;line-height:1.4;}
+.guest-team details {margin-top:10px;padding:0 12px;border-radius:10px;background:var(--background);color:var(--text);}
+.guest-team-row {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:center;padding-bottom:10px;}
+.guest-action, .guest-team summary {
+    color:var(--primary);font:inherit;font-weight:600;line-height:1.4;
+    padding:12px 0;min-height:44px;cursor:pointer;background:transparent;border:0;
+}
+.guest-team ul {list-style:none;padding:0;margin:8px 0;}
+.guest-team li {padding:6px 0;}
+.guest-team p {margin:4px 0 8px;}
+.guest-team .danger-button {min-height:44px;font-size:.88rem;white-space:normal;}
+.louvor-hub-groups .louvor-hub-panel {container-type:inline-size;}
+@container (max-width:395px) {
+    .louvor-hub-groups .roster-heading {padding:4px 10px;}
+    .roster-heading h3 {font-size:.94rem;}
+    .guest-switch {gap:5px;font-size:.78rem;}
+    .roster-actions {padding:0 10px 10px;gap:6px;}
+    .louvor-event-hub .roster-actions :is(.action,.secondary-button) {font-size:.82rem;}
+    .roster-actions .louvor-hub-add svg {display:none;}
+    .guest-team {margin:0 10px 10px;}
+}
+@container (max-width:300px) {
+    .guest-team-row {display:grid;grid-template-columns:minmax(0,1fr);}
+}

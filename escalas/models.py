@@ -5,6 +5,8 @@ from django.utils import timezone
 
 from equipe.availability import unavailable_for
 from equipe.models import Team, TeamMember, MinistryFunction
+from .regular_program import EBD_TITLE, skips_rehearsal
+
 
 class Event(models.Model):
 
@@ -126,12 +128,37 @@ class Event(models.Model):
         )
 
     @property
+    def effective_rehearsal(self):
+        # Ignore old automatic times without rewriting stored events.
+        if self.rehearsal_start_at and self.start_at and skips_rehearsal(
+            self.event_type, timezone.localtime(self.start_at), self.regular_key, self.title, self.is_communion
+        ):
+            return None
+        return self.rehearsal_start_at
+
+    @property
     def arrival_at(self):
-        return self.rehearsal_start_at or self.start_at
+        return self.effective_rehearsal or self.start_at
+
+    @staticmethod
+    def arrives_before(end, prefix=""):
+        """Query equivalent of arrival_at < end, also for old EBD/Friday records."""
+        def match(**lookups):
+            return models.Q(**{prefix + key: value for key, value in lookups.items()})
+
+        no_rehearsal = match(event_type="SERVICE") & (
+            match(start_at__iso_week_day=5) | match(regular_key__endswith=":friday")
+            | match(regular_key__endswith=":ebd")
+            | (match(regular_key="") & (
+                match(title__iregex=EBD_TITLE)
+                | match(is_communion=True, start_at__iso_week_day=7, start_at__day__lte=7, start_at__hour__lt=12)
+            ))
+        )
+        return match(start_at__lt=end) | (match(rehearsal_start_at__lt=end) & ~no_rehearsal)
 
     def clean(self):
         super().clean()
-        if self.rehearsal_start_at and self.start_at:
+        if self.effective_rehearsal and self.start_at:
             if (self.rehearsal_start_at >= self.start_at or
                     timezone.localtime(self.rehearsal_start_at).date() != timezone.localtime(self.start_at).date()):
                 raise ValidationError({"rehearsal_start_at": "O ensaio deve começar antes do culto, no mesmo dia."})
@@ -266,10 +293,9 @@ class EventAssignment(models.Model):
     def overlapping(cls, event):
         return cls.objects.filter(
             event__status=Event.Status.SCHEDULED, event__end_at__gt=event.arrival_at,
-        ).filter(
-            models.Q(event__rehearsal_start_at__lt=event.end_at) |
-            models.Q(event__rehearsal_start_at__isnull=True, event__start_at__lt=event.end_at)
-        ).exclude(event_id=event.pk).exclude(status=cls.Status.DECLINED)
+        ).filter(Event.arrives_before(event.end_at, "event__")).exclude(
+            event_id=event.pk
+        ).exclude(status=cls.Status.DECLINED)
 
     def clean(self):
         super().clean()

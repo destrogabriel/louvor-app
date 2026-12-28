@@ -30,6 +30,10 @@ class RegularProgramLogicTests(unittest.TestCase):
                     self.assertEqual(youth[0]["title"], "Culto Geral de Jovens")
                     self.assertEqual((youth[0]["start"].time(), youth[0]["end"].time()), (time(19), time(21)))
                     for row in rows:
+                        if row["key"].endswith((":youth", ":evening")):
+                            self.assertEqual(row["start"]-row["rehearsal"], timedelta(hours=1))
+                        else:
+                            self.assertIsNone(row["rehearsal"])
                         only_base = row["key"] == f"{sunday}:ebd" or row["start"].weekday() == 4
                         self.assertEqual("L" not in row["teams"], only_base)
                     self.assertEqual(
@@ -41,7 +45,9 @@ class RegularProgramLogicTests(unittest.TestCase):
     def test_hours_and_rehearsal(self):
         friday, morning, evening = self.rows()[:3]
         self.assertEqual((friday["start"].time(), friday["end"].time(), friday["rehearsal"]), (time(19), time(21), None))
-        self.assertEqual((morning["start"].time(), morning["end"].time(), morning["rehearsal"].time()), (time(9), time(11,30), time(8)))
+        self.assertEqual((morning["start"].time(), morning["end"].time(), morning["rehearsal"]), (time(9), time(11,30), None))
+        youth = next(r for r in self.rows() if r["key"].endswith(":youth"))
+        self.assertEqual(youth["rehearsal"].time(), time(18))
         self.assertEqual((evening["start"].time(), evening["end"].time(), evening["rehearsal"].time()), (time(18), time(20), time(17)))
 
     def test_alternates_across_month_and_preserves_worship(self):

@@ -5,7 +5,6 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from datetime import date, datetime, time, timedelta
 from collections import defaultdict
 from equipe.permissions import teams_for
@@ -18,7 +17,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from escalas.models import Event, EventAssignment, SubstitutionRequest, WeeklyRotation
-from escalas.regular_program import DEFAULTS, SLOTS, monthly_services, default_program_settings
+from escalas.regular_program import DEFAULTS, REHEARSAL_SLOTS, SLOTS, monthly_services, default_program_settings
 from escalas.publication import manageable_events_for, valid_assignments
 from escalas.rotation_roster import legacy_ebd, roles_for
 from igrejas.models import Church
@@ -48,17 +47,19 @@ class ProgramForm(forms.Form):
                 self.fields[field] = forms.TimeField(label=f"{label} — {display}",
                     input_formats=["%H:%M", "%H:%M:%S"], initial=DEFAULTS[field],
                     widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
-        self.fields["rehearsal_minutes"] = forms.IntegerField(label="Ensaio antes dos cultos de domingo (minutos)",
-            min_value=0, max_value=180, initial=60, help_text="Informe 0 se não houver ensaio.")
+        self.fields["rehearsal_minutes"] = forms.IntegerField(
+            label="Antecedência do ensaio (minutos)", min_value=0, max_value=180, initial=60,
+            help_text="Vale para o Culto Geral de Jovens no sábado e o culto de domingo à noite. Use 0 para desativar.",
+        )
 
     def clean(self):
         data = super().clean()
-        for slot, weekday, title in SLOTS:
+        for slot, _, title in SLOTS:
             data[f"{slot}_title"] = data.get(f"{slot}_title") or title
             start, end = data.get(f"{slot}_start"), data.get(f"{slot}_end")
             if start is not None and end is not None and end <= start:
                 self.add_error(f"{slot}_end", "O término deve ser posterior ao início.")
-            if weekday == 6 and start is not None and (data.get("rehearsal_minutes") or 0) > start.hour * 60 + start.minute:
+            if slot in REHEARSAL_SLOTS and start is not None and (data.get("rehearsal_minutes") or 0) > start.hour * 60 + start.minute:
                 self.add_error("rehearsal_minutes", "O ensaio precisa começar no mesmo dia do culto.")
         if all(data.get(k) is not None for k in ("ebd_end", "evening_start", "rehearsal_minutes")):
             end, start = data["ebd_end"], data["evening_start"]
@@ -120,7 +121,7 @@ def preview_program(rule, month, settings):
         # Do not silently replace an existing service, rehearsal or congress.
         overlap = events.filter(status=Event.Status.SCHEDULED,
                                 end_at__gt=row["rehearsal"] or row["start"]).filter(
-            Q(rehearsal_start_at__lt=row["end"]) | Q(rehearsal_start_at__isnull=True, start_at__lt=row["end"])
+            Event.arrives_before(row["end"])
         ).order_by("pk").first()
         row["existing"] = existing or overlap
         row["team_names"] = " + ".join({t.pk: t.name for t in (rule.worship_team, rule.first_base, rule.second_base)}[pk] for pk in row["teams"])
@@ -320,7 +321,7 @@ def regular_program(request):
             team_ids = {t.pk for t in e.participating_teams}
             card.update({"start": e.start_at, "end": e.end_at, "title": e.title,
                          "communion": e.is_communion, "team_names": e.team_names,
-                         "rehearsal": e.rehearsal_start_at, "event": e})
+                         "rehearsal": e.effective_rehearsal, "event": e})
             if row["registered"] and (team_ids == set(row["teams"]) or legacy_ebd(rule, e, team_ids, row["teams"])):
                 required_progress(card, row["teams"], e)
                 if card.get("filled", 0) < card.get("total", 0):
@@ -332,7 +333,7 @@ def regular_program(request):
     for e in other_events:
         cards.append({"event": e, "start": e.start_at, "end": e.end_at,
                       "title": e.title, "communion": e.is_communion,
-                      "team_names": e.team_names, "rehearsal": e.rehearsal_start_at,
+                      "team_names": e.team_names, "rehearsal": e.effective_rehearsal,
                       "special": not bool(e.regular_key)})
     cards.sort(key=lambda c: (c["start"], c["event"].pk if c.get("event") else 0))
     context.update({"rows": rows, "count": sum(not r["existing"] for r in rows),

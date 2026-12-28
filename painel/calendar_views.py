@@ -12,6 +12,7 @@ from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
 from escalas.models import Event
+from escalas.regular_program import service_slot
 from escalas.publication import agenda_events_for, church_calendar_events_for
 
 from .list_pagination import pagination_context
@@ -40,16 +41,27 @@ def next_month(month):
     return (month.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
+CALENDAR_LABELS = {
+    "service": "Culto", "youth": "Jovens", "communion": "Santa Ceia",
+    "special": "Especial", "rehearsal": "Ensaio", "other": "Outros",
+}
+
+
 def event_kind(event):
     if event.status == Event.Status.CANCELLED:
         return "cancelled"
     if event.is_communion:
         return "communion"
-    return {
-        "SERVICE": "service",
-        "REHEARSAL": "rehearsal",
-        "SPECIAL": "special",
-    }.get(str(event.event_type).upper(), "other")
+    if event.event_type == Event.EventType.REHEARSAL:
+        return "rehearsal"
+    if event.event_type in (Event.EventType.SERVICE, Event.EventType.SPECIAL):
+        slot = service_slot(event.regular_key, event.title, timezone.localtime(event.start_at))
+        if slot == "youth":
+            return "youth"
+        if event.event_type == Event.EventType.SPECIAL or slot not in ("friday", "ebd", "evening"):
+            return "special"
+        return "service"
+    return "other"
 
 
 def date_span(start_at, end_at, month, following, tz):
@@ -122,6 +134,10 @@ def calendar_view(request):
     by_day = defaultdict(list)
     for event in events:
         event.calendar_kind = event_kind(event)
+        if event.calendar_kind == "youth":
+            event.calendar_label = "Culto de jovens"
+        elif event.calendar_kind == "special" and event.event_type == Event.EventType.SERVICE:
+            event.calendar_label = "Culto especial"
         for day in date_span(event.start_at, event.end_at, month, following, tz):
             by_day[day].append(event)
 
@@ -135,6 +151,7 @@ def calendar_view(request):
                 cells.append(None)
                 continue
             items = by_day.get(day, [])
+            kinds = list(dict.fromkeys(item.calendar_kind for item in items))
             cells.append({
                 "date": day,
                 "key": day.isoformat(),
@@ -142,13 +159,15 @@ def calendar_view(request):
                 "today": day == today,
                 "selected": day == selected,
                 "count": len(items),
-                "kinds": list(dict.fromkeys(item.calendar_kind for item in items)),
+                "kinds": kinds,
+                "description": ", ".join(CALENDAR_LABELS[kind] for kind in kinds),
             })
         weeks.append(cells)
 
     previous = (month - timedelta(days=1)).replace(day=1)
     return render(request, "painel/calendar.html", {
         "weeks": weeks,
+        "legend": CALENDAR_LABELS.items(),
         "month_label": f"{MONTH_NAMES[month.month]} de {month.year}",
         "month_key": month_key,
         "previous_month": previous.strftime("%Y-%m") if previous.year >= MIN_YEAR else "",

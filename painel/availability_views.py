@@ -49,10 +49,11 @@ def save_periods(memberships, data):
             event__start_at__gt=timezone.now(), event__start_at__date__lte=end,
             event__end_at__gt=timezone.make_aware(datetime.combine(start, time.min)),
         ).exclude(status=EventAssignment.Status.DECLINED)
-        for rehearsal, begins, ends in assignments.values_list(
-            "event__rehearsal_start_at", "event__start_at", "event__end_at"
-        ):
-            if selected_dates_overlap(start, end, days, shift_dates(rehearsal or begins, ends, shift)):
+        events = Event.objects.filter(pk__in=assignments.values("event_id")).only(
+            "start_at", "end_at", "rehearsal_start_at", "event_type", "regular_key", "title", "is_communion"
+        )
+        for event in events:
+            if selected_dates_overlap(start, end, days, shift_dates(event.arrival_at, event.end_at, shift)):
                 return "Você já está escalado nesse horário. Registre a recusa em Minhas escalas antes de continuar."
         spans = [(day, day) for day in days] if days else [(start, end)]
         rows = []

@@ -126,7 +126,7 @@ def month_events(rule, month):
     return Event.objects.filter(team__church_id=rule.church_id, team_id__in=rule.team_ids,
         start_at__gte=start, start_at__lt=end, start_at__gt=timezone.now(), start_at__week_day__in=(1, 6, 7),
         status=Event.Status.SCHEDULED, event_type=Event.EventType.SERVICE,
-    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("additional_teams").order_by("start_at", "pk")
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
 
 
 class RotationEventField(forms.ModelMultipleChoiceField):
@@ -136,7 +136,8 @@ class RotationEventField(forms.ModelMultipleChoiceField):
         super().__init__(*args, **kwargs)
 
     def label_from_instance(self, event):
-        target = " + ".join(self.team_names[pk] for pk in desired_teams(self.rule, event))
+        target = " + ".join(self.team_names[pk] for pk in desired_teams(self.rule, event)
+                            if pk not in event.guest_team_ids)
         return f"{timezone.localtime(event.start_at):%d/%m %H:%M} · {event.title} · {target}"
 
 
@@ -288,14 +289,14 @@ def rotation_month(request):
     # authorized team's proposals are displayed and saved. Recompute every time.
     if not request.user.is_superuser:
         managed = managed_rotation_ids(request.user, rule)
-        if not managed or any(event_formation(rule, event).get("error") or
-                              event_formation(rule, event).get("changed") or
-                              not managed.intersection(desired_teams(rule, event)) for event in selected):
+    for event in selected:
+        formation = event_formation(rule, event)
+        incompatible = formation.get("error") or formation.get("changed")
+        if not request.user.is_superuser and (incompatible or not managed.intersection(formation["team_ids"])):
             raise PermissionDenied
-    if any((regular_only or event.is_published) and (event_formation(rule, event).get("error") or
-                            event_formation(rule, event).get("changed")) for event in selected):
-        context["error"] = "A formação dos cultos mudou. Revise o mês antes de aplicar."
-        return render(request, "painel/rotation_month.html", context)
+        if (regular_only or event.is_published) and incompatible:
+            context["error"] = "A formação dos cultos mudou. Revise o mês antes de aplicar."
+            return render(request, "painel/rotation_month.html", context)
     result = plan_rotation(rule, selected, include_acoustic=include_acoustic)
     if not request.user.is_superuser:
         for item in result["events"]:

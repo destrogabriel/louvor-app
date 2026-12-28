@@ -49,19 +49,23 @@ def event_formation(rule, event):
     after the administrator has explicitly approved the preview.
     """
     desired = desired_teams(rule, event)
-    current = {event.team_id, *event.additional_teams.values_list("pk", flat=True)}
+    current = {event.team_id, *(team.pk for team in event.additional_teams.all())}
+    guests = current & event.guest_team_ids
     if event.event_type != Event.EventType.SERVICE or not desired:
         return {"error": "Evento fora das regras regulares."}
     if not current <= set(rule.team_ids):
         return {"error": "Formação personalizada: equipes especiais serão preservadas."}
     # Never detach a team or erase earlier assignments on an existing service.
     linked = current if legacy_ebd(rule, event, current, desired) else set(desired)
+    if guests and current != linked:
+        return {"error": "Há equipe convidada neste culto. Confira a formação manualmente."}
     removed = current - linked
     if removed and (event.assignments.exists() or event.repertoire_items.exists()):
         return {"error": "A formação existente difere do rodízio e já possui escalações ou repertório. Revise manualmente."}
     primary = event.team_id if event.team_id in linked else desired[0]
     additional = sorted(linked - {primary})
-    return {"team_ids": desired, "primary": primary, "additional": additional,
+    return {"team_ids": tuple(pk for pk in desired if pk not in guests),
+            "guests": sorted(guests), "primary": primary, "additional": additional,
             "before_primary": event.team_id, "before_additional": sorted(current - {event.team_id}),
             "changed": primary != event.team_id or set(additional) != current - {event.team_id}}
 
@@ -157,10 +161,12 @@ def plan_rotation(rule, events, *, include_acoustic=True):
         adjacent = adjacent_sunday_users(local_day(event), sunday_users)
         # Reserve people who belong to the active base when alternatives exist
         # for vocals, without excluding those who merely have a second membership.
-        base_id = next(t for t in formation["team_ids"] if t != rule.worship_team_id)
-        base_users = set(TeamMember.objects.filter(team_id=base_id, is_active=True,
-            removed_at__isnull=True, user__is_active=True).exclude(
-                user_id__in=excluded[base_id]).values_list("user_id", flat=True))
+        base_id = next((t for t in formation["team_ids"] if t != rule.worship_team_id), None)
+        base_users = set()
+        if base_id is not None:
+            base_users = set(TeamMember.objects.filter(team_id=base_id, is_active=True,
+                removed_at__isnull=True, user__is_active=True).exclude(
+                    user_id__in=excluded[base_id]).values_list("user_id", flat=True))
         options, by_slot = {}, {}
         # In a tie for the same versatile musician, prioritize the base.
         for team_id in sorted(formation["team_ids"], key=lambda pk: pk == rule.worship_team_id):
@@ -226,7 +232,8 @@ def plan_rotation(rule, events, *, include_acoustic=True):
             item = {"event": event, "formation": formation, "rows": [], "summary": [], "missing": 0}
             if not formation.get("error"):
                 item["teams"] = [teams[pk] for pk in formation["team_ids"]]
-                day_items.append(item)
+                if item["teams"]:
+                    day_items.append(item)
             results.append(item)
         fresh_day(day_items, optional=False)
         # Only repeat if a mandatory slot remains unfilled. Recheck eligibility,

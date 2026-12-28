@@ -158,6 +158,8 @@ def event_reuse(request, pk, mode):
             targets = targets.select_for_update(of=("self",))
         target = get_object_or_404(targets, pk=pk)
         teams = managed_participants(request.user, target)
+        if mode == "escala":
+            teams = teams.exclude(pk__in=target.guest_team_ids)
         if not teams.exists():
             raise Http404
         sources = source_events(request.user, target, mode, teams)

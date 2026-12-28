@@ -1,0 +1,38 @@
+{% url 'painel:event_guest_team' event.pk group.team.pk as guest_url %}
+{% if group.is_guest %}
+    <div class="guest-team">
+        <div class="guest-team-row">
+            <strong>Equipe convidada</strong>
+            {% if group.can_set_guest %}
+            <form method="post" action="{{ guest_url }}">
+                {% csrf_token %}<input type="hidden" name="montagem" value="{{ month_mode }}">
+                <button type="submit" name="action" value="unmark" class="guest-action">Desmarcar</button>
+            </form>
+            {% endif %}
+        </div>
+        {% if group.can_set_guest %}<small class="muted">Sem sugestões automáticas neste evento.</small>{% endif %}
+        {% if group.guest_slots %}
+        <details>
+            <summary>Revisar e remover escalações ({{ group.guest_slots|length }})</summary>
+            <p>Remover estas escalações de {{ event.title }} em {{ event.start_at|date:"d/m" }} às {{ event.start_at|time:"H:i" }}?</p>
+            <ul>
+                {% for slot in group.guest_slots %}
+                <li><strong>{{ slot.member.user.get_full_name|default:slot.member.user.username }}</strong> · {{ slot.function.name }} · {{ slot.get_status_display }}</li>
+                {% endfor %}
+            </ul>
+            {% if event.is_published %}<p>Os integrantes ativos serão avisados da remoção.</p>{% endif %}
+            <form method="post" action="{{ guest_url }}" class="guest-team-row">
+                {% csrf_token %}<input type="hidden" name="montagem" value="{{ month_mode }}">
+                <input type="hidden" name="token" value="{{ group.guest_token }}">
+                <button class="guest-action" type="button" onclick="const panel=this.closest('details');panel.open=false;panel.querySelector('summary').focus()">Manter nomes</button>
+                <button class="danger-button" type="submit" name="action" value="remove">Confirmar remoção</button>
+            </form>
+        </details>
+        {% endif %}
+    </div>
+{% elif group.can_set_guest %}
+    <form class="guest-mark" method="post" action="{{ guest_url }}">
+        {% csrf_token %}<input type="hidden" name="montagem" value="{{ month_mode }}">
+        <button type="submit" name="action" value="mark" class="guest-action" aria-label="Marcar {{ group.team.name }} como equipe convidada">Marcar equipe convidada</button>
+    </form>
+{% endif %}

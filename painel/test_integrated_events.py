@@ -318,3 +318,114 @@ class IntegratedEventTests(TestCase):
         response = self.client.post(reverse("painel:assignment_remove", args=[assignment.pk]), {"open_team": self.vocal.pk})
         self.assertRedirects(response, target, fetch_redirect_response=False)
         self.assertEqual(self.event.assignments.count(), 1)
+
+    def guest_url(self, team=None):
+        return reverse("painel:event_guest_team", args=[self.event.pk, (team or self.vocal).pk])
+
+    def guest_preview(self):
+        page = self.client.get(reverse("painel:event_detail", args=[self.event.pk]))
+        return next(group for group in page.context["groups"] if group["team"] == self.vocal)
+
+    def test_guest_team_changes_require_own_leadership_and_a_future_event(self):
+        from django.test import Client
+        url = self.guest_url()
+        for user in (self.outsider, self.singer, self.base_leader):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post(url, {"action": "mark"}).status_code, 404)
+        self.client.force_login(self.admin)
+        for team in (self.other_team, self.base_y):
+            self.assertEqual(self.client.post(self.guest_url(team), {"action":"mark"}).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {"action":"invalid"}).status_code, 400)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+        self.assertEqual(client.post(url, {"action": "mark"}).status_code, 403)
+        Event.objects.filter(pk=self.event.pk).update(status="CANCELLED")
+        self.assertEqual(self.client.post(url, {"action": "mark"}).status_code, 404)
+        Event.objects.filter(pk=self.event.pk).update(status="SCHEDULED", start_at=timezone.now()-timedelta(hours=1))
+        self.assertEqual(self.client.post(url, {"action": "mark"}).status_code, 404)
+        self.assertFalse(self.event.guest_teams.exists())
+
+    def test_guest_marker_keeps_assignments_until_explicit_confirmation(self):
+        from escalas.models import SubstitutionRequest
+        from painel.models import AuditEntry
+        singer = self.add_assignment()
+        singer.status = "CONFIRMED"
+        singer.save()
+        base = self.add_assignment(self.base_member, self.fn2)
+        declined = self.add_assignment(self.singer_member, self.fn2)
+        declined.status = "DECLINED"
+        declined.save()
+        self.publish()
+        swap = SubstitutionRequest.objects.create(assignment=singer, event=self.event, team=self.vocal,
+                                                 requester=self.singer, function=self.fn)
+        self.client.force_login(self.vocal_leader)
+        url = self.guest_url()
+        detail = reverse("painel:event_detail", args=[self.event.pk])
+        for _ in range(2):
+            response = self.client.post(url, {"action":"mark", "montagem":"revisar"})
+            self.assertEqual(response.url, f"{detail}?montagem=revisar#equipe-{self.vocal.pk}")
+        self.assertEqual(self.event.guest_teams.count(), 1)
+        self.assertEqual(self.event.assignments.count(), 3)
+        self.assertTrue(any(change["field"] == "guest_teams" for entry in
+                            AuditEntry.objects.filter(actor_id=self.vocal_leader.pk) for change in entry.changes))
+        self.assertEqual(self.guest_preview()["guest_slots"], [singer])
+        token = self.guest_preview()["guest_token"]
+        self.client.post(url, {"action":"remove"})
+        self.assertEqual(self.event.assignments.count(), 3)
+        self.client.force_login(self.admin)
+        self.client.post(url, {"action":"remove","token":token})
+        self.assertEqual(self.event.assignments.count(), 3)
+        self.client.force_login(self.vocal_leader)
+        for _ in range(2):
+            self.client.post(url, {"action":"remove", "token":token})
+        self.assertEqual(set(self.event.assignments.all()), {base, declined})
+        self.assertTrue(self.event.guest_teams.filter(pk=self.vocal.pk).exists())
+        swap.refresh_from_db()
+        self.assertEqual(swap.status, "CANCELLED")
+        self.assertEqual(list(EventUpdateNotice.objects.filter(kind="REMOVED").values_list(
+            "recipient_id", flat=True)), [self.singer.pk])
+        self.client.force_login(self.bassist)
+        page = self.client.get(detail)
+        self.assertContains(page, "Equipe convidada")
+        self.assertNotContains(page, "Confirmar remoção")
+        self.assertNotContains(page, "Desmarcar")
+
+    def test_guest_removal_requires_same_names_status_and_marker(self):
+        self.client.force_login(self.vocal_leader)
+        slot = self.add_assignment()
+        self.client.post(self.guest_url(), {"action":"mark"})
+        old = self.guest_preview()["guest_token"]
+        slot.status = "CONFIRMED"
+        slot.save()
+        self.client.post(self.guest_url(), {"action":"remove","token":old})
+        slot.refresh_from_db()
+        old = self.guest_preview()["guest_token"]
+        self.client.post(self.guest_url(), {"action":"unmark"})
+        self.client.post(self.guest_url(), {"action":"mark"})
+        self.client.post(self.guest_url(), {"action":"remove","token":old})
+        slot.refresh_from_db()
+        old = self.guest_preview()["guest_token"]
+        extra = self.add_assignment(self.singer_member, self.fn2)
+        self.client.post(self.guest_url(), {"action":"remove","token":old})
+        self.assertSetEqual(set(self.event.assignments.all()), {slot, extra})
+        self.client.post(self.guest_url(), {"action":"remove","token":self.guest_preview()["guest_token"]})
+        self.assertFalse(self.event.assignments.exists())
+        self.assertFalse(EventUpdateNotice.objects.exists())
+
+    def test_guest_marker_follows_event_only_and_keeps_manual_additions_available(self):
+        self.client.force_login(self.admin)
+        self.client.post(self.guest_url(), {"action":"mark"})
+        self.client.post(self.guest_url(self.base), {"action":"mark"})
+        self.client.post(self.guest_url(self.base), {"action":"unmark"})
+        self.assertEqual(self.event.guest_team_ids, {self.vocal.pk})
+        self.assertEqual(self.post_assignment(self.vocal_leader, self.singer_member, self.fn).status_code, 302)
+        self.assertEqual(self.event.assignments.get().member, self.singer_member)
+        self.assertTrue(self.guest_preview()["is_guest"])
+
+    def test_detaching_guest_from_draft_clears_the_marker(self):
+        self.client.force_login(self.admin)
+        self.event.guest_teams.add(self.vocal)
+        response = self.client.post(reverse("painel:event_edit", args=[self.event.pk]), self.event_data([]))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.event.guest_teams.exists())

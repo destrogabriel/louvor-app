@@ -17,6 +17,8 @@ from escalas.models import Event, EventAssignment
 from escalas.publication import manageable_events_for, managed_participants
 from escalas.smart_roster import MAX_PER_FUNCTION, MAX_TOTAL, active_counts, plan_roster, roster_functions, standard_formation
 
+from .month_navigation import event_detail_url
+
 SALT = "louvor.smart-roster.v1"
 MAX_AGE = 30 * 60
 
@@ -61,11 +63,14 @@ def snapshot(event, team, user, quotas, plan):
 def smart_roster(request, pk, team_id):
     events = manageable_events_for(request.user).filter(
         status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
-    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church")
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("guest_teams")
     if request.method == "POST":
         events = events.select_for_update(of=("self",))
     event = get_object_or_404(events, pk=pk)
     team = get_object_or_404(managed_participants(request.user, event), pk=team_id)
+    if team.pk in event.guest_team_ids:
+        messages.info(request, "Equipe convidada neste evento. As sugestões estão pausadas.")
+        return redirect(event_detail_url(event, anchor=f"#equipe-{team.pk}"))
     plan = None
     token = None
     error = ""

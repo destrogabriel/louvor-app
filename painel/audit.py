@@ -32,7 +32,7 @@ TRACKED = {
 }
 RELATIONS = {
     "equipe.teammember": ("functions",),
-    "escalas.event": ("additional_teams",),
+    "escalas.event": ("additional_teams", "guest_teams"),
     "usuarios.teaminvitation": ("functions",),
     "usuarios.user": ("groups", "user_permissions"),
     "auth.group": ("permissions",),

@@ -266,3 +266,21 @@ class MonthlyRosterTests(TestCase):
         self.assertEqual(self.rows(preview), self.rows(self.preview(quotas=quotas)))
         self.assertEqual(self.apply(preview).status_code, 302)
         self.assertEqual(EventAssignment.objects.count(), 3)
+
+    def test_guest_marker_invalidates_open_team_batch_and_single_preview(self):
+        event = self.events[0]
+        batch = self.preview()
+        url = reverse("painel:smart_roster", args=[event.pk, self.team.pk])
+        single = self.client.post(url, {"action":"preview", f"role_{self.drums.pk}": 1})
+        self.assertTrue(single.context["token"])
+        event.guest_teams.add(self.team)
+        self.assertTrue(self.apply(batch).context["error"])
+        self.assertEqual(self.client.post(url, {"action":"apply", "token":single.context["token"]}).status_code, 302)
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertNotContains(self.client.get(reverse("painel:event_detail", args=[event.pk])), url)
+        page = self.client.get(self.url())
+        self.assertSetEqual(set(page.context["form"].fields["events"].queryset), set(self.events[1:]))
+        self.assertTrue(self.preview([event]).context["form"].errors)
+        self.assertEqual(self.apply(self.preview(self.events[1:])).status_code, 302)
+        self.assertFalse(event.assignments.exists())
+        self.assertEqual(EventAssignment.objects.count(), 2)

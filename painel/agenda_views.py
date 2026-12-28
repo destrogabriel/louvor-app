@@ -22,8 +22,9 @@ from escalas.publication import (
     own_future_assignments, valid_assignments, agenda_events_for, readable_events_for,
 )
 from notificacoes.models import EventUpdateNotice
-from notificacoes.services import notify_assigned, notify_removal
+from notificacoes.services import notify_assigned
 
+from .guest_teams import guest_controls, remove_slot
 from .calendar_views import managed_drafts, next_month
 from .event_reuse import can_reuse
 from .month_navigation import event_detail_url, month_mode, month_url
@@ -107,7 +108,7 @@ def agenda_list(request):
     # for card statistics. Only fetch the data needed by the current page.
     page = Paginator(scoped_events, 20).get_page(request.GET.get("page"))
     events = (
-        page.object_list.select_related("team").prefetch_related("additional_teams")
+        page.object_list.select_related("team").prefetch_related("additional_teams", "guest_teams")
         .annotate(
             total_assignments=Count("assignments"),
             confirmed_count=Count(
@@ -164,6 +165,10 @@ def event_form(request, pk=None):
             "title", "event_type", "start_at", "end_at", "rehearsal_start_at", "is_communion", "location", "notes", "additional_teams",
         }
         event = form.save()
+        if editing and "additional_teams" in changed:
+            detached = event.guest_team_ids - {t.pk for t in event.participating_teams}
+            if detached:
+                event.guest_teams.remove(*detached)
         if editing and changed:
             notify_assigned(
                 event, EventUpdateNotice.Kind.EVENT,
@@ -190,7 +195,7 @@ def event_detail(request, pk):
     if request.method == "POST":
         events = visible_events_for(request.user).select_related("team").select_for_update(of=("self",))
     else:
-        events = readable_events_for(request.user).select_related("team__church").prefetch_related("additional_teams")
+        events = readable_events_for(request.user).select_related("team__church").prefetch_related("additional_teams", "guest_teams")
     event = get_object_or_404(events, pk=pk)
     # The GET queryset already authorizes reading the event. This does not
     # grant any management rights; draft and foreign-church checks stay above.
@@ -273,6 +278,7 @@ def event_detail(request, pk):
         "assignments": by_team.get(team.pk, []),
         "can_manage": team.pk in managed_ids,
     } for team in event.participating_teams if management_view or team.is_active]
+    guest_controls(request.user, event, groups, assignments)
     # The assignment form belongs to the selected team card. Keep support for
     # older unscoped URLs and invalid legacy POSTs without rendering two forms.
     form_group_id = None
@@ -298,7 +304,8 @@ def event_detail(request, pk):
         "can_manage": can_manage,
         "can_edit_regular": bool(event.regular_key and can_manage_assignments),
         "can_manage_assignments": can_manage_assignments,
-        "can_reuse_programming": can_reuse(event, can_manage_assignments),
+        "has_guest": any(g["is_guest"] for g in groups),
+        "can_reuse_programming": can_reuse(event, any(g["can_manage"] and not g["is_guest"] for g in groups)),
         "can_suggest_roster": can_manage_assignments and event.start_at > timezone.now() and (not event.is_published or bool(event.regular_key)),
         "management_view": management_view,
         "roster_count": len(assignments),
@@ -325,9 +332,7 @@ def assignment_remove(request, pk):
         )).select_related("member__user", "member__team", "function").select_for_update(of=("self",)), pk=pk,
     )
     team_id = assignment.member.team_id
-    notify_removal(event, assignment)
-    close_pending_for_assignment(assignment)
-    assignment.delete()
+    remove_slot(event, assignment)
 
     mode = month_mode(request)
     # Preserve the open form only when the originating team was selected;

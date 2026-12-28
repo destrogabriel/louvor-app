@@ -52,6 +52,7 @@
                 <span class="louvor-preview-heading">
                     <strong>{{ item.event.title }}</strong>
                     {% if item.event.is_communion %}<span class="louvor-preview-communion">Santa Ceia do Senhor</span>{% endif %}
+                    {% if item.formation.guests %}<span class="muted">{{ item.event.team_names }}</span>{% endif %}
                     <span class="louvor-preview-meta">
                         {% if item.formation.error %}<span class="louvor-reuse-status is-skipped">Revisão manual</span>
                         {% else %}

@@ -3,11 +3,11 @@
 
     <section id="escala" class="louvor-event-section" aria-labelledby="escala-titulo">
         <h2 id="escala-titulo">Escala do culto</h2>
-        {% if roster_count %}
+        {% if roster_count or has_guest %}
             <div class="louvor-event-roster">
                 {% for group in groups %}
                     <details class="louvor-event-group" open>
-                        <summary><span>{{ group.team.name }}</span><span class="louvor-event-group-count">{{ group.assignments|length }} <span class="louvor-event-count-label">funções</span></span></summary>
+                        <summary><span>{{ group.team.name }}</span><span class="louvor-event-group-count">{% if group.is_guest %}Equipe convidada{% else %}{{ group.assignments|length }} <span class="louvor-event-count-label">funções</span>{% endif %}</span></summary>
                         <ul class="louvor-event-rows">
                             {% for assignment in group.assignments %}
                                 <li class="louvor-event-person">
@@ -18,7 +18,7 @@
                                     {% endif %}
                                 </li>
                             {% empty %}
-                                <li class="louvor-event-empty">Escala em preparação.</li>
+                                {% if not group.is_guest %}<li class="louvor-event-empty">Escala em preparação.</li>{% endif %}
                             {% endfor %}
                         </ul>
                     </details>

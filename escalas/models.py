@@ -37,6 +37,17 @@ class Event(models.Model):
         verbose_name="Equipes adicionais",
     )
 
+    # An invitation replaces the automatic roster only for this service.
+    # Keep the participating teams intact for permissions, history and manual edits.
+    guest_teams = models.ManyToManyField(
+        Team, blank=True, editable=False, related_name="guest_events",
+        verbose_name="Equipes convidadas",
+    )
+
+    @property
+    def guest_team_ids(self):
+        return {team.pk for team in self.guest_teams.all()} if self.pk else set()
+
     @property
     def participating_teams(self):
         # Historical teams are retained, even if they are now inactive.
@@ -47,7 +58,9 @@ class Event(models.Model):
 
     @property
     def team_names(self):
-        return " / ".join(team.name for team in self.participating_teams)
+        guests = self.guest_team_ids
+        return " / ".join(f"{t.name} (convidada)" if t.pk in guests else t.name
+                          for t in self.participating_teams)
 
     def includes_team(self, team_id):
         return team_id == self.team_id or (

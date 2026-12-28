@@ -227,3 +227,13 @@ class EventReuseTests(TestCase):
         Event.objects.filter(pk=self.target.pk).update(is_published=True)
         self.assertEqual(self.apply().status_code, 404)
         self.assertFalse(self.target.assignments.exists())
+
+    def test_copying_roster_skips_guests_without_blocking_repertoire(self):
+        self.target.guest_teams.add(self.base)
+        self.client.force_login(self.leader)
+        self.assertEqual(self.apply().status_code, 404)
+        self.assertEqual(self.apply("repertorio").status_code, 200)
+        self.assertTrue(self.target.repertoire_items.filter(song=self.song1).exists())
+        self.client.force_login(self.admin)
+        self.assertEqual(self.apply().status_code, 200)
+        self.assertEqual(self.target.assignments.get().member, self.vocal_link)

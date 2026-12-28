@@ -144,7 +144,7 @@ def empty_month_drafts(user, church, month, following):
         is_published=False, status=Event.Status.SCHEDULED,
         start_at__gt=timezone.now(), start_at__gte=start, start_at__lt=end,
         location="", notes="",
-    ).exclude(regular_key="").exclude(
+    ).exclude(regular_key="").exclude(guest_teams__isnull=False).exclude(
         pk__in=EventAssignment.objects.values("event_id"),
     ).exclude(pk__in=EventSong.objects.values("event_id")).exclude(
         pk__in=EventUpdateNotice.objects.values("event_id"),
@@ -279,7 +279,7 @@ def regular_program(request):
     managed_events = manageable_events_for(request.user).filter(
         team__church=church, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
         start_at__gte=month_start, start_at__lt=month_end,
-    ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
+    ).select_related("team").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
     existing_ids = {r["existing"].pk for r in rows if r["existing"]}
     managed_by_id = {e.pk: e for e in managed_events}
     cards = []
@@ -295,7 +295,10 @@ def regular_program(request):
         filled_by_event[event_id].add((team_id, function_id))
 
     def required_progress(card, team_ids, event=None):
-        required = {(team_id, fn.pk) for team_id in managed.intersection(team_ids)
+        local = managed.intersection(team_ids)
+        if event:
+            local.difference_update(event.guest_team_ids)
+        required = {(team_id, fn.pk) for team_id in local
                     for fn, optional in roles_for(rule, team_id, False) if not optional}
         if required:
             filled = len(required & filled_by_event[event.pk]) if event else 0
@@ -409,7 +412,7 @@ def cleanable_events(church):
     # Never infer which existing events are tests. Only selected legacy drafts
     # without evidence of publication, response or substitution can be removed.
     return Event.objects.filter(team__church=church, is_published=False, regular_key="",
-        status=Event.Status.SCHEDULED).exclude(pk__in=EventUpdateNotice.objects.values("event_id")).exclude(
+        status=Event.Status.SCHEDULED).exclude(guest_teams__isnull=False).exclude(pk__in=EventUpdateNotice.objects.values("event_id")).exclude(
         pk__in=EventAssignment.objects.exclude(status=EventAssignment.Status.PENDING).values("event_id")).exclude(
         pk__in=EventAssignment.objects.filter(notice_read__isnull=False).values("event_id")).exclude(
         pk__in=SubstitutionRequest.objects.values("event_id")).order_by("start_at", "pk")

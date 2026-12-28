@@ -1128,3 +1128,71 @@ class RotationRosterTests(TestCase):
         event.refresh_from_db()
         self.assertTrue(event.is_published)
         self.assertSetEqual(set(event.assignments.values_list("pk", flat=True)), base_ids)
+
+    def test_guest_team_never_refills_on_repeat_and_does_not_change_the_next_service(self):
+        from escalas.smart_roster import plan_roster
+
+        self.evening.regular_key = f"{self.sunday}:evening"
+        self.evening.save()
+        self.evening.additional_teams.add(self.base_x)
+        self.next_sunday.additional_teams.add(self.base_y)
+        self.next_sunday.regular_key = f"{self.sunday+timedelta(days=7)}:evening"
+        self.next_sunday.save()
+        url = self.url()+"&regular=1&auto=1"
+        previous = self.client.get(url).context["token"]
+        guest_url = reverse("painel:event_guest_team", args=[self.evening.pk, self.worship.pk])
+        self.assertEqual(self.client.post(guest_url, {"action":"mark"}).status_code, 302)
+        self.client.post(url, {"action": "apply", "token": previous})
+        self.assertFalse(EventAssignment.objects.exists())
+        month = self.client.get(self.program_url())
+        cards = {c["event"].pk: c for c in month.context["saved_cards"]}
+        self.assertIn("Louvor (convidada)", cards[self.evening.pk]["team_names"])
+        self.assertEqual(cards[self.evening.pk]["total"], 4)
+        self.assertEqual(cards[self.next_sunday.pk]["total"], 8)
+        self.assertNotIn(self.evening, month.context["empty_drafts"])
+        preview = self.client.get(url)
+        plan = preview.context["result"]
+        self.assertEqual(plan["missing"], 0)
+        self.assertEqual(plan["additions"], 12)
+        self.assertEqual(self.client.post(url, {"action":"apply", "token":preview.context["token"]}).status_code, 302)
+        self.assertEqual(self.evening.assignments.count(), 4)
+        self.assertFalse(self.evening.assignments.exclude(member__team=self.base_x).exists())
+        self.assertEqual(self.next_sunday.assignments.filter(member__team=self.worship).count(), 4)
+        self.assertEqual(self.client.get(url).context["result"]["additions"], 0)
+        single = plan_roster(self.evening, self.worship, [self.rule.tenor], {self.rule.tenor.pk: 1})
+        self.assertEqual(single, {"rows": [], "missing": 0, "summary": []})
+        self.assertFalse(self.client.get(self.program_url()).context["can_suggest"])
+        self.client.post(guest_url, {"action":"unmark"})
+        self.assertEqual(self.client.get(url).context["result"]["additions"], 4)
+        self.assertEqual(self.evening.assignments.count(), 4)
+
+    def test_base_guest_and_both_guests_do_not_produce_instrument_vacancies(self):
+        self.evening.additional_teams.add(self.base_x)
+        self.evening.regular_key = f"{self.sunday}:evening"
+        self.evening.save()
+        self.evening.guest_teams.add(self.base_x)
+        url = self.url()+"&regular=1&auto=1"
+        result = self.client.get(url).context["result"]
+        self.assertEqual(result["missing"], 0)
+        self.assertEqual(result["additions"], 4)
+        self.assertTrue(all(row["team"] == self.worship for row in result["events"][0]["summary"]))
+        self.evening.guest_teams.add(self.worship)
+        self.assertFalse(self.client.get(url).context["has_events"])
+        self.assertFalse(self.client.get(self.program_url()).context["can_suggest"])
+        result = plan_rotation(self.rule, [self.evening])
+        self.assertEqual((result["additions"], result["missing"], result["changes"]), (0, 0, 0))
+        self.assertEqual(result["events"][0]["summary"], [])
+        self.assertEqual(set(self.evening.participating_teams), {self.worship, self.base_x})
+
+    def test_first_ebd_with_guest_base_cannot_add_worship_or_another_base(self):
+        Event.objects.filter(team__church=self.church).delete()
+        page = self.client.get(self.program_url())
+        row = next(r for r in page.context["rows"] if r["communion"] and r["key"].endswith(":ebd"))
+        self.client.post(self.program_url(), {"action": "edit_slot", "slot": row["key"], "token": page.context["token"]})
+        event = Event.objects.get(regular_key=row["key"])
+        event.guest_teams.add(event.team)
+        month = self.client.get(self.program_url())
+        self.assertFalse(month.context["can_suggest"])
+        self.assertNotIn("total", month.context["saved_cards"][0])
+        self.assertEqual(plan_rotation(self.rule, [event])["additions"], 0)
+        self.assertFalse(event.additional_teams.exists())

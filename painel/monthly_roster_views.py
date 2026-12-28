@@ -74,10 +74,10 @@ class MonthlyRosterForm(RosterRequestForm):
 def month_events(teams, month):
     next_month = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
     start, end = [timezone.make_aware(datetime.combine(day, time.min)) for day in (month, next_month)]
-    return events_for_teams(teams).filter(
+    return events_for_teams(teams).exclude(guest_teams__in=teams).filter(
         start_at__gte=start, start_at__lt=end, start_at__gt=timezone.now(),
         status=Event.Status.SCHEDULED,
-    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").order_by("start_at", "pk")
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("guest_teams").order_by("start_at", "pk")
 
 
 def month_snapshot(team, month, user, quotas, result):

@@ -74,6 +74,8 @@ def active_counts(event, team):
 
 
 def eligible_members(event, team, *, excluded=None):
+    if team.pk in event.guest_team_ids:
+        return TeamMember.objects.none()
     if event.is_first_sunday_ebd:
         rotation = getattr(team.church, "weekly_rotation", None)
         if rotation and team.pk == rotation.worship_team_id:
@@ -98,6 +100,8 @@ def plan_roster(event, team, functions, quotas, *, projected=(), excluded=None, 
     (including future drafts before that date, excluding cancelled/declined).
     Projected earlier batch events are treated as commitments without writes.
     """
+    if team.pk in event.guest_team_ids:
+        return {"rows": [], "summary": [], "missing": 0}
     functions = {function.pk: function for function in functions if function.pk in quotas}
     counts = active_counts(event, team)
     # Earlier batch suggestions are not in the database yet. Treat them as

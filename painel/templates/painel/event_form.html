@@ -29,7 +29,7 @@
 
             <div class="form-actions">
                 <a class="secondary-button"
-                   href="{% if month_return_url %}{{ month_return_url }}{% else %}{% url 'painel:calendar_view' %}?modo=gerenciar{% endif %}">
+                   href="{% if month_return_url %}{{ month_return_url }}{% else %}{% url 'painel:calendar_view' %}{% endif %}">
                     Cancelar edição
                 </a>
 
@@ -62,7 +62,7 @@
                 {% endif %}
 
                 <div class="member-actions">
-                    <a class="secondary-button" href="{{ event_remove_url }}">
+                    <a class="secondary-button" href="{{ event_remove_url }}{% if month_mode %}?montagem={{ month_mode }}{% endif %}">
                         {% if form.instance.is_published %}
                             Cancelar evento
                         {% else %}

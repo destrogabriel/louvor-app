@@ -76,14 +76,14 @@ class MemberExperienceTests(TestCase):
         self.assertEqual({e.pk for e in response.context["selected_events"]}, {self.event.pk, self.own_event.pk})
         self.assertFalse(self.client.get(self.url("agenda_list")).context["events"].exists())
         response = self.client.get(self.url("calendar_view"), dict(self.query, modo="gerenciar"))
-        self.assertFalse(response.context["management"])
+        self.assertNotContains(response, "agenda-drafts")
         self.assertEqual({e.pk for e in response.context["selected_events"]}, {self.event.pk, self.own_event.pk})
 
-    def test_calendar_management_still_team_scoped(self):
+    def test_calendar_shows_all_published_church_events_to_leader(self):
         self.client.force_login(self.leader)
         response = self.client.get(self.url("calendar_view"), dict(self.query, modo="gerenciar"))
-        self.assertTrue(response.context["management"])
-        self.assertEqual([e.pk for e in response.context["selected_events"]], [self.own_event.pk])
+        self.assertNotContains(response, "agenda-drafts")
+        self.assertSetEqual(set(response.context["selected_events"]), {self.own_event, self.event})
 
     def test_other_team_published_event_details_and_repertoire_are_read_only(self):
         self.client.force_login(self.member)
@@ -298,61 +298,108 @@ class MemberExperienceTests(TestCase):
             response = self.client.get(self.url(view, self.own_event.pk))
             self.assertContains(response, 'class="louvor-hub-more-menu"', count=1)
 
-    def test_calendar_filters_show_only_authorized_drafts(self):
-        own_draft = Event.objects.create(team=self.team, title="Rascunho autorizado", event_type=Event.EventType.SERVICE,
-            start_at=self.own_event.start_at, end_at=self.own_event.end_at)
-        url = self.url("calendar_view")
+    def test_agenda_has_three_tabs_and_only_managers_with_drafts_get_a_shortcut(self):
+        self.draft.additional_teams.add(self.team)
+        calendar = self.url("calendar_view")
+        agenda = self.url("agenda_list")
+        for actor in (self.member, self.leader, self.admin):
+            self.client.force_login(actor)
+            for url, query, label in ((calendar, self.query, "Calendário"), (agenda, {}, "Meus compromissos"),
+                                      (agenda, {"modo": "historico"}, "Histórico")):
+                page = self.client.get(url, query)
+                self.assertContains(page, f'aria-current="page">{label}')
+                self.assertNotContains(page, "Filtrar eventos")
+                self.assertNotContains(page, "Todos os eventos")
+                self.assertNotContains(page, "Escalas da minha equipe")
+                self.assertNotContains(page, self.draft.title)
+                if actor == self.member:
+                    self.assertNotContains(page, "modo=rascunhos")
+                else:
+                    self.assertContains(page, "Rascunhos (1)", count=1)
         self.client.force_login(self.leader)
-        page = self.client.get(url, self.query)
-        self.assertSetEqual(set(page.context["selected_events"]), {self.event, self.own_event, own_draft})
-        self.assertContains(page, "Todos os eventos")
-        self.assertContains(page, "Escalas da minha equipe")
-        self.assertNotContains(page, "Gerenciar eventos")
-        self.assertContains(page, 'aria-current="page">Calendário')
-        managed = self.client.get(url, dict(self.query, modo="gerenciar"))
-        self.assertSetEqual(set(managed.context["selected_events"]), {self.own_event, own_draft})
-        drafts = self.client.get(url, dict(self.query, modo="rascunhos"))
-        self.assertEqual(drafts.context["selected_events"], [own_draft])
-        self.assertContains(drafts, "modo=rascunhos")
-        self.assertContains(drafts, 'aria-current="page">Calendário')
-        self.client.force_login(self.member)
-        for mode in ("gerenciar", "rascunhos"):
-            page = self.client.get(url, dict(self.query, modo=mode))
-            self.assertSetEqual(set(page.context["selected_events"]), {self.event, self.own_event})
-            self.assertNotContains(page, "Filtrar eventos")
-            self.assertNotContains(page, own_draft.title)
-
-    def test_calendar_team_scale_requires_a_real_assignment_and_filters_the_grid(self):
-        self.client.force_login(self.leader)
-        url = self.url("calendar_view")
-        query = dict(self.query, modo="escalas")
-        # Just including the base as an additional team does not create its scale.
-        self.event.additional_teams.add(self.team)
-        self.assertFalse(self.client.get(url, query).context["selected_events"])
-        fn = MinistryFunction.objects.create(name="Baixo teste", category="INSTRUMENT")
-        self.link.functions.add(fn)
-        assignment = EventAssignment.objects.create(event=self.event, member=self.link, function=fn)
-        page = self.client.get(url, query)
-        self.assertEqual(page.context["selected_events"], [self.event])
-        self.assertNotContains(page, self.own_event.title)
+        page = self.client.get(calendar, self.query)
+        self.assertSetEqual(set(page.context["selected_events"]), {self.event, self.own_event})
         day = next(d for week in page.context["weeks"] for d in week if d and d["selected"])
-        self.assertEqual(day["count"], 1)
-        self.assertEqual(day["kinds"], ["service"])
-        assignment.status = "DECLINED"
-        assignment.save()
-        self.assertEqual(self.client.get(url, query).context["selected_events"], [])
-        self.assertIn(self.own_event, self.client.get(url, self.query).context["selected_events"])
+        self.assertEqual(day["count"], 2)
+        self.assertContains(page, f'modo=rascunhos&amp;mes={self.day:%Y-%m}&amp;dia={self.day}')
+        self.draft.is_published = True
+        self.draft.save(update_fields=["is_published"])
+        page = self.client.get(calendar, self.query)
+        self.assertNotContains(page, "agenda-drafts")
+        self.assertIn(self.draft, page.context["selected_events"])
 
-    def test_scale_picker_restricts_team_ids_and_retains_selection(self):
+    def test_draft_list_is_limited_to_managed_teams_even_for_direct_links(self):
+        own = Event.objects.create(team=self.team, title="Meu rascunho", event_type="SERVICE",
+            start_at=self.own_event.start_at, end_at=self.own_event.end_at)
         self.client.force_login(self.leader)
         url = self.url("calendar_view")
-        query = dict(self.query, modo="escalas", equipe=self.vocal.pk)
-        self.assertContains(self.client.get(url, query), "Equipe indisponível")
-        TeamMember.objects.create(user=self.leader, team=self.vocal, access_level="LEADER")
-        page = self.client.get(url, query)
-        self.assertEqual(page.context["selected_events"], [self.event])
-        self.assertContains(page, f'modo=escalas&amp;equipe={self.vocal.pk}')
-        self.assertEqual(self.client.get(url, dict(query, equipe=self.team.pk)).context["selected_events"], [])
-        self.assertEqual(self.client.get(url, dict(query, equipe=self.other_team.pk)).context["selected_events"], [])
-        self.client.force_login(self.member)
-        self.assertNotContains(self.client.get(url, query), "Filtrar eventos")
+        query = dict(self.query, modo="rascunhos", equipe=self.vocal.pk)
+        drafts = self.client.get(url, query)
+        self.assertEqual(list(drafts.context["page_obj"]), [own])
+        self.assertNotContains(drafts, self.draft.title)
+        self.assertNotContains(drafts, self.own_event.title)
+        self.assertContains(drafts, f'{url}?mes={self.day:%Y-%m}&amp;dia={self.day}')
+        self.assertContains(drafts, f'{self.url("event_detail", own.pk)}?montagem=rascunhos')
+        self.assertEqual(self.client.get(self.url("event_detail", self.draft.pk), {"montagem":"rascunhos"}).status_code, 404)
+        for actor in (self.member, self.inactive, self.unlinked):
+            self.client.force_login(actor)
+            response = self.client.get(url, query)
+            self.assertTemplateUsed(response, "painel/calendar.html")
+            self.assertNotContains(response, own.title)
+            self.assertNotContains(response, "Rascunhos")
+            self.assertEqual(self.client.get(self.url("event_detail", own.pk), {"montagem":"rascunhos"}).status_code, 404)
+
+    def test_old_team_filter_cannot_hide_published_events_or_show_drafts(self):
+        self.client.force_login(self.leader)
+        self.draft.additional_teams.add(self.team)
+        for team in (self.team, self.vocal, self.other_team):
+            page = self.client.get(self.url("calendar_view"), dict(self.query, modo="escalas", equipe=team.pk))
+            self.assertSetEqual(set(page.context["selected_events"]), {self.own_event, self.event})
+            self.assertNotContains(page, 'name="equipe"')
+            self.assertNotContains(page, "modo=escalas")
+            self.assertNotContains(page, self.draft.title)
+
+    def test_drafts_paginate_across_months_with_old_drafts_last(self):
+        self.client.force_login(self.leader)
+        url = self.url("calendar_view")
+        base = self.own_event.start_at
+        starts = [base + timedelta(days=3*i) for i in range(21)] + [base - timedelta(days=50)]
+        drafts = [Event.objects.create(team=self.team, title=f"Escala {i}", event_type="SERVICE",
+                  start_at=start, end_at=start+timedelta(hours=1)) for i, start in enumerate(starts)]
+        page = self.client.get(url, {"modo": "rascunhos"})
+        self.assertEqual(list(page.context["page_obj"]), drafts[:20])
+        self.assertContains(page, "modo=rascunhos&amp;page=2")
+        page = self.client.get(url, {"modo": "rascunhos", "page": 2})
+        self.assertEqual(list(page.context["page_obj"]), drafts[20:])
+        self.assertContains(page, "Encerrado")
+
+    def test_manager_can_resume_draft_publish_and_return_to_empty_list(self):
+        self.client.force_login(self.leader)
+        draft = Event.objects.create(team=self.team, title="Culto em preparo", event_type="SERVICE",
+                                     start_at=self.own_event.start_at, end_at=self.own_event.end_at)
+        mode = {"montagem":"rascunhos"}
+        detail = self.client.get(self.url("event_detail", draft.pk), mode)
+        self.assertContains(detail, "Voltar aos rascunhos")
+        self.assertContains(detail, "Gerar sugestão")
+        self.assertContains(detail, f'{self.url("event_edit", draft.pk)}?montagem=rascunhos')
+        self.assertContains(self.client.get(self.url("event_edit", draft.pk), mode), "modo=rascunhos")
+        result = self.client.post(self.url("event_publish", draft.pk), mode, follow=True)
+        self.assertContains(result, "Voltar aos rascunhos")
+        self.assertContains(self.client.get(self.url("calendar_view"), {"modo":"rascunhos"}), "Nenhum rascunho pendente.")
+        calendar = self.client.get(self.url("calendar_view"), self.query)
+        self.assertIn(draft, calendar.context["selected_events"])
+        self.assertNotContains(calendar, "agenda-drafts")
+
+    def test_removing_a_draft_from_the_list_returns_to_the_list(self):
+        self.client.force_login(self.leader)
+        draft = Event.objects.create(team=self.team, title="Culto provisório", event_type="SERVICE",
+                                     start_at=self.own_event.start_at, end_at=self.own_event.end_at)
+        url = self.url("event_remove", draft.pk)
+        mode = {"montagem": "rascunhos"}
+        confirm = self.client.get(url, mode)
+        self.assertContains(confirm, 'name="montagem" value="rascunhos"')
+        response = self.client.post(url, dict(mode, operation="delete"), follow=True)
+        self.assertRedirects(response, self.url("calendar_view") + "?modo=rascunhos")
+        self.assertContains(response, "Nenhum rascunho pendente.")
+        self.assertFalse(Event.objects.filter(pk=draft.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=self.draft.pk).exists())

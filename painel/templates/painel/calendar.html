@@ -6,10 +6,7 @@
 <main class="container">
     <p class="eyebrow">PROGRAMAÇÃO / AGENDA</p>
     <div class="page-header">
-        <div>
-            <h1>Agenda</h1>
-            <p class="muted">Selecione uma data para consultar os eventos.</p>
-        </div>
+        <h1>Agenda</h1>
         {% if can_create %}
             {% include "painel/agenda_actions.html" %}
         {% endif %}
@@ -18,49 +15,22 @@
     {% include "painel/active_team_notice.html" %}
     {% include "painel/agenda_mode.html" with calendar_mode=True %}
 
-    {% if can_create %}
-    <nav class="louvor-agenda-tabs louvor-calendar-filters" aria-label="Filtrar eventos">
-        <a href="?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}"{% if not calendar_filter %} class="is-current" aria-current="true"{% endif %}>Todos os eventos</a>
-        <a href="?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}&amp;modo=escalas"{% if calendar_filter == "escalas" %} class="is-current" aria-current="true"{% endif %}>Escalas da minha equipe</a>
-        <a href="?mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}&amp;modo=rascunhos"{% if calendar_filter == "rascunhos" %} class="is-current" aria-current="true"{% endif %}>Rascunhos</a>
-    </nav>
-    {% if calendar_filter == "escalas" %}
-        {% if calendar_teams|length > 1 or calendar_team_invalid %}
-        <form method="get" class="louvor-calendar-team">
-            <input type="hidden" name="mes" value="{{ month_key }}">
-            <input type="hidden" name="dia" value="{{ selected_day|date:'Y-m-d' }}">
-            <input type="hidden" name="modo" value="escalas">
-            <select name="equipe" aria-label="Equipe da escala" required>
-                <option value="" disabled{% if not calendar_team or calendar_team_invalid %} selected{% endif %}>Selecione uma equipe</option>
-                {% for team in calendar_teams %}
-                <option value="{{ team.pk }}"{% if calendar_team == team.pk|stringformat:"s" %} selected{% endif %}>{{ team.name }}{% if show_church %} · {{ team.church.name }}{% endif %}</option>
-                {% endfor %}
-            </select>
-            <button class="secondary-button" type="submit">Filtrar</button>
-        </form>
-        {% endif %}
-        {% if calendar_team_invalid %}<p role="alert">Equipe indisponível. Escolha uma equipe da lista.</p>{% endif %}
-    {% endif %}
-    {% endif %}
-    {% if calendar_filter == "escalas" and not calendar_team or calendar_team_invalid %}
-    <p class="muted" role="status">Escolha uma equipe para ver as escalas no calendário.</p>
-    {% else %}
     <section class="calendar-panel" aria-label="Calendário mensal">
         <div class="calendar-toolbar calendar-month">
             {% if previous_month %}
-                <a class="secondary-button" href="?mes={{ previous_month }}{% if calendar_query %}&amp;{{ calendar_query }}{% endif %}" aria-label="Mês anterior">&#8249;</a>
+                <a class="secondary-button" href="?mes={{ previous_month }}" aria-label="Mês anterior">&#8249;</a>
             {% else %}
                 <span class="calendar-nav-disabled" aria-hidden="true">&#8249;</span>
             {% endif %}
             <h2>{{ month_label }}</h2>
             {% if next_month %}
-                <a class="secondary-button" href="?mes={{ next_month }}{% if calendar_query %}&amp;{{ calendar_query }}{% endif %}" aria-label="Próximo mês">&#8250;</a>
+                <a class="secondary-button" href="?mes={{ next_month }}" aria-label="Próximo mês">&#8250;</a>
             {% else %}
                 <span class="calendar-nav-disabled" aria-hidden="true">&#8250;</span>
             {% endif %}
         </div>
         <div class="calendar-today">
-            <a class="secondary-button" href="{% url 'painel:calendar_view' %}{% if calendar_query %}?{{ calendar_query }}{% endif %}">Hoje</a>
+            <a class="secondary-button" href="{% url 'painel:calendar_view' %}">Hoje</a>
         </div>
 
         <div class="calendar-grid">
@@ -75,7 +45,7 @@
                 {% for day in week %}
                     {% if day %}
                         <a class="calendar-day{% if day.today %} is-today{% endif %}{% if day.selected %} is-selected{% endif %}"
-                           href="?mes={{ month_key }}&amp;dia={{ day.key }}{% if calendar_query %}&amp;{{ calendar_query }}{% endif %}"
+                           href="?mes={{ month_key }}&amp;dia={{ day.key }}"
                            {% if day.today %}aria-current="date"{% endif %}
                            aria-label="{{ day.date|date:'d/m/Y' }}, {{ day.count }} evento{{ day.count|pluralize }}{% if day.selected %}, selecionado{% endif %}">
                             <span class="calendar-number">{{ day.number }}</span>
@@ -111,7 +81,7 @@
                 <a class="calendar-event" href="{% url 'painel:event_detail' event.pk %}">
                     <span class="calendar-event-bar {{ event.calendar_kind }}" aria-hidden="true"></span>
                     <div class="calendar-event-info">
-                        <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}{% if not event.is_published %} · Rascunho{% endif %}</small>
+                        <small class="muted">{{ event.get_event_type_display }} · {{ event.get_status_display }}</small>
                         <h3>{{ event.title }}</h3>
                         {% if event.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
                         {% if event.rehearsal_start_at %}<p class="muted">Ensaio: {{ event.rehearsal_start_at|time:"H:i" }}</p>{% endif %}
@@ -123,11 +93,10 @@
                 </a>
             {% empty %}
                 <div class="team-card">
-                    <p class="muted">{% if calendar_filter == "escalas" %}Nenhuma escala da equipe nesta data.{% else %}Nenhum evento para esta data.{% endif %}</p>
+                    <p class="muted">Nenhum evento para esta data.</p>
                 </div>
             {% endfor %}
         </div>
     </section>
-    {% endif %}
 </main>
 {% endblock %}

@@ -3,15 +3,18 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Case, When
 from django.shortcuts import render
-from django.db.models import Q
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
-from escalas.models import Event, EventAssignment, WeeklyRotation
-from escalas.leader_bases import rotation_exclusions
-from escalas.publication import agenda_events_for, church_calendar_events_for, valid_assignments
+from escalas.models import Event
+from escalas.publication import agenda_events_for, church_calendar_events_for
+
+from .list_pagination import pagination_context
 
 
 MONTH_NAMES = (
@@ -66,22 +69,27 @@ def date_span(start_at, end_at, month, following, tz):
         yield first + timedelta(days=offset)
 
 
-def default_scale_team(user, managed_teams):
-    """Never mistake global management access for the user's own team."""
-    if len(managed_teams) == 1:
-        return str(managed_teams[0].pk)
-    own_ids = set(user.team_memberships.filter(
-        team_id__in=[t.pk for t in managed_teams], is_active=True, removed_at__isnull=True,
-    ).values_list("team_id", flat=True))
-    if len(own_ids) > 1:
-        for rule in WeeklyRotation.objects.filter(first_base_id__in=own_ids, second_base_id__in=own_ids):
-            for team_id, blocked in rotation_exclusions(rule, user_id=user.pk).items():
-                if user.pk in blocked:
-                    own_ids.discard(team_id)
-    return str(next(iter(own_ids))) if len(own_ids) == 1 else ""
+def managed_drafts(user):
+    return agenda_events_for(user, management=True).filter(is_published=False)
+
+
+def draft_list(request, selected):
+    # Keep old drafts accessible, but show the next services first.
+    now = timezone.now()
+    drafts = managed_drafts(request.user).order_by(
+        Case(When(end_at__gt=now, then="start_at")).asc(nulls_last=True),
+        "-start_at", "pk",
+    ).select_related("team__church").prefetch_related("additional_teams")
+    page = Paginator(drafts, 20).get_page(request.GET.get("page"))
+    return render(request, "painel/agenda_drafts.html", {
+        "selected_day": selected,
+        "now": now,
+        **pagination_context(request, page),
+    })
 
 
 @login_required
+@never_cache
 @require_safe
 def calendar_view(request):
     today = timezone.localdate()
@@ -101,38 +109,12 @@ def calendar_view(request):
     month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
-    managed_teams = teams_for(request.user, leaders_only=True).select_related("church").order_by(
-        "church__name", "name", "pk"
-    )
-    can_create = bool(managed_teams)
-    mode = request.GET.get("modo", "") if can_create else ""
-    if mode not in ("gerenciar", "rascunhos", "escalas"):
-        mode = ""
-    management = bool(mode)
-    published = church_calendar_events_for(request.user)
-    managed = agenda_events_for(request.user, management=True) if can_create else Event.objects.none()
-    team_key = ""
-    invalid_team = False
-    if mode == "escalas":
-        team_key = request.GET.get("equipe") or default_scale_team(request.user, managed_teams)
-        team_ids = [team.pk for team in managed_teams if str(team.pk) == team_key]
-        invalid_team = bool(team_key) and not team_ids
-        assignments = valid_assignments(EventAssignment.objects.filter(
-            member__team_id__in=team_ids, member__is_active=True,
-            member__removed_at__isnull=True, member__user__is_active=True,
-        ).exclude(status=EventAssignment.Status.DECLINED))
-        scoped_events = managed.filter(pk__in=assignments.order_by().values("event_id"))
-    elif mode == "gerenciar":
-        # Existing return links from the editor must still find empty services.
-        scoped_events = managed
-    elif mode == "rascunhos":
-        scoped_events = managed.filter(is_published=False)
-    else:
-        scoped_events = Event.objects.filter(
-            Q(pk__in=published.order_by().values("pk")) |
-            Q(pk__in=managed.filter(is_published=False).order_by().values("pk"))
-        )
-    events = scoped_events.filter(
+    can_create = teams_for(request.user, leaders_only=True).exists()
+    if can_create and request.GET.get("modo") == "rascunhos":
+        return draft_list(request, selected)
+
+    # Old team-filter links also open the published church calendar.
+    events = church_calendar_events_for(request.user).filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
     ).select_related("team").prefetch_related("additional_teams").order_by("start_at", "pk")
@@ -165,9 +147,6 @@ def calendar_view(request):
         weeks.append(cells)
 
     previous = (month - timedelta(days=1)).replace(day=1)
-    filters = f"modo={mode}" if mode else ""
-    if team_key and not invalid_team:
-        filters += f"&equipe={team_key}"
     return render(request, "painel/calendar.html", {
         "weeks": weeks,
         "month_label": f"{MONTH_NAMES[month.month]} de {month.year}",
@@ -177,11 +156,5 @@ def calendar_view(request):
         "selected_day": selected,
         "selected_events": by_day.get(selected, []),
         "can_create": can_create,
-        "management": management,
-        "calendar_filter": mode,
-        "calendar_query": filters,
-        "calendar_teams": managed_teams,
-        "calendar_team": team_key,
-        "calendar_team_invalid": invalid_team,
-        "show_church": len({team.church_id for team in managed_teams}) > 1,
+        "draft_count": managed_drafts(request.user).count() if can_create else 0,
     })

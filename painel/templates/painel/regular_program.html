@@ -3,7 +3,7 @@
 {% block title %}Montar escala do mês | Louvor APP{% endblock %}
 {% block content %}
 <main class="container louvor-event-hub louvor-reuse-page louvor-month-workspace louvor-month-unified">
-    <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>{% if reviewing %}Revisar escalas{% else %}Montar escala do mês{% endif %}</h1><p class="muted">{% if reviewing %}Abra cada rascunho para conferir e publicar quando estiver pronto.{% else %}Edite cada culto ou preencha as vagas com sugestões automáticas.{% endif %}</p></div><a class="secondary-button" href="{% if reviewing %}{% url 'painel:regular_program' %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% else %}{% url 'painel:calendar_view' %}?modo=gerenciar{% endif %}">{% if reviewing %}Voltar à montagem{% else %}Voltar à agenda{% endif %}</a></header>
+    <header class="louvor-hub-header"><div class="louvor-hub-title"><h1>{% if reviewing %}Revisar escalas{% else %}Montar escala do mês{% endif %}</h1><p class="muted">{% if reviewing %}Abra cada rascunho para conferir e publicar quando estiver pronto.{% else %}Edite cada culto ou preencha as vagas com sugestões automáticas.{% endif %}</p></div><a class="secondary-button" href="{% if reviewing %}{% url 'painel:regular_program' %}?church={{ rule.church_id }}&amp;month={{ month|date:'Y-m' }}{% else %}{% url 'painel:calendar_view' %}{% endif %}">{% if reviewing %}Voltar à montagem{% else %}Voltar à agenda{% endif %}</a></header>
     {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% if error %}<p role="alert" class="unavailability-warning">{{ error }}</p>{% endif %}
     {% if has_churches %}

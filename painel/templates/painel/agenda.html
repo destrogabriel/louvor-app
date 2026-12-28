@@ -9,13 +9,7 @@
     <p class="eyebrow">PROGRAMAÇÃO</p>
 
     <div class="page-header">
-        <div>
-            <h1>{% if management %}Gerenciar eventos{% else %}Agenda{% endif %}</h1>
-            <p class="muted">
-                {% if management %}Organize os cultos e ensaios.{% elif history %}Consulte suas escalas anteriores.{% else %}Acompanhe seus compromissos.{% endif %}
-            </p>
-        </div>
-
+        <h1>Agenda</h1>
         {% if can_create %}
             {% include "painel/agenda_actions.html" %}
         {% endif %}
@@ -99,7 +93,7 @@
         {% empty %}
 
             <p class="muted">
-                {% if management %}Nenhum evento futuro para gerenciar.{% elif history %}Nenhuma escala anterior encontrada.{% else %}Você não possui compromissos próximos.{% endif %}
+                {% if history %}Nenhuma escala anterior encontrada.{% else %}Você não possui compromissos próximos.{% endif %}
             </p>
 
         {% endfor %}

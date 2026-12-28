@@ -9,7 +9,6 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -25,7 +24,7 @@ from escalas.publication import (
 from notificacoes.models import EventUpdateNotice
 from notificacoes.services import notify_assigned, notify_removal
 
-from .calendar_views import next_month
+from .calendar_views import managed_drafts, next_month
 from .event_reuse import can_reuse
 from .month_navigation import event_detail_url, month_mode, month_url
 from .agenda_forms import AssignmentForm, EventForm
@@ -90,18 +89,18 @@ def personal_history(request, now):
 def agenda_list(request):
     can_create = teams_for(request.user, leaders_only=True).exists()
     if can_create and request.GET.get("modo") == "gerenciar":
-        return redirect(reverse("painel:calendar_view") + "?modo=gerenciar")
-    management = False
+        return redirect("painel:calendar_view")
+    draft_count = managed_drafts(request.user).count() if can_create else 0
     history = request.GET.get("modo") == "historico"
     now = timezone.now()
     if history:
         page, history_form = personal_history(request, now)
         return render(request, "painel/agenda.html", {
             "events": page.object_list, "can_create": can_create,
-            "management": False, "history": True, "history_form": history_form,
+            "management": False, "draft_count": draft_count, "history": True, "history_form": history_form,
             **pagination_context(request, page),
         })
-    scoped_events = agenda_events_for(request.user, management=management).filter(
+    scoped_events = agenda_events_for(request.user).filter(
         end_at__gt=now,
     ).order_by("start_at", "pk")
     # Count and paginate the authorized event queryset before adding joins
@@ -121,7 +120,8 @@ def agenda_list(request):
     return render(request, "painel/agenda.html", {
         "events": events,
         "can_create": can_create,
-        "management": management,
+        "management": False,
+        "draft_count": draft_count,
         **pagination_context(request, page),
     })
 
@@ -171,11 +171,13 @@ def event_form(request, pk=None):
             )
         return redirect(event_detail_url(event, month_mode(request)))
 
+    mode = month_mode(request) if event else ""
     return render(request, "painel/event_form.html", {
         "form": form,
         "page_title": "Editar evento" if event else "Novo evento",
         "shared_edit": shared_edit,
-        "month_return_url": month_url(event, month_mode(request)) if event and month_mode(request) else "",
+        "month_mode": mode,
+        "month_return_url": month_url(event, mode) if mode else "",
     })
 
 

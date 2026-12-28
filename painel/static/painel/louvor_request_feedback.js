@@ -14,7 +14,7 @@
             status.textContent = "";
             close.hidden = true;
         }
-        if (pending && pending.write && pending.control) {
+        if (pending && pending.control) {
             pending.control.classList.remove("louvor-request-pending");
             if (pending.previousBusy === null) pending.control.removeAttribute("aria-busy");
             else pending.control.setAttribute("aria-busy", pending.previousBusy);
@@ -25,13 +25,17 @@
         reset();
         pending = {control, write, key, previousBusy: control ? control.getAttribute("aria-busy") : null};
         if (overlay) {
-            showTimer = setTimeout(() => {
+            const show = () => {
                 // A modal drawer sits above all fixed elements on mobile.
                 const drawer = document.getElementById("louvor-mobile-menu");
                 if (drawer && drawer.open) drawer.close();
                 overlay.hidden = false;
                 status.textContent = write ? "Processando…" : "Carregando…";
-            }, 450);
+            };
+            // A write needs immediate reassurance. Fast page changes only
+            // mark the tapped control, without flashing a full-screen overlay.
+            if (write) show();
+            else showTimer = setTimeout(show, 180);
             // A stopped navigation or a lost connection must not trap the user.
             // Closing never sends a request or reports a successful write.
             slowTimer = setTimeout(() => {
@@ -41,7 +45,7 @@
                 close.hidden = false;
             }, 20000);
         }
-        if (write && control) {
+        if (control) {
             control.classList.add("louvor-request-pending");
             control.setAttribute("aria-busy", "true");
         }

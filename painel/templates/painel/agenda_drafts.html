@@ -1,0 +1,27 @@
+{% extends "painel/base.html" %}
+{% block title %}Rascunhos | Louvor APP{% endblock %}
+{% block content %}
+<main class="container">
+    <p class="eyebrow">AGENDA</p>
+    <div class="page-header">
+        <h1>Rascunhos ({{ page_obj.paginator.count }})</h1>
+        <a class="secondary-button" href="{% url 'painel:calendar_view' %}?mes={{ selected_day|date:'Y-m' }}&amp;dia={{ selected_day|date:'Y-m-d' }}">Voltar ao calendário</a>
+    </div>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
+    <section class="event-list" aria-label="Eventos ainda não publicados">
+        {% for event in page_obj %}
+            <a class="calendar-event" href="{% url 'painel:event_detail' event.pk %}?montagem=rascunhos">
+                <div class="calendar-event-info">
+                    <small class="muted">{{ event.start_at|date:"d/m/Y" }} · {{ event.start_at|time:"H:i" }}{% if event.end_at <= now %} · Encerrado{% endif %}</small>
+                    <h3>{{ event.title }}</h3>
+                    <p>{{ event.team_names }}{% if user.is_superuser %} · {{ event.team.church.name }}{% endif %}</p>
+                </div>
+                <span class="calendar-chevron" aria-hidden="true">›</span>
+            </a>
+        {% empty %}
+            <p class="muted">Nenhum rascunho pendente.</p>
+        {% endfor %}
+    </section>
+    {% include "painel/list_pagination.html" %}
+</main>
+{% endblock %}

@@ -31,6 +31,6 @@
         {% empty %}<div class="team-card"><h2>Nenhuma solicitação {% if pending_only %}em aberto{% else %}no histórico{% endif %}</h2></div>{% endfor %}
     </section>
     {% include "painel/list_pagination.html" %}
-    <div class="louvor-card-actions louvor-page-actions">{% if management %}<a class="secondary-button" href="{% url 'painel:calendar_view' %}?modo=gerenciar">Voltar à gestão de eventos</a>{% else %}<a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar para minhas escalas</a>{% endif %}</div>
+    <div class="louvor-card-actions louvor-page-actions">{% if management %}<a class="secondary-button" href="{% url 'painel:calendar_view' %}">Voltar ao calendário</a>{% else %}<a class="secondary-button" href="{% url 'painel:my_assignments' %}">Voltar para minhas escalas</a>{% endif %}</div>
 </main>
 {% endblock %}

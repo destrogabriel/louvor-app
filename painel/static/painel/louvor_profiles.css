@@ -841,13 +841,14 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
 .agenda-primary-actions .agenda-label-compact { display: none; }
 
 @media (max-width: 767px) {
+    .louvor-agenda-main-tabs a:nth-child(2) { flex-grow: 1.22; }
     .agenda-header-actions.agenda-primary-actions {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
         gap: 8px;
     }
-    .agenda-primary-actions > a {
+    .agenda-header-actions.agenda-primary-actions > a {
         box-sizing: border-box;
         width: 100%;
         min-width: 0;
@@ -856,16 +857,19 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
         text-align: center;
         justify-content: center;
         white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 8px 5px;
     }
-    .agenda-primary-actions > a:last-child { grid-column: 1 / -1; }
+    .agenda-primary-actions:not(.has-drafts) > a:last-child { grid-column: 1 / -1; }
     .agenda-primary-actions .agenda-label-full { display: none; }
     .agenda-primary-actions .agenda-label-compact { display: inline; }
 }
 
-/* Telas estreitas: nao comprimir os textos nem os alvos de toque. */
 @media (max-width: 359px) {
-    .agenda-header-actions.agenda-primary-actions {
-        grid-template-columns: minmax(0, 1fr);
+    .agenda-header-actions.agenda-primary-actions > a {
+        padding: 8px 4px;
+        font-size: .8rem;
+        overflow-wrap: anywhere;
     }
 }
 
@@ -874,19 +878,20 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
     .agenda-header-actions.agenda-primary-actions {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .agenda-primary-actions > a:last-child { grid-column: auto; }
+    .agenda-primary-actions:not(.has-drafts) > a:last-child { grid-column: auto; }
+    .agenda-header-actions.agenda-primary-actions.has-drafts {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }
 
-/* Personal history and calendar filters retain the existing agenda style. */
+/* Histórico e escolha da base do líder. */
 .louvor-history-filters {margin:0 0 12px;}
 .louvor-history-filters summary {cursor:pointer;font-weight:600;}
 .louvor-history-filters .management-form {margin:10px 0 0;padding:0;border:0;background:transparent;box-shadow:none;}
 .louvor-history-role {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;margin-top:7px;}
-.louvor-calendar-filters {margin:0 0 12px;}
-.louvor-calendar-team, .louvor-base-choice {display:flex;gap:8px;align-items:center;margin:0 0 12px;}
-.louvor-calendar-team select, .louvor-base-choice select {flex:1;min-width:0;min-height:44px;padding:8px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:1rem;}
-.louvor-calendar-team .secondary-button, .louvor-base-choice .action {width:auto;min-height:44px;}
-.louvor-calendar-filters a:nth-child(2) {flex-grow:1.35;}
+.louvor-base-choice {display:flex;gap:8px;align-items:center;margin:0 0 12px;}
+.louvor-base-choice select {flex:1;min-width:0;min-height:44px;padding:8px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:1rem;}
+.louvor-base-choice .action {width:auto;min-height:44px;}
 .louvor-members-page .louvor-rotation-card {margin-bottom:12px;}
 #invite-functions[hidden], #invite-empty[hidden] {display:none !important;}
 #invite-functions {min-width:0;margin:0 0 14px;padding:10px 14px;}

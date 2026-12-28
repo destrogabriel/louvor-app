@@ -454,13 +454,14 @@ class RotationRosterTests(TestCase):
         self.assertContains(changed, "A programação mudou")
         self.assertFalse(Event.objects.exclude(regular_key="").exists())
 
-    def test_agenda_exposes_only_three_primary_actions(self):
+    def test_agenda_exposes_creation_actions_and_pending_drafts(self):
         self.client.force_login(self.leader)
         for route in ("agenda_list", "calendar_view"):
             response = self.client.get(reverse(f"painel:{route}"))
             self.assertContains(response, "+ Novo evento")
             self.assertContains(response, "Montar escala do mês")
             self.assertContains(response, "Eventos recorrentes")
+            self.assertContains(response, "Rascunhos (4)")
             self.assertNotContains(response, "Gerar programação regular")
             self.assertNotContains(response, "Montar por rodízio")
 
@@ -1005,24 +1006,21 @@ class RotationRosterTests(TestCase):
         self.assertEqual(self.client.post(url, {"team":self.worship.pk, "email":"new@example.org"}).status_code, 302)
         self.assertFalse(TeamInvitation.objects.get(team=self.worship).functions.exists())
 
-    def test_team_calendar_starts_on_primary_base_then_allows_switch(self):
+    def test_calendar_does_not_filter_by_leaders_automatic_base(self):
         first, second = self.make_dual_leader()
         self.ebd.additional_teams.add(self.base_x)
-        self.next_sunday.additional_teams.add(self.base_y)
-        EventAssignment.objects.create(event=self.ebd, member=self.x_members["bass"], function=self.roles["bass"])
-        EventAssignment.objects.create(event=self.next_sunday, member=self.y_members["bass"], function=self.roles["bass"])
+        self.evening.additional_teams.add(self.base_y)
+        Event.objects.filter(pk__in=[self.ebd.pk, self.evening.pk]).update(is_published=True)
+        self.next_sunday.additional_teams.add(self.base_x, self.base_y)
         url = reverse("painel:calendar_view")
-        query = {"modo":"escalas", "mes":self.month.strftime("%Y-%m"), "dia":self.sunday.isoformat()}
-        self.assertContains(self.client.get(url, query), "Escolha uma equipe para ver as escalas")
-        self.client.force_login(first.user)
-        page = self.client.get(url, query)
-        self.assertEqual(page.context["calendar_team"], str(first.team_id))
-        self.assertEqual(page.context["selected_events"], [self.ebd])
-        query["dia"] = (self.sunday + timedelta(days=7)).isoformat()
-        switched = self.client.get(url, dict(query, equipe=second.team_id))
-        self.assertEqual(switched.context["selected_events"], [self.next_sunday])
-        self.client.force_login(self.admin)
-        change = reverse("painel:set_leader_base", args=[first.user_id, self.rule.pk])
-        self.assertEqual(self.client.post(change, {"base":second.team_id}).status_code, 302)
-        self.client.force_login(first.user)
-        self.assertEqual(self.client.get(url, query).context["selected_events"], [self.next_sunday])
+        query = {"mes":self.month.strftime("%Y-%m"), "dia":self.sunday.isoformat()}
+        for base in (first, second):
+            self.client.force_login(self.admin)
+            change = reverse("painel:set_leader_base", args=[first.user_id, self.rule.pk])
+            self.assertEqual(self.client.post(change, {"base":base.team_id}).status_code, 302)
+            self.client.force_login(first.user)
+            page = self.client.get(url, query)
+            self.assertEqual(page.context["selected_events"], [self.ebd, self.evening])
+            self.assertContains(page, "Rascunhos (1)")
+            drafts = self.client.get(url, {"modo":"rascunhos"})
+            self.assertEqual(list(drafts.context["page_obj"]), [self.next_sunday])

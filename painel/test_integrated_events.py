@@ -232,17 +232,17 @@ class IntegratedEventTests(TestCase):
         url = reverse("painel:agenda_list")
         self.client.force_login(self.vocal_leader)
         self.assertFalse(self.client.get(url).context["events"].exists())
-        self.assertRedirects(self.client.get(url, {"modo": "gerenciar"}), reverse("painel:calendar_view") + "?modo=gerenciar", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(url, {"modo": "gerenciar"}), reverse("painel:calendar_view"), fetch_redirect_response=False)
         day = timezone.localtime(self.start).date()
-        query = {"mes": day.strftime("%Y-%m"), "dia": day.isoformat(), "modo": "gerenciar"}
+        query = {"mes": day.strftime("%Y-%m"), "dia": day.isoformat(), "modo": "rascunhos"}
         managed = self.client.get(reverse("painel:calendar_view"), query)
-        self.assertTrue(managed.context["management"])
-        self.assertEqual([event.pk for event in managed.context["selected_events"]], [self.event.pk])
+        self.assertEqual(list(managed.context["page_obj"]), [self.event])
+        self.assertNotContains(managed, extra.title)
         self.client.force_login(self.admin)
         managed = self.client.get(reverse("painel:calendar_view"), query)
-        self.assertIn(extra, managed.context["selected_events"])
+        self.assertIn(extra, managed.context["page_obj"])
 
-    def test_calendar_shows_church_events_and_preserves_management_scope(self):
+    def test_calendar_shows_church_events_even_from_old_management_links(self):
         self.add_assignment()
         self.publish()
         Event.objects.create(team=self.vocal, title="Sem escala", event_type="SERVICE", start_at=self.start,
@@ -258,7 +258,7 @@ class IntegratedEventTests(TestCase):
         self.assertEqual(len(self.client.get(url, query).context["selected_events"]), 2)
         response = self.client.get(url, dict(query, modo="gerenciar"))
         self.assertEqual(len(response.context["selected_events"]), 2)
-        self.assertContains(response, "modo=gerenciar")
+        self.assertNotContains(response, "modo=gerenciar")
 
     def test_function_choices_are_specific_to_authorized_members(self):
         inactive = MinistryFunction.objects.create(name="Inativa", category=MinistryFunction.Category.OTHER, is_active=False)

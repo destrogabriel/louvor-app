@@ -66,8 +66,8 @@ test("confirmação cancelada não trava página",()=>{
 test("links comuns, repetidos e restauração",()=>{
     const s=setup(); const {e,a}=s.click("/integrantes/");
     assert.equal(e.defaultPrevented,false);
-    assert.equal(a.getAttribute("aria-busy"),null);
-    assert.equal(a.classList.contains("louvor-request-pending"),false);
+    assert.equal(a.getAttribute("aria-busy"),"true");
+    assert.equal(a.classList.contains("louvor-request-pending"),true);
     assert.equal(s.click("/integrantes/").e.defaultPrevented,true);
     s.reset(); assert.equal(s.button.getAttribute("aria-busy"),null);
     assert.equal(a.getAttribute("aria-busy"),null);
@@ -104,7 +104,7 @@ test("formulários externos, nova aba e opt-out",()=>{
 test("GET nativo sem botão e envio pelo teclado",()=>{
     const s=setup();s.form.method="get";
     const e=s.submit({submitter:null});assert.equal(e.defaultPrevented,false);
-    assert.equal(s.form.getAttribute("aria-busy"),null);
+    assert.equal(s.form.getAttribute("aria-busy"),"true");
     assert.equal(s.submit({submitter:null}).defaultPrevented,true);
     s.reset();assert.equal(s.form.getAttribute("aria-busy"),null);
 });
@@ -114,20 +114,45 @@ test("navegação GET diferente não fica presa a uma navegação anterior",()=>
     assert.equal(s.click("/agenda/").e.defaultPrevented,false);
     assert.equal(s.click("/agenda/").e.defaultPrevented,true);
 });
-test("aviso central somente em ações lentas e limpeza ao voltar",()=>{
+test("navegação rápida sem piscar e limpeza ao voltar",()=>{
     const s=setup(); s.click("/integrantes/");
-    s.advance(449); assert.equal(s.overlay.hidden,true);
+    s.advance(179); assert.equal(s.overlay.hidden,true);
     s.hide(); s.advance(1000); assert.equal(s.overlay.hidden,true);
-    s.click("/agenda/"); s.advance(450);
+    s.click("/agenda/"); s.advance(180);
     assert.equal(s.overlay.hidden,false);
     assert.equal(s.status.textContent,"Carregando…");
     s.reset(); assert.equal(s.overlay.hidden,true);
-    s.submit(); s.advance(450);
+});
+test("POST mostra aviso imediato e protege contra reenvio até em conexão lenta",()=>{
+    const s=setup();
+    s.submit();
+    assert.equal(s.overlay.hidden,false);
     assert.equal(s.status.textContent,"Processando…");
     assert.equal(s.close.hidden,true);
     s.advance(20000); assert.equal(s.close.hidden,false);
     assert.equal(s.submit().defaultPrevented,true);
     s.close.click(); assert.equal(s.overlay.hidden,true);
     assert.equal(s.button.getAttribute("aria-busy"),null);
+});
+test("troca de página restaura o indicador e cancela os temporizadores antigos",()=>{
+    const s=setup();
+    const first=s.click("/agenda/").a;
+    const second=s.click("/integrantes/").a;
+    assert.equal(first.getAttribute("aria-busy"),null);
+    assert.equal(first.classList.contains("louvor-request-pending"),false);
+    assert.equal(second.getAttribute("aria-busy"),"true");
+    s.hide(); s.advance(20000);
+    assert.equal(s.overlay.hidden,true);
+    assert.equal(s.status.textContent,"");
+    assert.equal(second.getAttribute("aria-busy"),null);
+});
+test("confirmação cancelada e ações locais não exibem aviso",()=>{
+    const s=setup();
+    s.submit({defaultPrevented:true});
+    s.click("#ajuda");
+    s.click("/arquivo/",{download:""});
+    s.advance(20000);
+    assert.equal(s.overlay.hidden,true);
+    assert.equal(s.status.textContent,"");
 });
 console.log(count+" grupos aprovados.");

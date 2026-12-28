@@ -124,3 +124,97 @@ class RecurringAvailabilityTests(TestCase):
         self.assertEqual(plan_roster(on_day, self.team, [self.function], {self.function.pk: 1})["missing"], 1)
         plan = plan_roster(off_day, self.team, [self.function], {self.function.pk: 1})
         self.assertEqual(plan["rows"][0]["member"].pk, self.link.pk)
+
+    def test_single_morning_only_blocks_morning_in_manual_and_automatic_rosters(self):
+        from django.core.exceptions import ValidationError
+        from painel.agenda_forms import AssignmentForm
+
+        self.assertTrue(self.client.get(self.url).context["form"]["member"].is_hidden)
+        self.assertEqual(self.submit(mode="single", shift="MORNING").status_code, 302)
+        period = self.link.unavailabilities.get()
+        self.assertEqual((period.start_date, period.end_date), (self.day, self.day))
+        self.assertIsNone(period.series_id)
+        self.assertTrue(period.team_only)
+        morning, evening = self.event_on(self.day), self.event_on(self.day)
+        morning.start_at -= timedelta(hours=10)
+        morning.end_at -= timedelta(hours=10)
+        morning.save()
+        teams = Team.objects.filter(pk=self.team.pk)
+        for event, blocked in [(morning, True), (evening, False)]:
+            form = AssignmentForm(event=event, teams=teams)
+            self.assertEqual(self.link in form.unavailable_members, blocked)
+            plan = plan_roster(event, self.team, [self.function], {self.function.pk: 1})
+            self.assertEqual(plan["missing"], int(blocked))
+            slot = EventAssignment(event=event, member=self.link, function=self.function)
+            if blocked:
+                with self.assertRaises(ValidationError):
+                    slot.full_clean()
+            else:
+                slot.full_clean()
+
+    def test_shift_boundaries_rehearsal_and_midnight(self):
+        from equipe.availability import shift_dates, unavailable_for
+        def at(hour):
+            return timezone.make_aware(datetime.combine(self.day, time(hour)))
+        self.assertIsNone(shift_dates(at(12), at(18), "MORNING"))
+        self.assertIsNone(shift_dates(at(12), at(18), "NIGHT"))
+        midnight = at(0) + timedelta(days=1)
+        self.assertIsNone(shift_dates(at(18), midnight, "MORNING"))
+        self.assertEqual(shift_dates(at(18), midnight, "NIGHT"), (self.day, self.day))
+        self.assertEqual(shift_dates(at(18), midnight+timedelta(minutes=5), "MORNING"),
+                         (midnight.date(), midnight.date()))
+        self.assertEqual(self.submit(mode="single", shift="MORNING").status_code, 302)
+        event = self.event_on(self.day)
+        event.start_at, event.end_at = at(12), at(14)
+        self.assertFalse(unavailable_for(event).exists())
+        event.rehearsal_start_at = at(11)
+        self.assertTrue(unavailable_for(event).exists())
+
+    def test_bad_input_and_overlapping_shifts(self):
+        for data in ({"mode": "single", "shift": "INVALID"}, {"mode": "weekly", "weekdays": []},
+                     {"mode": "range", "end_date": ""}, {"mode": "other"}):
+            self.assertTrue(self.submit(**data).context["form"].errors)
+        self.assertFalse(self.link.unavailabilities.exists())
+        self.assertEqual(self.submit(mode="range", shift="NIGHT").status_code, 302)
+        self.assertEqual(self.link.unavailabilities.get().end_date, self.day+timedelta(days=14))
+        self.assertEqual(self.submit(mode="weekly", shift="MORNING").status_code, 302)
+        for shift in ("MORNING", "NIGHT", "FULL"):
+            self.assertTrue(self.submit(mode="single", shift=shift).context["form"].errors)
+        self.assertEqual(self.link.unavailabilities.count(), 4)
+
+    def second_link(self):
+        team = Team.objects.create(church=self.team.church, name="Outra equipe")
+        link = TeamMember.objects.create(team=team, user=self.user)
+        link.functions.add(self.function)
+        return link
+
+    def test_selected_team_only_and_legacy_full_day(self):
+        link = self.second_link()
+        self.assertEqual(self.submit(mode="single", shift="NIGHT").status_code, 302)
+        event = self.event_on(self.day)
+        event.team = link.team
+        event.save()
+        def missing():
+            return plan_roster(event, link.team, [self.function], {self.function.pk: 1})["missing"]
+        self.assertEqual(missing(), 0)
+        self.link.unavailabilities.all().delete()
+        old = Unavailability.objects.create(member=self.link, start_date=self.day, end_date=self.day)
+        self.assertEqual(old.shift, "FULL")
+        self.assertEqual(missing(), 1)
+
+    def test_all_teams_atomic_on_conflict_and_only_matching_shift(self):
+        link = self.second_link()
+        team = Team.objects.create(church=self.team.church, name="Equipe antiga")
+        TeamMember.objects.create(team=team, user=self.user, is_active=False)
+        self.assertContains(self.client.get(self.url), "Todas as minhas equipes")
+        event = self.event_on(self.day, published=True)
+        event.team = link.team
+        event.save()
+        EventAssignment.objects.create(event=event, member=link, function=self.function)
+        self.assertTrue(self.submit(member="all", mode="weekly", shift="NIGHT").context["form"].errors)
+        self.assertFalse(Unavailability.objects.exists())
+        self.assertEqual(self.submit(member="all", mode="weekly", shift="MORNING").status_code, 302)
+        self.assertEqual(Unavailability.objects.count(), 6)
+        self.assertEqual(set(Unavailability.objects.values_list("member_id", flat=True)), {link.pk, self.link.pk})
+        self.assertNotEqual(self.link.unavailabilities.first().series_id, link.unavailabilities.first().series_id)
+        self.assertEqual(self.submit(mode="single", shift="NIGHT").status_code, 302)

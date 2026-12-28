@@ -1,15 +1,14 @@
-from datetime import timedelta
 from copy import copy
 
 from django import forms
 from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
+from equipe.availability import unavailable_for
 from equipe.models import (
     Team,
     TeamMember,
     MinistryFunction,
-    Unavailability,
 )
 
 from escalas.models import Event, EventAssignment
@@ -115,6 +114,11 @@ class EventForm(forms.ModelForm):
                     users = self.instance.assignments.exclude(status=EventAssignment.Status.DECLINED).values("member__user_id")
                     if EventAssignment.overlapping(proposed).filter(member__user_id__in=users).exists():
                         self.add_error("start_at", "O novo horário coincide com outra escala de um integrante.")
+                    current = self.instance.assignments.exclude(status=EventAssignment.Status.DECLINED)
+                    if (proposed.arrival_at, end) != (self.instance.arrival_at, self.instance.end_at) and unavailable_for(
+                        proposed
+                    ).filter(member_id__in=current.values("member_id")).exists():
+                        self.add_error("start_at", "O novo horário coincide com uma indisponibilidade da escala.")
         return data
 
 
@@ -134,19 +138,7 @@ class AssignmentForm(forms.ModelForm):
 
         self.instance.event = event
 
-        start_date = timezone.localtime(
-            event.start_at
-        ).date()
-
-        end_date = timezone.localtime(
-            event.end_at - timedelta(microseconds=1)
-        ).date()
-
-        unavailable = Unavailability.objects.filter(
-            member_id=OuterRef("pk"),
-            start_date__lte=end_date,
-            end_date__gte=start_date
-        )
+        unavailable = unavailable_for(event).filter(member_id=OuterRef("pk"))
 
         members = TeamMember.objects.filter(
             team__in=teams,

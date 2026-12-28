@@ -20,7 +20,7 @@ from django.views.decorators.http import require_http_methods
 from escalas.models import Event, EventAssignment, SubstitutionRequest, WeeklyRotation
 from escalas.regular_program import DEFAULTS, SLOTS, monthly_services, default_program_settings
 from escalas.publication import manageable_events_for, valid_assignments
-from escalas.rotation_roster import roles_for
+from escalas.rotation_roster import legacy_ebd, roles_for
 from igrejas.models import Church
 from musicas.models import EventSong
 from notificacoes.models import EventUpdateNotice
@@ -35,6 +35,12 @@ PUBLISH_SALT = "louvor.month-publish-empty.v1"
 class ProgramForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.is_bound and not any(key.startswith("youth_") for key in self.data):
+            # A form opened before this update has no Saturday fields.
+            self.data = self.data.copy()
+            for key, value in default_program_settings().items():
+                if key.startswith("youth_"):
+                    self.data[key] = self.initial.get(key, value)
         for key, _, label in SLOTS:
             self.fields[f"{key}_title"] = forms.CharField(label=f"{label} — nome", max_length=Event._meta.get_field("title").max_length, required=False, initial=label)
             for bound, display in (("start", "início"), ("end", "término")):
@@ -312,8 +318,9 @@ def regular_program(request):
             card.update({"start": e.start_at, "end": e.end_at, "title": e.title,
                          "communion": e.is_communion, "team_names": e.team_names,
                          "rehearsal": e.rehearsal_start_at, "event": e})
-            if row["registered"] and team_ids == set(row["teams"]):
-                required_progress(card, team_ids, e)
+            card["legacy_ebd"] = row["registered"] and legacy_ebd(rule, e, team_ids, row["teams"])
+            if row["registered"] and (team_ids == set(row["teams"]) or card["legacy_ebd"]):
+                required_progress(card, row["teams"], e)
                 if card.get("filled", 0) < card.get("total", 0):
                     can_suggest = True
         elif card["can_create"]:

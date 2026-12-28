@@ -63,6 +63,18 @@ class SubstitutionTests(TestCase):
             data["replacement"] = member.pk
         return self.client.post(self.url("substitution_review", item.pk), data)
 
+    def test_replacement_eligibility_depends_on_the_shift(self):
+        start = timezone.localtime(self.event.start_at).replace(hour=19, minute=0)
+        self.event.start_at, self.event.end_at = start, start+timedelta(hours=2)
+        self.event.save()
+        item = self.request_swap()
+        period = Unavailability.objects.create(member=self.replacement, shift="MORNING",
+            start_date=start.date(), end_date=start.date(), team_only=True)
+        self.assertIn(self.replacement, eligible_replacements(item))
+        period.shift = "NIGHT"
+        period.save()
+        self.assertNotIn(self.replacement, eligible_replacements(item))
+
     def test_request_keeps_original_confirmed_and_notifies_only_own_leader(self):
         self.client.force_login(self.original.user)
         self.assertContains(self.client.get(self.url("my_assignments")), "Solicitar substituição")

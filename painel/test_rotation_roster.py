@@ -273,6 +273,21 @@ class RotationRosterTests(TestCase):
         events = Event.objects.filter(team__church=self.church).exclude(regular_key="")
         self.assertEqual(set(events.filter(is_communion=True).values_list("regular_key", flat=True)), expected)
         self.assertFalse(events.filter(regular_key__endswith=":evening", is_communion=True).exists())
+        ebd = events.get(regular_key=f"{first_sunday}:ebd")
+        evening = events.get(regular_key=f"{first_sunday}:evening")
+        youth = events.get(regular_key__endswith=":youth")
+        self.assertIn(ebd.team_id, (self.base_x.pk, self.base_y.pk))
+        self.assertFalse(ebd.additional_teams.exists())
+        self.assertEqual(set(evening.participating_teams), {self.worship, ebd.team})
+        self.assertTrue(youth.includes_team(self.worship.pk))
+        self.assertEqual(len(youth.participating_teams), 2)
+        self.assertFalse(youth.is_communion)
+        planned = plan_rotation(self.rule, [ebd, evening, youth], include_acoustic=False)
+        for item in planned["events"]:
+            self.assertFalse(item["formation"]["changed"])
+            expected_teams = set(t.pk for t in item["event"].participating_teams)
+            self.assertSetEqual({r["member"].team_id for r in item["rows"]}, expected_teams)
+            self.assertEqual(len(item["summary"]), 4 if item["event"].pk == ebd.pk else 8)
         # Respect a manual edit instead of reapplying the default to existing events.
         events.filter(regular_key=f"{first_sunday}:ebd").update(is_communion=False)
         response = self.client.get(self.program_url())
@@ -549,17 +564,17 @@ class RotationRosterTests(TestCase):
         self.assertFalse(Event.objects.exclude(regular_key="").exists())
 
     def test_month_progress_counts_managed_required_roles_and_special_events(self):
-        self.ebd.regular_key = f"{self.sunday}:ebd"
-        self.ebd.save()
-        self.ebd.additional_teams.add(self.base_x)
-        EventAssignment.objects.create(event=self.ebd, member=self.vocal_members["soprano"], function=self.roles["soprano"])
-        EventAssignment.objects.create(event=self.ebd, member=self.vocal_members["contralto"], function=self.roles["contralto"], status=EventAssignment.Status.DECLINED)
-        EventAssignment.objects.create(event=self.ebd, member=self.x_members["guitar"], function=self.roles["guitar"])
+        self.evening.regular_key = f"{self.sunday}:evening"
+        self.evening.save()
+        self.evening.additional_teams.add(self.base_x)
+        EventAssignment.objects.create(event=self.evening, member=self.vocal_members["soprano"], function=self.roles["soprano"])
+        EventAssignment.objects.create(event=self.evening, member=self.vocal_members["contralto"], function=self.roles["contralto"], status=EventAssignment.Status.DECLINED)
+        EventAssignment.objects.create(event=self.evening, member=self.x_members["guitar"], function=self.roles["guitar"])
         special = self.event(self.sunday, 14, self.worship, title="Congresso especial", event_type=Event.EventType.SPECIAL)
         self.client.force_login(self.leader)
         response = self.client.get(self.program_url())
         cards = response.context["cards"]
-        card = next(c for c in cards if c.get("event") == self.ebd)
+        card = next(c for c in cards if c.get("event") == self.evening)
         self.assertEqual((card["filled"], card["total"], card["completion"]), (1, 4, "Parcial"))
         self.assertTrue(any(c.get("event") == special for c in cards))
         self.assertEqual([c["start"] for c in cards], sorted(c["start"] for c in cards))
@@ -631,7 +646,7 @@ class RotationRosterTests(TestCase):
         removed = Event.objects.filter(regular_key__endswith=":friday").first()
         key = removed.regular_key
         removed.delete()
-        event = Event.objects.filter(regular_key__endswith=":ebd").first()
+        event = Event.objects.filter(regular_key__endswith=":ebd", team=self.worship).first()
         existing = EventAssignment.objects.create(event=event, member=self.vocal_members["soprano"], function=self.roles["soprano"])
         response = self.client.get(self.program_url())
         self.assertEqual(response.context["pending_count"], 1)
@@ -835,7 +850,7 @@ class RotationRosterTests(TestCase):
         page = self.client.get(self.program_url())
         self.client.post(self.program_url(), {"action": "create_services", "token": page.context["token"]})
         page = self.client.get(self.program_url())
-        event = Event.objects.filter(regular_key__endswith=":ebd").first()
+        event = Event.objects.filter(regular_key__endswith=":ebd", team=self.worship).first()
         EventAssignment.objects.create(event=event, member=self.vocal_members["soprano"], function=self.roles["soprano"])
         self.client.post(self.program_url(), {"action": "publish_empty_services", "publish_token": page.context["publish_token"]})
         self.assertFalse(Event.objects.filter(is_published=True).exists())
@@ -1024,3 +1039,92 @@ class RotationRosterTests(TestCase):
             self.assertContains(page, "Rascunhos (1)")
             drafts = self.client.get(url, {"modo":"rascunhos"})
             self.assertEqual(list(drafts.context["page_obj"]), [self.next_sunday])
+
+    def test_old_first_ebd_preserves_published_links_and_only_suggests_base(self):
+        from escalas.smart_roster import eligible_members
+        Event.objects.filter(team__church=self.church).delete()
+        page = self.client.get(self.program_url())
+        row = next(r for r in page.context["rows"] if r["communion"] and r["key"].endswith(":ebd"))
+        base = Team.objects.get(pk=row["teams"][0])
+        old = self.event(row["start"].date(), 9, self.worship, title="Escola Bíblica",
+                         regular_key=row["key"], is_communion=True, is_published=True)
+        old.additional_teams.add(base)
+        singer = EventAssignment.objects.create(event=old, member=self.vocal_members["tenor"],
+                                                function=self.rule.tenor, status="CONFIRMED")
+        page = self.client.get(self.program_url())
+        self.assertContains(page, "Esta EBD foi criada com Louvor")
+        self.assertEqual(page.context["saved_cards"][0]["total"], 4)
+        self.assertTrue(page.context["can_suggest"])
+        self.assertFalse(eligible_members(old, self.worship).exists())
+        url = self.url()+"&regular=1&auto=1"
+        preview = self.client.get(url)
+        self.assertEqual(preview.context["result"]["additions"], 4)
+        applied = self.client.post(url, {"action": "apply", "token": preview.context["token"]})
+        self.assertEqual(applied.status_code, 302)
+        old.refresh_from_db()
+        singer.refresh_from_db()
+        self.assertEqual(singer.status, "CONFIRMED")
+        self.assertEqual(set(old.participating_teams), {self.worship, base})
+        self.assertTrue(old.is_published)
+        self.assertEqual(old.assignments.filter(member__team=base).count(), 4)
+        self.assertEqual(old.assignments.filter(member__team=self.worship).count(), 1)
+
+    def test_youth_program_legacy_settings_custom_time_and_existing_guest_service(self):
+        self.rule.program_settings = {"ebd_start": "09:30"}
+        self.rule.save(update_fields=["program_settings"])
+        def youth():
+            return next(r for r in self.client.get(self.program_url()).context["rows"]
+                        if r["key"].endswith(":youth"))
+        self.assertEqual(youth()["start"].time(), time(19))
+        data = self.program_data()
+        data.update(youth_title="Culto dos jovens", youth_start="19:30", youth_end="19:00")
+        self.assertIn("youth_end", self.client.post(self.recurring_settings_url(), data).context["form"].errors)
+        data["youth_end"] = "21:30"
+        self.assertEqual(self.client.post(self.recurring_settings_url(), data).status_code, 302)
+        old = {k: v for k, v in data.items() if not k.startswith("youth_")}
+        self.assertEqual(self.client.post(self.recurring_settings_url(), old).status_code, 302)
+        row = youth()
+        self.assertEqual((row["title"], row["start"].time()), ("Culto dos jovens", time(19, 30)))
+        guest = self.event(row["start"].date(), 19, self.special, event_type="SPECIAL")
+        self.assertEqual(youth()["existing"], guest)
+        page = self.client.get(self.program_url())
+        response = self.client.post(self.program_url(), {"action": "create_services", "token": page.context["token"]})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Event.objects.filter(regular_key=row["key"]).exists())
+        self.assertTrue(Event.objects.filter(pk=guest.pk).exists())
+
+    def test_monthly_roster_respects_time_of_day(self):
+        self.ebd.additional_teams.add(self.base_x)
+        self.evening.additional_teams.add(self.base_x)
+        member = self.x_members["keys"]
+        Unavailability.objects.create(member=member, shift="MORNING", team_only=True,
+                                      start_date=self.sunday, end_date=self.sunday)
+        plan = plan_rotation(self.rule, [self.ebd, self.evening])
+        assigned = [item["event"] for item in plan["events"]
+                    if any(r["member"] == member for r in item["rows"])]
+        self.assertEqual(assigned, [self.evening])
+
+    def test_youth_guest_replaces_only_one_team_before_publication(self):
+        page = self.client.get(self.program_url())
+        youth = next(r for r in page.context["rows"] if r["key"].endswith(":youth"))
+        response = self.client.post(self.program_url(), {
+            "action": "edit_slot", "token": page.context["token"], "slot": youth["key"],
+        })
+        self.assertEqual(response.status_code, 302)
+        event = Event.objects.get(regular_key=youth["key"])
+        url = self.url()+"&regular=1&auto=1"
+        preview = self.client.get(url)
+        self.assertEqual(self.client.post(url, {"action": "apply", "token": preview.context["token"]}).status_code, 302)
+        self.assertEqual(event.assignments.count(), 8)
+        base_ids = set(event.assignments.exclude(member__team=self.worship).values_list("pk", flat=True))
+        self.client.force_login(self.leader)
+        def remove(pk):
+            return self.client.post(reverse("painel:assignment_remove", args=[pk]), {"montagem": "revisar"})
+        self.assertEqual(remove(min(base_ids)).status_code, 404)
+        for slot in list(event.assignments.filter(member__team=self.worship)):
+            self.assertEqual(remove(slot.pk).status_code, 302)
+        self.assertEqual(self.client.post(reverse("painel:event_publish", args=[event.pk]),
+                                          {"montagem": "revisar"}).status_code, 302)
+        event.refresh_from_db()
+        self.assertTrue(event.is_published)
+        self.assertSetEqual(set(event.assignments.values_list("pk", flat=True)), base_ids)

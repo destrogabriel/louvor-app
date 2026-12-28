@@ -7,11 +7,11 @@ class RegularProgramLogicTests(unittest.TestCase):
     def rows(self, month=date(2027, 1, 1), **settings):
         return list(monthly_services(month, {**DEFAULTS, **settings}, date(2026, 12, 28), "L", "X", "Y"))
 
-    def test_january_has_three_services_per_weekend(self):
+    def test_january_includes_only_the_second_saturday(self):
         rows = self.rows()
-        self.assertEqual(len(rows), 15)
-        self.assertEqual({r["start"].weekday() for r in rows}, {4, 6})
-        self.assertEqual(len({r["key"] for r in rows}), 15)
+        self.assertEqual(len(rows), 16)
+        self.assertEqual({r["start"].weekday() for r in rows}, {4, 5, 6})
+        self.assertEqual(len({r["key"] for r in rows}), 16)
 
     def test_communion_first_sunday_ebd_and_third_friday(self):
         self.assertEqual([r["key"] for r in self.rows() if r["communion"]], ["2027-01-03:ebd", "2027-01-15:friday"])
@@ -24,6 +24,14 @@ class RegularProgramLogicTests(unittest.TestCase):
                     sunday = first + timedelta(days=(6 - first.weekday()) % 7)
                     friday = first + timedelta(days=(4 - first.weekday()) % 7 + 14)
                     rows = self.rows(first, ebd_start=time(10))
+                    saturday = first + timedelta(days=(5 - first.weekday()) % 7 + 7)
+                    youth = [row for row in rows if row["start"].weekday() == 5]
+                    self.assertEqual([r["key"] for r in youth], [f"{saturday}:youth"])
+                    self.assertEqual(youth[0]["title"], "Culto Geral de Jovens")
+                    self.assertEqual((youth[0]["start"].time(), youth[0]["end"].time()), (time(19), time(21)))
+                    for row in rows:
+                        only_base = row["key"] == f"{sunday}:ebd" or row["start"].weekday() == 4
+                        self.assertEqual("L" not in row["teams"], only_base)
                     self.assertEqual(
                         {r["key"] for r in rows if r["communion"]},
                         {f"{sunday}:ebd", f"{friday}:friday"},
@@ -41,7 +49,8 @@ class RegularProgramLogicTests(unittest.TestCase):
         for r in rows:
             week = ((r["start"].date()-date(2026,12,28)).days//7)%2
             base = ("X", "Y")[week]
-            self.assertEqual(r["teams"], (base,) if r["start"].weekday()==4 else ("L",base))
+            base_only = r["start"].weekday() == 4 or (r["key"].endswith(":ebd") and r["start"].day <= 7)
+            self.assertEqual(r["teams"], (base,) if base_only else ("L",base))
 
     def test_custom_time_and_no_rehearsal(self):
         self.assertEqual(self.rows(ebd_start=time(10), rehearsal_minutes=0)[1]["start"].time(),time(10))

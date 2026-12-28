@@ -31,8 +31,16 @@ def local_day(event):
 
 
 def desired_teams(rule, event):
-    return regular_teams(local_day(event), rule.anchor_monday, rule.worship_team_id,
-                         rule.first_base_id, rule.second_base_id)
+    day = local_day(event)
+    return regular_teams(day, rule.anchor_monday, rule.worship_team_id,
+                         rule.first_base_id, rule.second_base_id,
+                         slot="ebd" if event.is_first_sunday_ebd else None)
+
+
+def legacy_ebd(rule, event, current, desired):
+    """An existing regular first EBD can retain its links while we suggest only the base."""
+    return bool(event.regular_key and event.is_first_sunday_ebd
+                and current == {rule.worship_team_id, *desired})
 
 
 def event_formation(rule, event):
@@ -46,11 +54,13 @@ def event_formation(rule, event):
         return {"error": "Evento fora das regras regulares."}
     if not current <= set(rule.team_ids):
         return {"error": "Formação personalizada: equipes especiais serão preservadas."}
-    removed = current - set(desired)
+    # Never detach a team or erase earlier assignments on an existing service.
+    linked = current if legacy_ebd(rule, event, current, desired) else set(desired)
+    removed = current - linked
     if removed and (event.assignments.exists() or event.repertoire_items.exists()):
         return {"error": "A formação existente difere do rodízio e já possui escalações ou repertório. Revise manualmente."}
-    primary = event.team_id if event.team_id in desired else desired[0]
-    additional = sorted(set(desired) - {primary})
+    primary = event.team_id if event.team_id in linked else desired[0]
+    additional = sorted(linked - {primary})
     return {"team_ids": desired, "primary": primary, "additional": additional,
             "before_primary": event.team_id, "before_additional": sorted(current - {event.team_id}),
             "changed": primary != event.team_id or set(additional) != current - {event.team_id}}

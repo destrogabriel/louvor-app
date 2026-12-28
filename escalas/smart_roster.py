@@ -5,7 +5,8 @@ from datetime import datetime, time, timedelta
 from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q
 from django.utils import timezone
 
-from equipe.models import MinistryFunction, TeamMember, Unavailability
+from equipe.availability import automatic_conflicts
+from equipe.models import MinistryFunction, TeamMember
 from .models import Event, EventAssignment
 from .publication import valid_assignments
 from .leader_bases import excluded_leaders
@@ -73,16 +74,13 @@ def active_counts(event, team):
 
 
 def eligible_members(event, team, *, excluded=None):
+    if event.is_first_sunday_ebd:
+        rotation = getattr(team.church, "weekly_rotation", None)
+        if rotation and team.pk == rotation.worship_team_id:
+            return TeamMember.objects.none()
     if excluded is None:
         excluded = excluded_leaders(team)
-    start = timezone.localtime(event.start_at).date()
-    end = timezone.localtime(event.end_at - timedelta(microseconds=1)).date()
-    unavailable = Unavailability.objects.filter(
-        member__user_id=OuterRef("user_id"), member__is_active=True,
-        member__removed_at__isnull=True, member__team__is_active=True,
-        member__team__church__is_active=True,
-        start_date__lte=end, end_date__gte=start,
-    )
+    unavailable = automatic_conflicts(event)
     conflicts = EventAssignment.overlapping(event).filter(member__user_id=OuterRef("user_id"))
     return TeamMember.objects.filter(
         team=team, is_active=True, removed_at__isnull=True, user__is_active=True,

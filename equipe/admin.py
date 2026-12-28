@@ -62,11 +62,14 @@ class UnavailabilityAdmin(admin.ModelAdmin):
     list_display = (
         "member",
         "start_date",
-        "end_date"
+        "end_date",
+        "shift",
+        "team_only",
     )
 
     list_filter = (
         "member__team",
+        "shift",
         "start_date"
     )
 

@@ -16,7 +16,9 @@
         <p class="muted">Segunda a domingo: uma base por semana, sem reiniciar na mudança de mês.</p>
         <ul class="louvor-hub-list">
             <li class="louvor-hub-row">Sexta-feira: base da semana.</li>
-            <li class="louvor-hub-row">Sábado e domingo (EBD e culto): louvor + base da semana.</li>
+            <li class="louvor-hub-row">Na EBD do primeiro domingo, a Santa Ceia conta apenas com a base da semana.</li>
+            <li class="louvor-hub-row">Louvor e base participam dos sábados, das demais EBDs e de todos os cultos de domingo à noite.</li>
+            <li class="louvor-hub-row">O Culto Geral de Jovens acontece no segundo sábado do mês.</li>
             <li class="louvor-hub-row">Ensaios e eventos especiais: escolha as equipes manualmente.</li>
         </ul>
         {% if leadership %}<h3>Liderança das equipes</h3><ul class="louvor-hub-list">{% for item in leadership %}<li class="louvor-hub-row"><div class="louvor-hub-row-info"><strong>{{ item.team.name }}</strong><span>{{ item.leaders|join:", "|default:"Nenhum líder cadastrado" }}</span></div></li>{% endfor %}</ul><p class="muted">Em Gerenciar integrantes, defina o nível de acesso Líder no vínculo de cada equipe.</p>{% endif %}

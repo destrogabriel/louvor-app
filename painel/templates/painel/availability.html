@@ -1,68 +1,98 @@
 {% extends "painel/base.html" %}
-
-{% block title %}Minha disponibilidade | Louvor App{% endblock %}
-
+{% load static %}
+{% block title %}Minha indisponibilidade | Louvor APP{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'painel/availability.css' %}">{% endblock %}
 {% block content %}
-<main class="container">
+<main class="container availability">
     <p class="eyebrow">MEUS COMPROMISSOS</p>
-    <h1>Minha disponibilidade</h1>
-    <p class="muted">Informe os períodos em que não poderá participar dos eventos de sua equipe.</p>
-
-    {% for message in messages %}
-        <div class="flash-message {{ message.tags }}">{{ message }}</div>
-    {% endfor %}
+    <h1>Minha indisponibilidade</h1>
+    {% for message in messages %}<div class="flash-message {{ message.tags }}">{{ message }}</div>{% endfor %}
 
     {% if has_membership %}
-        <h2 class="section-title">Nova indisponibilidade</h2>
-        <form method="post" class="management-form">
-            {% csrf_token %}
-            {{ form.as_p }}
-            <p class="muted">As datas inicial e final estão incluídas no período. Para repetir semanalmente, escolha os dias da semana (até 366 dias). Se já estiver escalado, responda primeiro em <a href="{% url 'painel:my_assignments' %}">Minhas escalas</a>.</p>
-            <button type="submit" class="action">Registrar indisponibilidade</button>
-        </form>
-    {% else %}
-        <p class="muted">Sua conta ainda não está vinculada a uma equipe ativa. Para registrar uma indisponibilidade, aceite o convite recebido ou solicite à liderança a conferência do seu vínculo.</p>
-    {% endif %}
-
-    <h2 class="section-title">Minhas indisponibilidades atuais e futuras</h2>
-    <section class="event-list">
-        {% for group in recurring_groups %}
-            <article class="assignment-card">
-                <div class="assignment-info">
-                    <h3>Indisponibilidade semanal · {{ group.rows|length }} data(s)</h3>
-                    <p class="muted">{{ group.first.member.team.name }} · {{ group.first.start_date|date:"d/m/Y" }} a {{ group.last.end_date|date:"d/m/Y" }}</p>
-                    <details>
-                        <summary>Ver datas e remover individualmente</summary>
-                        {% for period in group.rows %}
-                            <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover somente esta data?');">
-                                {% csrf_token %}
-                                <span>{{ period.start_date|date:"l, d/m/Y" }}</span>
-                                <button type="submit" class="secondary-button" name="scope" value="single">Remover data</button>
-                            </form>
-                        {% endfor %}
-                    </details>
-                    <form method="post" action="{% url 'painel:availability_remove' group.first.pk %}" onsubmit="return confirm('Remover todas as datas atuais e futuras desta recorrência?');">
-                        {% csrf_token %}
-                        <button type="submit" class="danger-button" name="scope" value="series">Remover recorrência</button>
+    <form method="post" class="availability-form" id="availability-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <fieldset>
+            <legend>Quando você não poderá participar?</legend>
+            {{ form.mode.errors }}
+            <div class="av-options">
+                {% for option in form.mode %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}
+            </div>
+        </fieldset>
+        <div>
+            {{ form.member.errors }}
+            {% if form.member.is_hidden %}
+                {{ form.member }}<span class="av-team">{{ form.memberships.0.team.name }}</span>
+            {% else %}
+                {{ form.member.label_tag }}{{ form.member }}
+            {% endif %}
+        </div>
+        <div class="av-dates">
+            <div><label for="id_start_date" id="av-start-label">Data inicial</label>{{ form.start_date.errors }}{{ form.start_date }}</div>
+            <div id="av-end">{{ form.end_date.label_tag }}{{ form.end_date.errors }}{{ form.end_date }}</div>
+        </div>
+        <fieldset id="av-week">
+            <legend>Repetir nos dias</legend>
+            {{ form.weekdays.errors }}
+            <div class="av-options av-weekdays">
+                {% for option in form.weekdays %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}
+            </div>
+            <small class="muted">Selecione um ou mais dias em um período de até 366 dias.</small>
+        </fieldset>
+        <fieldset>
+            <legend>Turno</legend>
+            {{ form.shift.errors }}
+            <div class="av-options">
+                {% for option in form.shift %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}
+            </div>
+            <small class="muted" id="av-shift-help" aria-live="polite">Manhã até 12h · Noite a partir das 18h.</small>
+        </fieldset>
+        <button type="submit" class="action">Registrar indisponibilidade</button>
+    </form>
+    <script src="{% static 'painel/availability.js' %}" defer></script>
+    <h2 class="section-title">Minhas indisponibilidades</h2>
+    <section class="av-list" aria-label="Indisponibilidades atuais e futuras">
+        {% for entry in entries %}
+        {% with period=entry.first %}
+            <article class="av-item">
+                <div class="av-row">
+                    <div>
+                        {% if entry.rows %}
+                            <strong>Indisponibilidade semanal · {{ entry.rows|length }} data{{ entry.rows|length|pluralize:"s" }}</strong>
+                            <small>{{ period.start_date|date:"d/m/Y" }} a {{ entry.last.end_date|date:"d/m/Y" }} · {{ period.get_shift_display }}</small>
+                        {% else %}
+                            <strong>{{ period.start_date|date:"d/m/Y" }}{% if period.end_date != period.start_date %} a {{ period.end_date|date:"d/m/Y" }}{% endif %} · {{ period.get_shift_display }}</strong>
+                        {% endif %}
+                        <small class="muted">{{ period.member.team.name }}{% if user.is_superuser or form.memberships|length > 1 %} · {{ period.member.team.church.name }}{% endif %}</small>
+                    </div>
+                    {% if not entry.rows %}
+                    <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover esta indisponibilidade?')">
+                        {% csrf_token %}<button class="av-remove" type="submit">Remover</button>
                     </form>
+                    {% endif %}
                 </div>
+                {% if entry.rows %}
+                <details>
+                    <summary>Ver datas e remover</summary>
+                    {% for occurrence in entry.rows %}
+                    <form class="av-row" method="post" action="{% url 'painel:availability_remove' occurrence.pk %}" onsubmit="return confirm('Remover somente esta data?')">
+                        {% csrf_token %}<span>{{ occurrence.start_date|date:"D, d/m/Y" }}</span>
+                        <button type="submit" class="av-remove" name="scope" value="single">Remover data</button>
+                    </form>
+                    {% endfor %}
+                    <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover as datas atuais e futuras desta recorrência nesta equipe?')">
+                        {% csrf_token %}<button type="submit" class="av-remove" name="scope" value="series">Remover recorrência</button>
+                    </form>
+                </details>
+                {% endif %}
             </article>
-        {% endfor %}
-        {% for period in periods %}
-            <article class="assignment-card">
-                <div class="team-avatar">{{ period.start_date|date:"d" }}</div>
-                <div class="assignment-info">
-                    <h3>{{ period.start_date|date:"d/m/Y" }} até {{ period.end_date|date:"d/m/Y" }}</h3>
-                    <p class="muted">{{ period.member.team.name }} · {{ period.member.team.church.name }}</p>
-                </div>
-                <form method="post" action="{% url 'painel:availability_remove' period.pk %}" onsubmit="return confirm('Remover esta indisponibilidade?');">
-                    {% csrf_token %}
-                    <button type="submit" class="danger-button">Remover</button>
-                </form>
-            </article>
+        {% endwith %}
         {% empty %}
-            {% if not recurring_groups %}<p class="muted">Nenhuma indisponibilidade atual ou futura registrada.</p>{% endif %}
+            <p class="muted">Nenhuma indisponibilidade atual ou futura.</p>
         {% endfor %}
     </section>
+    {% else %}
+        <p class="muted">Sua conta ainda não está vinculada a uma equipe ativa. Aceite o convite ou peça à liderança para conferir seu vínculo.</p>
+    {% endif %}
 </main>
 {% endblock %}

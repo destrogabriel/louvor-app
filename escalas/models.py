@@ -1,10 +1,9 @@
-from datetime import timedelta
-
 from django.db import models
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from equipe.availability import unavailable_for
 from equipe.models import Team, TeamMember, MinistryFunction
 
 class Event(models.Model):
@@ -78,6 +77,18 @@ class Event(models.Model):
     regular_key = models.CharField("Identificador da programação regular", max_length=32, blank=True, default="", editable=False)
     is_communion = models.BooleanField("Santa Ceia do Senhor", default=False)
     rehearsal_start_at = models.DateTimeField("Horário do ensaio (opcional)", null=True, blank=True)
+
+    @property
+    def is_first_sunday_ebd(self):
+        if self.event_type != self.EventType.SERVICE or not self.start_at:
+            return False
+        start = timezone.localtime(self.start_at)
+        day = start.date()
+        # The stable key survives changes to the title and service time.
+        return day.weekday() == 6 and day.day <= 7 and (
+            self.regular_key == f"{day}:ebd" or
+            (not self.regular_key and self.is_communion and start.hour < 12)
+        )
 
     @property
     def arrival_at(self):
@@ -295,20 +306,7 @@ class EventAssignment(models.Model):
         if not event.start_at or not event.end_at:
             return
 
-        start_date = timezone.localtime(
-            event.start_at
-        ).date()
-
-        end_date = timezone.localtime(
-            event.end_at - timedelta(microseconds=1)
-        ).date()
-
-        unavailable = member.unavailabilities.filter(
-            start_date__lte=end_date,
-            end_date__gte=start_date
-        ).exists()
-
-        if unavailable:
+        if unavailable_for(event).filter(member=member).exists():
             raise ValidationError({
                 "member": (
                     "O integrante está indisponível "

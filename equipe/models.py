@@ -120,6 +120,14 @@ class TeamMember(models.Model):
         return f"{self.user.username} - {self.team.name}"    
 
 class Unavailability(models.Model):
+    class Shift(models.TextChoices):
+        FULL = "FULL", "Dia inteiro"
+        MORNING = "MORNING", "Manhã"
+        NIGHT = "NIGHT", "Noite"
+
+    shift = models.CharField("Turno", max_length=7, choices=Shift.choices,
+                             default=Shift.FULL, db_default="FULL")
+    team_only = models.BooleanField("Restringir sugestões apenas nesta equipe", default=False, db_default=False)
 
     member = models.ForeignKey(
         TeamMember,
@@ -158,5 +166,5 @@ class Unavailability(models.Model):
         return (
             f"{self.member} - "
             f"{self.start_date:%d/%m/%Y} até "
-            f"{self.end_date:%d/%m/%Y}"
+            f"{self.end_date:%d/%m/%Y} · {self.get_shift_display()}"
         )

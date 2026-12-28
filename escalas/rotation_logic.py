@@ -13,11 +13,12 @@ def base_for_day(day, anchor_monday, first_base, second_base):
     return (first_base, second_base)[((week_start(day) - anchor_monday).days // 7) % 2]
 
 
-def regular_teams(day, anchor_monday, worship, first_base, second_base):
+def regular_teams(day, anchor_monday, worship, first_base, second_base, *, slot=None):
     if day.weekday() not in (4, 5, 6):
         return ()
     base = base_for_day(day, anchor_monday, first_base, second_base)
-    return (base,) if day.weekday() == 4 else (worship, base)
+    first_ebd = day.weekday() == 6 and day.day <= 7 and slot == "ebd"
+    return (base,) if day.weekday() == 4 or first_ebd else (worship, base)
 
 
 def same_day_allowed(used_teams, team_id):

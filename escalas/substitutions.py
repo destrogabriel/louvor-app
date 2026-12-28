@@ -1,10 +1,10 @@
 """Queries shared by substitution views and the normal assignment workflow."""
-from datetime import timedelta
 
 from django.db.models import BooleanField, Case, Exists, F, OuterRef, Q, Value, When
 from django.utils import timezone
 
-from equipe.models import TeamMember, Unavailability
+from equipe.availability import automatic_conflicts
+from equipe.models import TeamMember
 from equipe.permissions import teams_for
 from .models import Event, EventAssignment, SubstitutionRequest
 from .publication import valid_assignments
@@ -47,14 +47,7 @@ def requests_for(user):
 def eligible_replacements(item):
     """Same team, exact function, no conflicting dates/roles; no private data exposed."""
     event = item.event
-    start = timezone.localtime(event.start_at).date()
-    end = timezone.localtime(event.end_at - timedelta(microseconds=1)).date()
-    unavailable = Unavailability.objects.filter(
-        member__user_id=OuterRef("user_id"), member__is_active=True,
-        member__removed_at__isnull=True, member__team__is_active=True,
-        member__team__church__is_active=True,
-        start_date__lte=end, end_date__gte=start,
-    )
+    unavailable = automatic_conflicts(event)
     conflict = EventAssignment.overlapping(event).filter(member__user_id=OuterRef("user_id"))
     duplicate = EventAssignment.objects.filter(
         event=event, function_id=item.function_id, member__user_id=OuterRef("user_id"),

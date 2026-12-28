@@ -13,6 +13,7 @@ from escalas.models import Event
 from escalas.publication import events_for_teams
 
 from .recurring_forms import RecurringEventForm
+from .rotation_views import require_admin
 
 
 def duplicates(teams, title, schedule):
@@ -33,6 +34,7 @@ def ensure_no_duplicates(teams, title, schedule):
 @login_required
 @require_http_methods(["GET", "POST"])
 def recurring_event_create(request):
+    require_admin(request.user)
     teams = teams_for(request.user, leaders_only=True)
     if not teams.exists():
         raise PermissionDenied

@@ -62,7 +62,18 @@
             </details>
         </section>
         {% endif %}
-        {% if not reviewing %}<section class="louvor-hub-panel"><details><summary>Outras opções</summary><div class="agenda-header-actions"><a class="secondary-button" href="{% url 'painel:recurring_settings' %}?church={{ rule.church_id }}">Eventos recorrentes</a><a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>{% if user.is_superuser %}<a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>{% endif %}</div></details></section>{% endif %}
+        {% if user.is_superuser and not reviewing %}
+        <section class="louvor-hub-panel">
+            <details>
+                <summary>Outras opções</summary>
+                <div class="agenda-header-actions">
+                    <a class="secondary-button" href="{% url 'painel:recurring_settings' %}?church={{ rule.church_id }}">Eventos recorrentes</a>
+                    <a class="secondary-button" href="{% url 'painel:monthly_roster' %}">Montagem por equipe</a>
+                    <a class="secondary-button" href="{% url 'painel:cleanup_test_events' %}?church={{ rule.church_id }}">Limpar rascunhos de teste</a>
+                </div>
+            </details>
+        </section>
+        {% endif %}
     {% endif %}
 </main>
 <script src="{% static 'painel/louvor_month_scope.js' %}" defer></script>

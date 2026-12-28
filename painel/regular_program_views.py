@@ -83,8 +83,7 @@ def serialize_program(data):
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def recurring_settings(request):
-    if not teams_for(request.user, leaders_only=True).exists() and not request.user.is_superuser:
-        raise PermissionDenied
+    require_admin(request.user)
     churches = rotation_churches(request.user)
     first = churches.first()
     scope = ChurchScope(request.GET or ({"church": first.pk} if first else {}), churches=churches)
@@ -256,14 +255,16 @@ def regular_program(request):
     approved = None
     action = request.POST.get("action") if request.method == "POST" else None
     if request.method == "POST":
-        if action == "preview":  # compatibility with the earlier batch form
-            data = request.POST
+        if action == "preview":
+            # Legacy batch forms may specify their own times. Leaders always use the saved program.
+            if request.user.is_superuser:
+                data = request.POST
         elif action in ("apply", "manual", "create_services", "automatic", "edit_slot"):
             try:
                 approved = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=MAX_AGE)
                 if (approved["rule"], approved["church"], approved["month"], approved["user"]) != (rule.pk, church.pk, month.isoformat(), request.user.pk):
                     raise signing.BadSignature
-                if action == "apply":
+                if action == "apply" and request.user.is_superuser:
                     data = approved["settings"]
             except (signing.BadSignature, KeyError, ValueError, TypeError):
                 return HttpResponseBadRequest("Prévia inválida ou expirada.")
@@ -272,7 +273,10 @@ def regular_program(request):
     form = ProgramForm(data)
     context["form"] = form
     if not form.is_valid():
-        context["error"] = "Revise os horários em Eventos recorrentes antes de montar o mês."
+        context["error"] = (
+            "Revise os horários em Eventos recorrentes antes de montar o mês."
+            if request.user.is_superuser else "Peça ao administrador para revisar os horários dos cultos."
+        )
         return render(request, "painel/regular_program.html", context)
     rows = preview_program(rule, month, form.cleaned_data)
     current = signature(rule, month, request.user, form, rows)

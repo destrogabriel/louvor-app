@@ -860,7 +860,6 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
         overflow-wrap: anywhere;
         padding: 8px 5px;
     }
-    .agenda-primary-actions:not(.has-drafts) > a:last-child { grid-column: 1 / -1; }
     .agenda-primary-actions .agenda-label-full { display: none; }
     .agenda-primary-actions .agenda-label-compact { display: inline; }
 }
@@ -873,14 +872,15 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
     }
 }
 
-/* Tablets e celulares em paisagem com largura suficiente. */
+/* Duas ações por linha. A terceira ocupa a linha toda quando estiver sozinha. */
+@media (max-width: 599px) {
+    .agenda-primary-actions > a:nth-child(3):last-child { grid-column: 1 / -1; }
+}
 @media (min-width: 600px) and (max-width: 767px) {
     .agenda-header-actions.agenda-primary-actions {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .agenda-primary-actions:not(.has-drafts) > a:last-child { grid-column: auto; }
-    .agenda-header-actions.agenda-primary-actions.has-drafts {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
     }
 }
 

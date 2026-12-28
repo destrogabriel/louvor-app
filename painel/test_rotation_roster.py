@@ -375,8 +375,8 @@ class RotationRosterTests(TestCase):
     def recurring_settings_url(self):
         return reverse("painel:recurring_settings") + f"?church={self.church.pk}"
 
-    def test_recurring_settings_leader_saves_for_future_batches(self):
-        self.client.force_login(self.leader)
+    def test_admin_saves_recurring_settings_for_future_leader_batches(self):
+        self.client.force_login(self.admin)
         response = self.client.get(self.recurring_settings_url())
         self.assertEqual(response.status_code, 200)
         data = self.program_data()
@@ -386,6 +386,7 @@ class RotationRosterTests(TestCase):
         self.assertEqual(self.rule.program_settings["ebd_title"], "Escola Bíblica Dominical")
         self.assertEqual(self.rule.program_settings["ebd_start"], "10:00")
         self.assertEqual(timezone.localtime(self.ebd.start_at).hour, 9)
+        self.client.force_login(self.leader)
         response = self.client.get(self.program_url())
         row = next(r for r in response.context["rows"] if r["key"].endswith(":ebd"))
         self.assertEqual(row["title"], "Escola Bíblica Dominical")
@@ -398,7 +399,7 @@ class RotationRosterTests(TestCase):
 
     def test_recurring_settings_permissions_and_validation(self):
         data = self.program_data(); data["ebd_end"] = "08:00"
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         response = self.client.post(self.recurring_settings_url(), data)
         self.assertIn("ebd_end", response.context["form"].errors)
         self.rule.refresh_from_db(); self.assertEqual(self.rule.program_settings, {})
@@ -408,7 +409,7 @@ class RotationRosterTests(TestCase):
         stranger = get_user_model().objects.create_user(username="unrelated_rotation_leader")
         TeamMember.objects.create(team=self.foreign, user=stranger, access_level="LEADER")
         self.client.force_login(stranger)
-        self.client.post(self.recurring_settings_url(), self.program_data())
+        self.assertEqual(self.client.post(self.recurring_settings_url(), self.program_data()).status_code, 403)
         self.rule.refresh_from_db(); self.assertEqual(self.rule.program_settings, {})
 
     def test_create_services_creates_only_drafts_and_reuses_events(self):
@@ -475,16 +476,63 @@ class RotationRosterTests(TestCase):
         self.assertContains(changed, "A programação mudou")
         self.assertFalse(Event.objects.exclude(regular_key="").exists())
 
-    def test_agenda_exposes_creation_actions_and_pending_drafts(self):
+    def test_agenda_and_month_tools_follow_account_permissions(self):
+        for actor in (self.admin, self.leader):
+            self.client.force_login(actor)
+            for route in ("agenda_list", "calendar_view"):
+                response = self.client.get(reverse(f"painel:{route}"))
+                self.assertContains(response, "+ Novo evento")
+                self.assertContains(response, "Montar escala do mês")
+                self.assertContains(response, f'href="{reverse("painel:regular_program")}"')
+                self.assertContains(response, "Rascunhos (4)")
+                self.assertNotContains(response, "Gerar programação regular")
+                self.assertNotContains(response, "Montar por rodízio")
+                self.assertContains(response, "Eventos recorrentes", count=int(actor.is_superuser))
+            month = self.client.get(self.program_url())
+            self.assertContains(month, "Editar escala")
+            for tool in ("Outras opções", "Eventos recorrentes", "Montagem por equipe", "Limpar rascunhos de teste"):
+                self.assertContains(month, tool, count=int(actor.is_superuser))
+            review = self.client.get(self.program_url()+"&revisar=1")
+            self.assertNotContains(review, "Outras opções")
+
+    def test_recurring_endpoints_require_global_admin_even_for_a_leader_who_ministers(self):
+        before = Event.objects.count()
+        minister = self.vocal_members["minister"].user
+        TeamMember.objects.get(user=self.leader, team=self.worship).functions.add(self.roles["minister"])
+        for actor in (self.leader, minister, self.vocal_members["tenor"].user):
+            self.client.force_login(actor)
+            for url in (self.recurring_settings_url(), reverse("painel:recurring_event_create")):
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url, self.program_data()).status_code, 403)
+            self.assertNotContains(self.client.get(reverse("painel:calendar_view")), "Eventos recorrentes")
+        self.rule.refresh_from_db()
+        self.assertFalse(self.rule.program_settings)
+        self.assertEqual(Event.objects.count(), before)
+
+    def test_non_rotation_leader_can_still_build_monthly_roster(self):
+        leader = get_user_model().objects.create_user(username="leader_special")
+        TeamMember.objects.create(team=self.special, user=leader, access_level="LEADER")
+        self.client.force_login(leader)
+        calendar = self.client.get(reverse("painel:calendar_view"))
+        self.assertContains(calendar, f'href="{reverse("painel:monthly_roster")}"')
+        self.assertNotContains(calendar, "Eventos recorrentes")
+        self.assertNotContains(calendar, reverse("painel:recurring_event_create"))
+        self.assertEqual(self.client.get(reverse("painel:monthly_roster")).status_code, 200)
+
+    def test_legacy_month_form_cannot_override_admin_program_for_leaders(self):
+        self.rule.program_settings = {"ebd_title": "EBD definida pelo administrador"}
+        self.rule.save(update_fields=["program_settings"])
         self.client.force_login(self.leader)
-        for route in ("agenda_list", "calendar_view"):
-            response = self.client.get(reverse(f"painel:{route}"))
-            self.assertContains(response, "+ Novo evento")
-            self.assertContains(response, "Montar escala do mês")
-            self.assertContains(response, "Eventos recorrentes")
-            self.assertContains(response, "Rascunhos (4)")
-            self.assertNotContains(response, "Gerar programação regular")
-            self.assertNotContains(response, "Montar por rodízio")
+        data = self.program_data()
+        data["ebd_title"] = "Outro título"
+        page = self.client.post(self.program_url(), data)
+        row = next(row for row in page.context["rows"] if row["key"].endswith(":ebd"))
+        self.assertEqual(row["title"], self.rule.program_settings["ebd_title"])
+        self.rule.program_settings = {"ebd_title": "EBD atualizada"}
+        self.rule.save(update_fields=["program_settings"])
+        reply = self.client.post(self.program_url(), {"action": "apply", "token": page.context["token"]})
+        self.assertContains(reply, "A programação mudou")
+        self.assertFalse(Event.objects.exclude(regular_key="").exists())
 
     def test_automatic_month_does_not_change_manual_formation(self):
         self.ebd.regular_key = f"{self.sunday}:ebd"; self.ebd.save()

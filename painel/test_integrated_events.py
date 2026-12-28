@@ -170,11 +170,16 @@ class IntegratedEventTests(TestCase):
         self.assertEqual(EventUpdateNotice.objects.filter(event=self.event, recipient=self.singer).count(), 1)
         self.assertFalse(own_future_assignments(self.singer).exists())
 
-    def test_recurring_events_copy_participants(self):
-        self.client.force_login(self.base_leader)
+    def test_only_admin_can_create_recurring_events_with_participants(self):
         data = self.event_data([self.vocal.pk])
         data.update({"title": "Culto recorrente", "frequency": "weekly", "occurrences": 2, "action": "create"})
-        response = self.client.post(reverse("painel:recurring_event_create"), data)
+        url = reverse("painel:recurring_event_create")
+        self.client.force_login(self.base_leader)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.assertFalse(Event.objects.filter(title="Culto recorrente").exists())
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302)
         events = Event.objects.filter(title="Culto recorrente")
         self.assertEqual(events.count(), 2)

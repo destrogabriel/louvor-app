@@ -1,11 +1,13 @@
-<div class="agenda-header-actions agenda-primary-actions{% if draft_count %} has-drafts{% endif %}">
+<div class="agenda-header-actions agenda-primary-actions">
     <a class="action" href="{% url 'painel:event_create' %}">+ Novo evento</a>
     {% if louvor_can_rotate %}
-    <a class="secondary-button" href="{% url 'painel:regular_program' %}"><span class="agenda-label-full">Montar escala do mês</span><span class="agenda-label-compact">Escala do mês</span></a>
-    <a class="secondary-button" href="{% url 'painel:recurring_settings' %}">Eventos recorrentes</a>
+        {% url 'painel:regular_program' as month_url %}
     {% else %}
-    <a class="secondary-button" href="{% url 'painel:monthly_roster' %}"><span class="agenda-label-full">Montar escala do mês</span><span class="agenda-label-compact">Escala do mês</span></a>
-    <a class="secondary-button" href="{% url 'painel:recurring_event_create' %}">Eventos recorrentes</a>
+        {% url 'painel:monthly_roster' as month_url %}
+    {% endif %}
+    <a class="secondary-button" href="{{ month_url }}"><span class="agenda-label-full">Montar escala do mês</span><span class="agenda-label-compact">Escala do mês</span></a>
+    {% if user.is_superuser %}
+    <a class="secondary-button" href="{% url 'painel:recurring_settings' %}">Eventos recorrentes</a>
     {% endif %}
     {% if draft_count %}
     <a class="secondary-button agenda-drafts" href="{% url 'painel:calendar_view' %}?modo=rascunhos{% if selected_day %}&amp;mes={{ month_key }}&amp;dia={{ selected_day|date:'Y-m-d' }}{% endif %}">Rascunhos ({{ draft_count }})</a>

@@ -97,31 +97,46 @@ class MinistryReportTests(TestCase):
         dashboard = self.client.get(reverse("painel:dashboard"))
         self.assertNotContains(dashboard, 'href="' + reverse("painel:ministry_reports") + '"')
 
-    def test_leader_menu_and_default_period_summary(self):
-        self.client.force_login(self.leader)
-        r = self.get()
+    def test_active_leaders_cannot_open_reports_even_for_their_own_team(self):
+        url = reverse("painel:ministry_reports")
+        self.leader.is_staff = True
+        self.leader.save(update_fields=["is_staff"])
+        for user, team in ((self.leader, self.base), (self.vocal_leader, self.vocal)):
+            self.client.force_login(user)
+            self.assertNotContains(self.client.get(reverse("painel:dashboard")), f'href="{url}"')
+            self.assertEqual(self.get().status_code, 403)
+            self.assertEqual(self.client.head(url).status_code, 403)
+            for tab in ("resumo", "historico", "integrantes", "musicas"):
+                with self.subTest(user=user, tab=tab):
+                    self.assertEqual(self.get(equipe=team.pk, aba=tab).status_code, 403)
+
+    def test_admin_menu_and_default_period_summary(self):
+        self.client.force_login(self.admin)
+        r = self.get(equipe=self.base.pk)
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'href="' + reverse("painel:ministry_reports") + '"')
         self.assertEqual(r.context["period_start"], self.today - timedelta(days=29))
         self.assertEqual(r.context["counts"], {"events": 2, "people": 2, "total": 4,
             "confirmed": 2, "pending": 1, "declined": 1, "rate": 50, "decline_rate": 25})
-        self.assertNotContains(r, "Outra equipe relatório")
-        self.assertNotContains(r, "Externa relatório")
+        self.assertContains(r, "Outra equipe relatório")
+        self.assertContains(r, "Externa relatório")
         functions = {x["function_id"]: x for x in r.context["functions"]}
         self.assertEqual(functions[self.instrument.pk]["total"], 3)
         self.assertEqual(functions[self.voice.pk]["pending"], 1)
 
-    def test_unmanaged_team_and_invalid_filter_rejected(self):
-        self.client.force_login(self.leader)
-        for team in (self.vocal.pk, self.other.pk, self.foreign_team.pk, "99999999999999999999999", "invalid"):
+    def test_inactive_team_and_invalid_filter_rejected(self):
+        self.client.force_login(self.admin)
+        Team.objects.filter(pk=self.other.pk).update(is_active=False)
+        Church.objects.filter(pk=self.foreign_church.pk).update(is_active=False)
+        for team in (self.other.pk, self.foreign_team.pk, "99999999999999999999999", "invalid"):
             r = self.get(equipe=team)
             self.assertEqual(r.status_code, 400)
             self.assertFalse(r.context["has_results"])
             self.assertNotContains(r, "Resumo do período", status_code=400)
 
     def test_members_are_deduplicated_and_historical_links_preserved(self):
-        self.client.force_login(self.leader)
-        r = self.get(aba="integrantes")
+        self.client.force_login(self.admin)
+        r = self.get(aba="integrantes", equipe=self.base.pk)
         rows = {row["user_id"]: row for row in r.context["member_rows"]}
         self.assertEqual(rows[self.ana.user_id]["events"], 2)
         self.assertEqual(rows[self.ana.user_id]["total"], 3)
@@ -145,17 +160,17 @@ class MinistryReportTests(TestCase):
         self.assertEqual(r.context["counts"]["events"], 4)
         self.assertEqual(r.context["counts"]["total"], 8)
 
-    def test_secondary_team_leader_gets_only_own_assignments(self):
-        self.client.force_login(self.vocal_leader)
-        r = self.get(aba="historico")
+    def test_admin_secondary_team_filter_gets_only_its_assignments(self):
+        self.client.force_login(self.admin)
+        r = self.get(aba="historico", equipe=self.vocal.pk)
         self.assertEqual(r.context["counts"]["events"], 1)
         self.assertEqual(r.context["counts"]["total"], 2)
         self.assertEqual(r.context["event_rows"][0]["stats"]["total"], 2)
         self.assertEqual(r.context["event_rows"][0]["event"].pk, self.old.pk)
 
     def test_history_excludes_future_cancelled_draft_outside_and_other_teams(self):
-        self.client.force_login(self.leader)
-        r = self.get(aba="historico")
+        self.client.force_login(self.admin)
+        r = self.get(aba="historico", equipe=self.base.pk)
         rows = r.context["event_rows"]
         self.assertEqual([row["event"].pk for row in rows], [self.old.pk, self.second.pk])
         self.assertEqual(rows[0]["stats"]["total"], 1)
@@ -165,27 +180,28 @@ class MinistryReportTests(TestCase):
             self.assertNotContains(r, event.title)
 
     def test_shared_repertoire_counts_distinct_events_and_archived_songs(self):
-        self.client.force_login(self.leader)
-        r = self.get(aba="musicas")
+        self.client.force_login(self.admin)
+        r = self.get(aba="musicas", equipe=self.base.pk)
         rows = list(r.context["song_rows"])
         self.assertEqual([(row["song_id"], row["uses"]) for row in rows], [(self.song.pk, 2), (self.archived.pk, 1)])
         self.assertNotContains(r, self.foreign_song.title)
-        self.client.force_login(self.vocal_leader)
-        self.assertEqual(list(self.get(aba="musicas").context["song_rows"])[0]["uses"], 1)
+        self.assertEqual(list(self.get(aba="musicas", equipe=self.vocal.pk).context["song_rows"])[0]["uses"], 1)
 
     def test_dates_and_sort_validation(self):
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         for params in ({"inicio": "2020-01-01"}, {"inicio": "invalid"},
             {"inicio": self.today.isoformat(), "fim": (self.today-timedelta(days=1)).isoformat()},
             {"fim": (self.today+timedelta(days=1)).isoformat()}, {"ordem": "invalid"}):
             self.assertEqual(self.get(**params).status_code, 400)
         day = timezone.localtime(self.old.start_at).date().isoformat()
         r = self.get(inicio=day, fim=day, aba="historico")
+        self.assertEqual(r.context["counts"]["events"], 3)
+        r = self.get(inicio=day, fim=day, aba="historico", equipe=self.base.pk)
         self.assertEqual(r.context["counts"]["events"], 1)
         self.assertEqual(r.context["event_rows"][0]["event"].pk, self.old.pk)
 
     def test_sort_zero_first_and_preserve_filters_in_tabs(self):
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         r = self.get(aba="integrantes", ordem="menos", equipe=self.base.pk)
         self.assertEqual(r.context["member_rows"][0]["events"], 0)
         for tab in r.context["tabs"]:
@@ -194,14 +210,14 @@ class MinistryReportTests(TestCase):
         self.assertIn("aba=integrantes", r.context["pagination_query"])
 
     def test_empty_period_has_zero_summary_and_no_division_error(self):
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         r = self.get(inicio=self.today.isoformat(), fim=self.today.isoformat())
         self.assertEqual(r.context["counts"]["total"], 0)
         self.assertEqual(r.context["counts"]["rate"], 0)
         self.assertContains(r, "Nenhuma escalação registrada")
 
     def test_read_only_and_no_cache(self):
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         url = reverse("painel:ministry_reports")
         self.assertEqual(self.client.post(url, {}).status_code, 405)
         r = self.get()
@@ -220,8 +236,8 @@ class MinistryReportTests(TestCase):
         Event.objects.create(team=self.base, title="Ainda em andamento",
             event_type=Event.EventType.SERVICE, start_at=now-timedelta(minutes=10),
             end_at=now+timedelta(hours=1), is_published=True)
-        self.client.force_login(self.leader)
-        r = self.get(aba="historico")
+        self.client.force_login(self.admin)
+        r = self.get(aba="historico", equipe=self.base.pk)
         self.assertEqual(r.context["counts"]["events"], 2)
         self.assertNotContains(r, "Ainda em andamento")
 
@@ -235,7 +251,7 @@ class MinistryReportTests(TestCase):
         Event.objects.bulk_create([Event(team=self.base, title=f"Evento adicional {i}",
             event_type=Event.EventType.SERVICE, start_at=start, end_at=start+timedelta(hours=1),
             is_published=True) for i in range(16)])
-        self.client.force_login(self.leader)
+        self.client.force_login(self.admin)
         r = self.get(aba="historico", equipe=self.base.pk, page=2)
         self.assertEqual(r.context["page_obj"].paginator.count, 18)
         self.assertEqual(r.context["page_obj"].number, 2)

@@ -41,6 +41,8 @@
         enable.disabled = Notification.permission === "denied";
     }
     enable.addEventListener("click", async () => {
+        const finish = window.louvorFeedback?.begin(enable, root, null, true);
+        if (finish === null) return;
         enable.disabled = true;
         try {
             // Request permission directly within the user's click (required on iOS).
@@ -62,9 +64,14 @@
             showEnabled(true);
             message("Notificações ativadas neste aparelho.");
         } catch (err) { message(err.message || "Não foi possível ativar as notificações."); }
-        finally { enable.disabled = Notification.permission === "denied"; }
+        finally {
+            finish?.();
+            enable.disabled = Notification.permission === "denied";
+        }
     });
     disable.addEventListener("click", async () => {
+        const finish = window.louvorFeedback?.begin(disable, root, null, true);
+        if (finish === null) return;
         disable.disabled = true;
         try {
             const sub = await registration.pushManager.getSubscription();
@@ -75,7 +82,10 @@
             showEnabled(false);
             message("Notificações desativadas neste aparelho.");
         } catch (err) { message(err.message || "Não foi possível desativar as notificações."); }
-        finally { disable.disabled = false; }
+        finally {
+            finish?.();
+            disable.disabled = false;
+        }
     });
     refresh().catch(err=>message(err.message || "Não foi possível preparar as notificações."));
 })();

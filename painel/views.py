@@ -2,14 +2,14 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from django.db.models import Count, Q, Exists, OuterRef
-from django.core.exceptions import PermissionDenied
 
 from equipe.models import Team
 from usuarios.models import MemberContact
-from equipe.permissions import teams_for, can_manage_team
+from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import visible_events_for, own_future_assignments
 
+from .catalog_views import require_admin
 from .forms import TeamForm
 from notificacoes.announcements import announcement_teams, visible_announcements, with_read_state
 from notificacoes.push_config import push_enabled
@@ -80,20 +80,9 @@ def dashboard(request):
 
 @login_required
 def team_list(request):
-
+    require_admin(request.user)
     search = request.GET.get("q", "").strip()
-
-    can_manage = (
-        request.user.is_superuser
-        and request.user.is_active
-    )
-
-    if can_manage:
-        teams = Team.objects.all()
-    else:
-        teams = teams_for(request.user, leaders_only=True)
-        if not teams.exists():
-            return redirect("painel:member_directory")
+    teams = Team.objects.all()
 
     if search:
         teams = teams.filter(
@@ -108,15 +97,14 @@ def team_list(request):
     return render(request, "painel/teams.html", {
         "teams": teams,
         "search": search,
-        "can_manage": can_manage,
+        "can_manage": True,
     })
 
 
 @login_required
 def team_form(request, pk=None):
 
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
+    require_admin(request.user)
 
     team = None
 

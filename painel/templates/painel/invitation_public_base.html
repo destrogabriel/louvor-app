@@ -6,6 +6,7 @@
     <title>{% block title %}Convite | Louvor APP{% endblock %}</title>
     <link rel="icon" href="{% static 'painel/pwa/icon-192.png' %}">
     <link rel="stylesheet" href="{% static 'painel/invitation_premium.css' %}">
+    <link rel="stylesheet" href="{% static 'painel/louvor_request_feedback.css' %}">
     <script src="{% static 'painel/louvor_theme.js' %}"></script>
 </head>
 <body class="invite-page">
@@ -19,6 +20,7 @@
         </section>
         <footer class="invite-footer">Louvor APP</footer>
     </main>
+    {% include "painel/request_feedback.html" %}
     <script src="{% static 'painel/password.js' %}" defer></script>
 </body>
 </html>

@@ -1,10 +1,9 @@
-"""Read-only ministry reports, using the current leader/team permission scope."""
+"""Read-only ministry reports, available to administrators only."""
 from datetime import timedelta
 from urllib.parse import urlencode
 
 from django import forms
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.shortcuts import render
@@ -17,6 +16,8 @@ from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment
 from escalas.publication import events_for_teams, valid_assignments
 from musicas.models import EventSong
+
+from .catalog_views import require_admin
 
 
 TABS = (("resumo", "Visão geral"), ("integrantes", "Integrantes"),
@@ -112,10 +113,9 @@ def member_rows(assignments, teams, order):
 @login_required
 @require_safe
 def ministry_reports(request):
+    require_admin(request.user)
     managed = teams_for(request.user, leaders_only=True)
     team_options = list(managed.select_related("church").order_by("church__name", "name", "pk"))
-    if not request.user.is_active or (not request.user.is_superuser and not team_options):
-        raise PermissionDenied
     today = timezone.localdate()
     params = request.GET.copy()
     for key, default in (("inicio", (today - timedelta(days=29)).isoformat()),

@@ -31,3 +31,54 @@
 .function-tag.louvor-category-other {background:#334155;color:#e2e8f0;}
 .louvor-nav-link:focus-visible,.app-shell .action:focus-visible,.app-shell .secondary-button:focus-visible {outline:2px solid #a5b4fc;outline-offset:3px;}
 @media(prefers-reduced-motion:reduce){[data-louvor-nav] .louvor-nav-link{transition:none;}}
+
+/* The sidebar also serves as the mobile drawer. Only the drawer has a second nav. */
+html.louvor-mobile-ready .louvor-mobile-drawer .side-nav [data-bottom-shortcut] {
+    display: none;
+}
+.side-nav .side-group summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border-radius: 10px;
+    list-style: none;
+    cursor: pointer;
+    font-size: .875rem;
+    color: var(--text);
+}
+.side-group summary::-webkit-details-marker {display: none;}
+.side-group summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: 0 5px 3px auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.side-group[open] summary::after {transform: rotate(225deg); margin-bottom: -3px;}
+.side-group[open] summary, .side-group summary:hover {background: #818cf818;}
+.side-group summary:focus-visible {outline: 2px solid var(--primary); outline-offset: -2px;}
+.side-nav .side-group > a {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    margin: 2px 0 0 30px;
+    overflow-wrap: anywhere;
+}
+/* The group already has an icon. Align every secondary label with its title. */
+.side-nav .side-group > a .louvor-nav-icon {display:none;}
+@media (max-width: 767px) {
+    .louvor-mobile-drawer[open] {scroll-padding-top: 72px;}
+    .louvor-mobile-drawer .louvor-drawer-header {
+        position:sticky;
+        z-index:1;
+        top:-12px;
+        margin:-12px 0 0;
+        padding:12px 0;
+        background:inherit;
+    }
+}

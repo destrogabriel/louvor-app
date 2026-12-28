@@ -19,6 +19,11 @@ function setup() {
     const overlay = element(), status = element(), close = element();
     overlay.querySelector = query => query === "button" ? close : status;
     close.addEventListener = (type, fn) => close[type] = fn;
+    const drawer = {open:false, close(){this.open=false;}};
+    const visits = [], frames = new Set();
+    const paint = () => {
+        for (const fn of [...frames]) { frames.delete(fn); fn(); }
+    };
     const timers = new Map();
     const advance = time => {
         for (const [fn, delay] of timers) if (delay <= time) {
@@ -26,10 +31,13 @@ function setup() {
         }
     };
     const loc = new URL("https://app.test/agenda/");
+    loc.assign = url => visits.push(url);
+    browser.requestAnimationFrame = fn => {frames.add(fn); return fn;};
+    browser.cancelAnimationFrame = fn => frames.delete(fn);
     vm.runInNewContext(src, {
         setTimeout: (fn, delay) => {timers.set(fn, delay); return fn;},
         clearTimeout: fn => timers.delete(fn),
-        document: {getElementById: () => overlay, addEventListener: (type, fn) => doc[type] = fn},
+        document: {getElementById: id => id==="louvor-progress" ? overlay : drawer, addEventListener: (type, fn) => doc[type] = fn},
         window: Object.assign(browser, {location: loc, addEventListener: (type, fn) => win[type] = fn}),
         location: loc, URL
     });
@@ -39,12 +47,13 @@ function setup() {
         const e = {target:form, submitter:button, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
         doc.submit(e); return e;
     };
-    const click = (href, attrs = {}, overrides = {}) => {
+    const click = (href, attrs = {}, overrides = {}, menu = false) => {
         const a = Object.assign(element({href, ...attrs}), {href:new URL(href,loc).href});
-        const e = {target:{closest:()=>a}, button:0, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
+        a.closest = () => menu ? drawer : null;
+        const e = {target:{closest:()=>a}, cancelable:true, button:0, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
         doc.click(e); return {e,a};
     };
-    return {button, form, submit, click, overlay, status, close, advance, feedback:browser.louvorFeedback, reset:win.pageshow, hide:win.pagehide};
+    return {drawer, visits, paint, button, form, submit, click, overlay, status, close, advance, feedback:browser.louvorFeedback, reset:win.pageshow, hide:win.pagehide};
 }
 let count = 0;
 function test(name, fn) {fn(); count++; console.log("OK", name);}
@@ -168,6 +177,59 @@ test("atualização parcial não duplica e não apaga um envio posterior",()=>{
     assert.equal(s.feedback.begin(s.button, "day2"),null);
     s.reset();
     s.feedback.begin(s.button,"day3")();
+    assert.equal(s.overlay.hidden,true);
+});
+test("Mais fecha e mostra o aviso antes de abrir a página uma única vez",()=>{
+    const s=setup();
+    s.drawer.open=true;
+    const {e}=s.click("/convites/", {}, {}, true);
+    assert.equal(e.defaultPrevented,true);
+    assert.equal(s.drawer.open,false);
+    assert.equal(s.status.textContent,"Carregando…");
+    assert.equal(s.overlay.hidden,false);
+    s.paint();
+    assert.equal(s.visits.length,0);
+    assert.equal(s.click("/convites/", {}, {}, true).e.defaultPrevented,true);
+    s.paint();
+    s.advance(200);
+    assert.deepEqual(s.visits,["https://app.test/convites/"]);
+    s.reset();
+    assert.equal(s.overlay.hidden,true);
+});
+test("menu não depende de animação e uma saída cancela a navegação pendente",()=>{
+    const s=setup();
+    s.click("/mural/", {}, {}, true);
+    s.advance(150);
+    s.paint();s.paint();
+    assert.deepEqual(s.visits,["https://app.test/mural/"]);
+    s.click("/convites/", {}, {}, true);
+    s.hide();
+    s.paint();s.paint();s.advance(200);
+    assert.equal(s.visits.length,1);
+    assert.equal(s.overlay.hidden,true);
+});
+test("links com modificador e nova aba preservam o menu e a navegação nativa",()=>{
+    const s=setup();
+    s.drawer.open=true;
+    assert.equal(s.click("/convites/", {}, {metaKey:true}, true).e.defaultPrevented,false);
+    assert.equal(s.click("/mural/", {target:"_blank"}, {}, true).e.defaultPrevented,false);
+    s.paint();s.paint();s.advance(250);
+    assert.equal(s.visits.length,0);
+    assert.equal(s.overlay.hidden,true);
+    assert.equal(s.drawer.open,true);
+});
+test("envio do menu e ações assíncronas usam Processando sem duplicação",()=>{
+    const s=setup();
+    s.drawer.open=true;
+    assert.equal(s.submit().defaultPrevented,false);
+    assert.equal(s.drawer.open,false);
+    assert.equal(s.status.textContent,"Processando…");
+    s.reset();
+    const done=s.feedback.begin(s.button,"push",null,true);
+    assert.equal(s.status.textContent,"Processando…");
+    assert.equal(s.feedback.begin(s.button,"push",null,true),null);
+    assert.equal(s.click("/agenda/").e.defaultPrevented,true);
+    done();
     assert.equal(s.overlay.hidden,true);
 });
 console.log(count+" grupos aprovados.");

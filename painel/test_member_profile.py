@@ -174,10 +174,33 @@ class MemberProfileTests(TestCase):
                 if actor == self.leader:
                     self.assertNotContains(response, 'class="side-heading">ADMINISTRAÇÃO')
                     self.assertEqual(self.client.get(self.url("church_list")).status_code, 403)
-                    teams = self.client.get(self.url("team_list")).context["teams"]
-                    self.assertEqual(list(teams), [self.team])
+                    self.assertEqual(self.client.get(self.url("team_list")).status_code, 403)
+                    self.assertNotContains(response, f'href="{self.url("team_list")}"')
                     memberships = self.client.get(self.url("member_manage", self.peer.pk)).context["memberships"]
                     self.assertEqual([m.team_id for m in memberships], [self.team.pk])
+
+    def test_navigation_groups_and_team_management_permissions(self):
+        for actor in (self.member, self.leader, self.admin):
+            with self.subTest(actor=actor.username):
+                self.client.force_login(actor)
+                response = self.client.get(self.url("dashboard"))
+                nav = response.content.decode().split('aria-label="Menu principal">', 1)[1].split("</nav>", 1)[0]
+                for name in ("dashboard", "calendar_view", "my_assignments", "notification_list"):
+                    self.assertIn(f'href="{self.url(name)}" data-bottom-shortcut', nav)
+                self.assertEqual(nav.count("<a "), 9 + (10 if actor == self.admin else 2 if actor == self.leader else 0))
+                for name in ("invitation_list", "member_list"):
+                    self.assertEqual(f'href="{self.url(name)}"' in nav, actor != self.member)
+                for name in ("team_list", "ministry_reports", "rotation_settings", "audit_history"):
+                    self.assertEqual(f'href="{self.url(name)}"' in nav, actor == self.admin)
+                for name in ("team_list", "team_create"):
+                    self.assertEqual(self.client.get(self.url(name)).status_code, 200 if actor == self.admin else 403)
+                if actor == self.admin:
+                    self.assertLess(nav.index(self.url("invitation_list")), nav.index(self.url("team_list")))
+                    self.assertEqual(nav.count('<details class="side-group">'), 2)
+                    self.assertContains(self.client.get(self.url("function_list")), '<details class="side-group" open>', count=1)
+                else:
+                    self.assertNotIn('class="side-group"', nav)
+                    self.assertEqual(self.client.post(self.url("team_edit", self.team.pk), {"name":"A"}).status_code, 403)
 
     def test_profile_requires_csrf(self):
         client = Client(enforce_csrf_checks=True)

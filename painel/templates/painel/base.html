@@ -47,24 +47,24 @@
              data-unread="{{ louvor_unread_count|default:0 }}"
              aria-label="Menu principal">
 
-            <small class="side-heading">PRINCIPAL</small>
+            <small class="side-heading" data-bottom-shortcut>PRINCIPAL</small>
 
-            <a href="{% url 'painel:dashboard' %}"
+            <a href="{% url 'painel:dashboard' %}" data-bottom-shortcut
                class="{% if current_page == 'dashboard' %}active{% endif %}">
                 Início
             </a>
 
-            <a href="{% url 'painel:calendar_view' %}"
+            <a href="{% url 'painel:calendar_view' %}" data-bottom-shortcut
                class="{% if current_page == 'agenda_list' or current_page == 'calendar_view' or current_page == 'event_detail' or current_page == 'event_create' or current_page == 'event_edit' or current_page == 'repertoire' or current_page == 'repertoire_edit' %}active{% endif %}">
                 Agenda
             </a>
 
-            <a href="{% url 'painel:my_assignments' %}"
+            <a href="{% url 'painel:my_assignments' %}" data-bottom-shortcut
                class="{% if current_page == 'my_assignments' or current_page == 'substitution_list' or current_page == 'substitution_create' %}active{% endif %}">
                 Minhas escalas
             </a>
 
-            <a href="{% url 'painel:notification_list' %}"
+            <a href="{% url 'painel:notification_list' %}" data-bottom-shortcut
                class="{% if current_page == 'notification_list' %}active{% endif %}">
                 Notificações
             </a>
@@ -97,53 +97,50 @@
             {% if louvor_can_manage %}
             <small class="side-heading">{% if user.is_superuser %}ADMINISTRAÇÃO{% else %}GESTÃO MINISTERIAL{% endif %}</small>
 
-            <a href="{% url 'painel:ministry_reports' %}"
-               class="louvor-nav-link{% if current_page == 'ministry_reports' %} active{% endif %}"{% if current_page == 'ministry_reports' %} aria-current="page"{% endif %}>
-                <svg class="louvor-nav-icon louvor-icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M9 15v-4m5 4V7m5 8V4"/></svg>
-                Relatórios
-            </a>
-
-            {% if user.is_superuser %}
-                <a href="{% url 'painel:rotation_settings' %}" class="{% if current_page == 'rotation_settings' or current_page == 'rotation_month' %}active{% endif %}">
-                    Regras de escala
-                </a>
-
-                <a href="{% url 'painel:audit_history' %}" class="{% if current_page == 'audit_history' %}active{% endif %}">
-                    Histórico e auditoria
-                </a>
-
-                <a href="{% url 'painel:notification_diagnostics' %}" class="{% if current_page == 'notification_diagnostics' %}active{% endif %}"{% if current_page == 'notification_diagnostics' %} aria-current="page"{% endif %}>
-                    Diagnóstico de notificações
-                </a>
-
-                <a href="{% url 'painel:church_list' %}"
-                   class="{% if current_page == 'church_list' or current_page == 'church_create' or current_page == 'church_edit' or current_page == 'church_logo_manage' %}active{% endif %}">
-                    Igrejas
-                </a>
-
-                <a href="{% url 'painel:function_list' %}"
-                   class="{% if current_page == 'function_list' or current_page == 'function_create' or current_page == 'function_edit' %}active{% endif %}">
-                    Funções
-                </a>
-            {% endif %}
-
-            <a href="{% url 'painel:team_list' %}"
-               class="{% if current_page == 'team_list' or current_page == 'team_create' or current_page == 'team_edit' %}active{% endif %}">
-                {% if user.is_superuser %}Equipes{% else %}Minhas equipes{% endif %}
-            </a>
+            {% url 'painel:invitation_list' as invitation_menu_url %}
+            {% if invitation_menu_url %}<a href="{{ invitation_menu_url }}" class="{% if current_page == 'invitation_list' or current_page == 'invitation_share' %}active{% endif %}">Convites</a>{% endif %}
 
             <a href="{% url 'painel:member_list' %}"
                class="{% if current_page == 'member_list' or current_page == 'member_create' or current_page == 'member_edit' or current_page == 'member_manage' or current_page == 'member_remove' or current_page == 'member_transfer' or current_page == 'member_link' %}active{% endif %}">
                 Gerenciar integrantes
             </a>
 
-            {% url 'painel:invitation_list' as invitation_menu_url %}
-            {% if invitation_menu_url %}<a href="{{ invitation_menu_url }}" class="{% if current_page == 'invitation_list' %}active{% endif %}">Convites</a>{% endif %}
+            {% if user.is_superuser %}
+            <a href="{% url 'painel:team_list' %}"
+               class="{% if current_page == 'team_list' or current_page == 'team_create' or current_page == 'team_edit' %}active{% endif %}">
+                Equipes
+            </a>
 
-            {% if user.is_superuser and user.is_staff %}
-                <a href="{% url 'admin:index' %}">
-                    Administração geral
-                </a>
+            <a href="{% url 'painel:ministry_reports' %}"
+               class="louvor-nav-link{% if current_page == 'ministry_reports' %} active{% endif %}"{% if current_page == 'ministry_reports' %} aria-current="page"{% endif %}>
+                <svg class="louvor-nav-icon louvor-icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M9 15v-4m5 4V7m5 8V4"/></svg>
+                Relatórios
+            </a>
+
+            <details class="side-group"{% if current_page == 'rotation_settings' or current_page == 'rotation_month' or current_page == 'church_list' or current_page == 'church_create' or current_page == 'church_edit' or current_page == 'church_logo_manage' or current_page == 'function_list' or current_page == 'function_create' or current_page == 'function_edit' %} open{% endif %}>
+                <summary>
+                    <svg class="louvor-nav-icon louvor-icon-amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8m4 0h4M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+                    Configurações
+                </summary>
+                <a href="{% url 'painel:function_list' %}"
+                   class="{% if current_page == 'function_list' or current_page == 'function_create' or current_page == 'function_edit' %}active{% endif %}">Funções</a>
+                <a href="{% url 'painel:church_list' %}"
+                   class="{% if current_page == 'church_list' or current_page == 'church_create' or current_page == 'church_edit' or current_page == 'church_logo_manage' %}active{% endif %}">Igrejas</a>
+                <a href="{% url 'painel:rotation_settings' %}"
+                   class="{% if current_page == 'rotation_settings' or current_page == 'rotation_month' %}active{% endif %}">Regras de escala</a>
+            </details>
+
+            <details class="side-group"{% if current_page == 'audit_history' or current_page == 'notification_diagnostics' %} open{% endif %}>
+                <summary>
+                    <svg class="louvor-nav-icon louvor-icon-blue" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+                    Sistema
+                </summary>
+                <a href="{% url 'painel:audit_history' %}" class="{% if current_page == 'audit_history' %}active{% endif %}">Histórico e auditoria</a>
+                <a href="{% url 'painel:notification_diagnostics' %}" class="{% if current_page == 'notification_diagnostics' %}active{% endif %}"{% if current_page == 'notification_diagnostics' %} aria-current="page"{% endif %}>Diagnóstico de notificações</a>
+                {% if user.is_staff %}
+                <a href="{% url 'admin:index' %}">Administração geral</a>
+                {% endif %}
+            </details>
             {% endif %}
             {% endif %}
 
@@ -179,15 +176,8 @@
     </div>
 
 </div>
-<div id="louvor-progress" hidden>
-    <div class="louvor-progress-card">
-        <span class="louvor-progress-spin" aria-hidden="true"></span>
-        <span role="status" aria-live="polite"></span>
-        <button type="button" class="secondary-button" hidden>Fechar aviso</button>
-    </div>
-</div>
+{% include "painel/request_feedback.html" %}
 <script src="{% static 'painel/password.js' %}" defer></script>
-<script src="{% static 'painel/louvor_request_feedback.js' %}" defer></script>
 {% if user.is_authenticated %}
 <script src="{% static 'painel/louvor_mobile.js' %}" defer></script>
 {% endif %}

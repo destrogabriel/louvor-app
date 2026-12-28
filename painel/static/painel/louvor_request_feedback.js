@@ -57,6 +57,28 @@
             return url.origin === window.location.origin && /^https?:$/.test(url.protocol);
         } catch (_) { return false; }
     }
+    // Give the browser one paint after dismissing the mobile menu. Navigating
+    // in the original click can freeze the open dialog over the loading card.
+    function navigateAfterPaint(url) {
+        const request = pending;
+        let frame;
+        function cancel() {
+            window.cancelAnimationFrame(frame);
+            clearTimeout(fallback);
+        }
+        function go() {
+            if (pending !== request || request.cancel !== cancel) return;
+            cancel();
+            request.cancel = null;
+            window.location.assign(url);
+        }
+        request.cancel = cancel;
+        // Background tabs and power saving may suspend animation frames.
+        const fallback = setTimeout(go, 120);
+        frame = window.requestAnimationFrame(() => {
+            frame = window.requestAnimationFrame(go);
+        });
+    }
     document.addEventListener("submit", event => {
         // Native constraint validation and inline confirmations run first.
         if (event.defaultPrevented) return;
@@ -90,13 +112,20 @@
             event.preventDefault();
             return;
         }
+        const menuLink = anchor.closest(".sidebar, #louvor-mobile-nav, #louvor-mobile-header");
         start(anchor, false, url.href);
+        if (menuLink && overlay && event.cancelable && window.requestAnimationFrame &&
+            window.cancelAnimationFrame && !anchor.hasAttribute("referrerpolicy") &&
+            !anchor.hasAttribute("rel")) {
+            event.preventDefault();
+            navigateAfterPaint(url.href);
+        }
     });
     // Partial views finish explicitly. An old response cannot clear a newer request.
     window.louvorFeedback = {
-        begin(control, key, cancel) {
+        begin(control, key, cancel, write = false) {
             if (blocked(key)) return null;
-            start(control, false, key, cancel);
+            start(control, write, key, cancel);
             const request = pending;
             return () => {
                 if (pending === request) {

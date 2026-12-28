@@ -10,7 +10,7 @@ from django.utils import timezone
 from equipe.models import Team, TeamMember, MinistryFunction
 from escalas.models import Event, EventAssignment
 from igrejas.models import Church
-from .models import PushCronState, PushDelivery, PushSubscription
+from .models import EventUpdateNotice, PushCronState, PushDelivery, PushSubscription
 from .push_config import parse_subscription
 from .push_dispatch import PushFailure
 from .test_push import PUBLIC, subscription
@@ -89,6 +89,36 @@ class CloudPushTests(TestCase):
         self.assertNotIn(self.user.username, response.content.decode())
         self.assertNotIn(device.endpoint, response.content.decode())
         self.assertIn("no-store", response["Cache-Control"])
+
+    @patch("notificacoes.push_cron.sender_available", return_value=True)
+    @patch("notificacoes.push_dispatch.send_payload")
+    def test_decline_reaches_leaders_inbox_and_only_pushes_unread_on_enabled_devices(self, send, ready):
+        leaders = []
+        for name in ("unread", "already-read", "no-device"):
+            leader = get_user_model().objects.create_user(username=name)
+            TeamMember.objects.create(user=leader, team=self.team, access_level=TeamMember.AccessLevel.LEADER)
+            if name != "no-device":
+                PushSubscription.objects.create(user=leader, **parse_subscription(subscription(name)))
+            leaders.append(leader)
+        self.device()  # The member declining the assignment also has push enabled.
+        member = Client()
+        member.force_login(self.user)
+        slot = self.event.assignments.get()
+        answer = reverse("painel:assignment_response", args=[slot.pk])
+        self.assertEqual(member.post(answer, {"status": "DECLINED"}).status_code, 302)
+        notices = EventUpdateNotice.objects.filter(event=self.event, kind=EventUpdateNotice.Kind.DECLINED)
+        self.assertCountEqual(notices.values_list("recipient_id", flat=True), [user.pk for user in leaders])
+        notices.filter(recipient=leaders[1]).update(read_at=timezone.now())
+        self.assertEqual(self.invoke().json()["sent"], 1)
+        send.assert_called_once()
+        device, payload = send.call_args.args
+        self.assertEqual(device.user_id, leaders[0].pk)
+        self.assertEqual(payload["title"], "Escala recusada")
+        self.assertNotIn(self.user.username, str(payload))
+        self.assertNotIn(self.event.title, str(payload))
+        PushCronState.objects.update(lease_until=None)
+        self.assertEqual(self.invoke().json()["sent"], 0)
+        send.assert_called_once()
 
     @patch("notificacoes.push_cron.sender_available", return_value=True)
     @patch("notificacoes.push_dispatch.send_payload")

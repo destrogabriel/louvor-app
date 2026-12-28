@@ -321,8 +321,7 @@ def regular_program(request):
             card.update({"start": e.start_at, "end": e.end_at, "title": e.title,
                          "communion": e.is_communion, "team_names": e.team_names,
                          "rehearsal": e.rehearsal_start_at, "event": e})
-            card["legacy_ebd"] = row["registered"] and legacy_ebd(rule, e, team_ids, row["teams"])
-            if row["registered"] and (team_ids == set(row["teams"]) or card["legacy_ebd"]):
+            if row["registered"] and (team_ids == set(row["teams"]) or legacy_ebd(rule, e, team_ids, row["teams"])):
                 required_progress(card, row["teams"], e)
                 if card.get("filled", 0) < card.get("total", 0):
                     can_suggest = True

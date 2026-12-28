@@ -61,7 +61,9 @@ def notification_list(request):
     ).order_by("notice_seen", "-created_at", "-pk")
 
     page_obj = Paginator(notices, 20).get_page(request.GET.get("page"))
-    updates = visible_updates(request.user).select_related("event__team")
+    updates = visible_updates(request.user).select_related("event__team__church__weekly_rotation").prefetch_related(
+        "event__additional_teams"
+    )
     announcements = with_read_state(visible_announcements(request.user), request.user).select_related("church", "team")
     unread_count = (stats["unread"] + updates.filter(read_at__isnull=True).count()
                     + announcements.filter(announcement_seen=False).count())

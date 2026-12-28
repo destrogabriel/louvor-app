@@ -34,7 +34,7 @@ class ReuseSourceForm(forms.Form):
     @staticmethod
     def event_label(event):
         when = timezone.localtime(event.start_at).strftime("%d/%m/%Y %H:%M")
-        return f"{when} — {event.title} — {event.team.name}"
+        return f"{when} — {event.title} — {event.primary_team_label}"
 
 
 def can_reuse(event, can_manage):
@@ -52,7 +52,9 @@ def source_events(user, target, mode, teams):
     if mode == "escala":
         # A leader may copy only a participating team they currently manage.
         sources = sources.filter(pk__in=events_for_teams(teams))
-    return sources.select_related("team").order_by("-start_at", "-pk")
+    return sources.select_related("team__church__weekly_rotation").prefetch_related(
+        "additional_teams"
+    ).order_by("-start_at", "-pk")
 
 
 def _reason(exc):

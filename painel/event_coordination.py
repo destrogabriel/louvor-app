@@ -78,7 +78,7 @@ def share_message(event, assignments, items, event_url):
         by_team.setdefault(assignment.member.team_id, []).append(assignment)
     lines.extend(["", "*ESCALA*"])
     guests = event.guest_team_ids
-    for team in event.participating_teams:
+    for team in event.roster_teams(keep=set(by_team) | guests):
         if not team.is_active:
             continue
         lines.append(f"*{_line(team.name)}*")

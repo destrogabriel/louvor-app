@@ -273,11 +273,16 @@ def event_detail(request, pk):
             assignment.public_name = assignment.member.user.get_full_name().strip() or "Integrante"
         by_team.setdefault(assignment.member.team_id, []).append(assignment)
     managed_ids = set(assignment_teams.values_list("pk", flat=True)) if can_manage_assignments else set()
+    # Keep existing assignments reviewable, including a previously opened
+    # manual edit. Empty legacy worship cards do not belong on this EBD.
+    keep = set(by_team) | event.guest_team_ids
+    if selected_assignment_team:
+        keep.add(selected_assignment_team.pk)
     groups = [{
         "team": team,
         "assignments": by_team.get(team.pk, []),
         "can_manage": team.pk in managed_ids,
-    } for team in event.participating_teams if management_view or team.is_active]
+    } for team in event.roster_teams(keep=keep) if management_view or team.is_active]
     guest_controls(request.user, event, groups, assignments)
     # The assignment form belongs to the selected team card. Keep support for
     # older unscoped URLs and invalid legacy POSTs without rendering two forms.

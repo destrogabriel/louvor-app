@@ -56,11 +56,33 @@ class Event(models.Model):
             if team.pk != self.team_id and team.church_id == self.team.church_id
         ]
 
+    def roster_teams(self, *, keep=()):
+        """Display the base saved for the first EBD without changing ownership.
+
+        Older services have both teams linked. Use the actual linked base even
+        if the rotation anchor has since changed. Keep custom formations and
+        expose any historical slots when rendering the detailed roster.
+        """
+        teams = self.participating_teams
+        if len(teams) != 2 or not self.is_first_sunday_ebd:
+            return teams
+        rotation = getattr(self.team.church, "weekly_rotation", None)
+        if rotation is None:
+            return teams
+        ids = {team.pk for team in teams}
+        if rotation.worship_team_id in ids and ids.intersection((rotation.first_base_id, rotation.second_base_id)):
+            return [team for team in teams if team.pk != rotation.worship_team_id or team.pk in keep]
+        return teams
+
     @property
     def team_names(self):
         guests = self.guest_team_ids
         return " / ".join(f"{t.name} (convidada)" if t.pk in guests else t.name
-                          for t in self.participating_teams)
+                          for t in self.roster_teams())
+
+    @property
+    def primary_team_label(self):
+        return self.roster_teams()[0].name if self.is_first_sunday_ebd else self.team.name
 
     def includes_team(self, team_id):
         return team_id == self.team_id or (

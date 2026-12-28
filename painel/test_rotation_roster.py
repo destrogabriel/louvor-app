@@ -1052,7 +1052,10 @@ class RotationRosterTests(TestCase):
         singer = EventAssignment.objects.create(event=old, member=self.vocal_members["tenor"],
                                                 function=self.rule.tenor, status="CONFIRMED")
         page = self.client.get(self.program_url())
-        self.assertContains(page, "Esta EBD foi criada com Louvor")
+        self.assertNotContains(page, "Esta EBD foi criada com Louvor")
+        self.assertEqual(page.context["saved_cards"][0]["team_names"], base.name)
+        detail = self.client.get(reverse("painel:event_detail", args=[old.pk]))
+        self.assertContains(detail, singer.member.user.username)
         self.assertEqual(page.context["saved_cards"][0]["total"], 4)
         self.assertTrue(page.context["can_suggest"])
         self.assertFalse(eligible_members(old, self.worship).exists())
@@ -1196,3 +1199,59 @@ class RotationRosterTests(TestCase):
         self.assertNotIn("total", month.context["saved_cards"][0])
         self.assertEqual(plan_rotation(self.rule, [event])["additions"], 0)
         self.assertFalse(event.additional_teams.exists())
+
+    def test_published_first_ebd_label_uses_only_the_scheduled_base_across_agenda(self):
+        from painel.event_coordination import share_message
+        from painel.event_reuse import ReuseSourceForm
+        Event.objects.filter(team__church=self.church).delete()
+        self.worship.name = "Grupo de Louvor"
+        self.worship.save()
+        for base in (self.base_y, self.base_x):
+            with self.subTest(base=base.name):
+                day = self.month + timedelta(days=(6-self.month.weekday()) % 7)
+                self.rule.anchor_monday = week_start(day) - timedelta(days=7 if base == self.base_y else 0)
+                self.rule.save()
+                old = self.event(day, 9, self.worship, regular_key=f"{day}:ebd", is_communion=True,
+                                 is_published=True, title="EBD")
+                old.additional_teams.add(base)
+                page = self.client.get(self.program_url())
+                card = page.context["saved_cards"][0]
+                self.assertEqual((card["team_names"], card["filled"], card["total"]), (base.name, 0, 4))
+                self.assertContains(page, f"09:00–11:00 · {base.name}")
+                self.assertNotContains(page, "Esta EBD foi criada com Louvor")
+                self.assertNotContains(page, "Grupo de Louvor /")
+                url = reverse("painel:event_detail", args=[old.pk])
+                detail = self.client.get(url)
+                self.assertEqual([g["team"] for g in detail.context["groups"]], [base])
+                self.assertNotContains(detail, f'id="equipe-{self.worship.pk}"')
+                self.assertContains(detail, f'id="equipe-{base.pk}"')
+                self.assertTrue(ReuseSourceForm.event_label(old).endswith(base.name))
+                self.assertNotIn(self.worship.name, share_message(old, [], [], "https://example.org"))
+                old.guest_teams.add(base)
+                self.assertEqual(old.team_names, f"{base.name} (convidada)")
+                self.assertNotIn("total", self.client.get(self.program_url()).context["saved_cards"][0])
+                self.client.force_login(self.vocal_members["tenor"].user)
+                calendar = self.client.get(reverse("painel:calendar_view"),
+                                           {"mes":day.strftime("%Y-%m"), "dia":day.isoformat()})
+                self.assertContains(calendar, f"{base.name} (convidada)")
+                self.assertNotContains(calendar, "Grupo de Louvor /")
+                self.assertNotContains(self.client.get(url), self.worship.name)
+                self.client.force_login(self.admin)
+                old.refresh_from_db()
+                self.assertEqual(set(old.participating_teams), {self.worship, base})
+                self.assertTrue(old.is_published)
+                old.delete()
+
+    def test_first_ebd_label_does_not_hide_other_events_or_custom_teams(self):
+        day = self.month + timedelta(days=(6-self.month.weekday()) % 7)
+        for when, hour, key in ((day, 18, "evening"), (day+timedelta(days=7), 9, "ebd"),
+                                (day, 9, "other")):
+            event = self.event(when, hour, self.worship, regular_key=f"{when}:{key}")
+            event.additional_teams.add(self.base_y)
+            self.assertEqual(event.team_names, "Louvor / Base Y")
+        special = self.event(day, 9, self.worship, regular_key=f"{day}:ebd", is_communion=True)
+        special.additional_teams.add(self.special)
+        self.assertEqual(special.team_names, "Louvor / Congresso")
+        special.additional_teams.add(self.base_x)
+        self.assertIn("Louvor", special.team_names)
+        self.assertIn("Congresso", special.team_names)

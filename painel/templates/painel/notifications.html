@@ -62,7 +62,7 @@
                     {% if not notice.read_at %}<span class="notice-new">Não lida</span>{% endif %}
                 </div>
                 <p>{{ notice.message }}</p>
-                <p class="muted">{{ notice.event.team.name }} · {{ notice.created_at|date:"d/m/Y H:i" }}</p>
+                <p class="muted">{{ notice.event.primary_team_label }} · {{ notice.created_at|date:"d/m/Y H:i" }}</p>
                 <div class="notice-actions">
                     <a class="secondary-button" href="{% url 'painel:event_detail' notice.event.pk %}">Ver evento</a>
                     {% if notice.kind == "SUBSTITUTION" %}<a class="secondary-button" href="{% url 'painel:substitution_list' %}">Minhas solicitações</a>{% if louvor_can_manage %}<a class="secondary-button" href="{% url 'painel:substitution_manage' %}">Gerenciar substituições</a>{% endif %}{% endif %}

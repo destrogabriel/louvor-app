@@ -78,7 +78,7 @@
 }
 /* Keep the same category on the day, in the legend and beside the event. */
 .calendar-dot.service, .calendar-event-bar.service { background: #b4adff; }
-.calendar-dot.youth, .calendar-event-bar.youth { background: #ff85c0; }
+.calendar-dot.youth, .calendar-event-bar.youth { background: #ff6961; }
 .calendar-dot.communion, .calendar-event-bar.communion { background: #fbbf24; }
 .calendar-dot.special, .calendar-event-bar.special { background: #5ee5ab; }
 .calendar-dot.rehearsal, .calendar-event-bar.rehearsal { background: #6ddafb; }

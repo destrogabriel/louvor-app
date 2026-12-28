@@ -30,7 +30,7 @@ class InvitationSecurityTests(TestCase):
         cls.fn = MinistryFunction.objects.create(name="Bateria", category=MinistryFunction.Category.INSTRUMENT)
         TeamMember.objects.create(team=cls.team, user=cls.leader, access_level=TeamMember.AccessLevel.LEADER)
         TeamMember.objects.create(team=cls.other_team, user=cls.other_leader, access_level=TeamMember.AccessLevel.LEADER)
-        TeamMember.objects.create(team=cls.team, user=cls.member)
+        TeamMember.objects.create(team=cls.team, user=cls.member).functions.add(cls.fn)
 
     def invite(self, email="guest@example.com", other=False):
         invitation, token = TeamInvitation.issue(
@@ -45,7 +45,7 @@ class InvitationSecurityTests(TestCase):
         self.client.force_login(self.leader)
         response = self.client.get(reverse("painel:invitation_list"))
         self.assertContains(response, "Nenhum convite pendente")
-        self.assertNotIn("functions", response.context["form"].fields)
+        self.assertFalse(response.context["form"].fields["functions"].required)
         self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_pending_and_history_are_scoped(self):
@@ -101,7 +101,7 @@ class InvitationSecurityTests(TestCase):
         self.assertEqual(self.client.post(url, data).status_code, 302)
         invitation = TeamInvitation.objects.get()
         self.assertEqual(invitation.invited_by, self.leader)
-        self.assertFalse(invitation.functions.exists())  # Ignore forged roles in new invitations.
+        self.assertEqual(list(invitation.functions.all()), [self.fn])
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["guest@example.com"])
         data["email"] = "GUEST@example.com"
@@ -171,3 +171,15 @@ class InvitationSecurityTests(TestCase):
         self.member.verified_email = self.member.email
         self.member.save(update_fields=["verified_email"])
         self.assertEqual(list(form.get_users(self.member.email)), [self.member])
+
+    def test_independent_team_only_offers_active_roles_used_in_that_team(self):
+        self.client.force_login(self.leader)
+        url = reverse("painel:invitation_list")
+        unrelated = MinistryFunction.objects.create(name="Mesa", category="TECHNICAL")
+        TeamMember.objects.get(team=self.other_team, user=self.other_leader).functions.add(unrelated)
+        choices = self.client.get(url).context["form"].roles_by_team
+        self.assertEqual(choices, {str(self.team.pk): [(str(self.fn.pk), self.fn.name)]})
+        response = self.client.post(url, {"email":"teste@example.com", "team":self.team.pk, "functions":[unrelated.pk]})
+        self.assertIn("functions", response.context["form"].errors)
+        self.assertFalse(TeamInvitation.objects.exists())
+        self.assertFalse(mail.outbox)

@@ -1,5 +1,6 @@
 {% extends "painel/base.html" %}
 
+{% load static %}
 {% block title %}Convites | Louvor APP{% endblock %}
 
 {% block content %}
@@ -45,10 +46,22 @@
 
             {% csrf_token %}
 
-            {{ form.as_p }}
+            {{ form.non_field_errors }}
+            <p>{{ form.team.label_tag }} {{ form.team }}</p>
+            {{ form.team.errors }}
+            <p>{{ form.email.label_tag }} {{ form.email }}</p>
+            {{ form.email.errors }}
+            {{ form.functions.errors }}
+            <fieldset id="invite-functions"{% if not form.team.value %} hidden{% endif %}>
+                <legend>{{ form.functions.label }}</legend>
+                <div id="invite-options">{{ form.functions }}</div>
+                <p class="muted" id="invite-empty" hidden>Esta equipe ainda não tem funções cadastradas.</p>
+            </fieldset>
+            {{ form.roles_by_team|json_script:"invite-team-roles" }}
+            <script src="{% static 'painel/invitation_roles.js' %}" defer></script>
 
             <p class="muted">
-                O convite vale por sete dias. Após o aceite, defina as funções em Integrantes → Editar vínculo.
+                O convite vale por sete dias. Você também pode definir as funções depois, em Integrantes → Editar vínculo.
             </p>
 
             <button class="action" type="submit">

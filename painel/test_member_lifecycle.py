@@ -50,7 +50,7 @@ class MemberLifecycleTests(TestCase):
 
     def send_fresh_invite(self):
         self.client.force_login(self.leader)
-        response = self.client.post(reverse("painel:invitation_list"), {"team": self.team.pk, "email": self.member.email, "functions": [self.voice.pk]})
+        response = self.client.post(reverse("painel:invitation_list"), {"team": self.team.pk, "email": self.member.email})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         path = urlsplit(re.search(r"http://testserver/convites/aceitar/[^\s]+", mail.outbox[0].body).group()).path

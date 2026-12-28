@@ -983,3 +983,46 @@ class RotationRosterTests(TestCase):
         self.assertTrue(first.functions.filter(pk=wrong.pk).exists())
         self.assertEqual(self.client.post(edit, dict(payload, remove_legacy="on")).status_code, 302)
         self.assertFalse(first.functions.filter(pk=wrong.pk).exists())
+
+    def test_invitation_choices_and_server_checks_per_team(self):
+        from usuarios.models import TeamInvitation
+        from django.core import mail
+        url = reverse("painel:invitation_list")
+        roles = self.client.get(url).context["form"].roles_by_team
+        for team in (self.base_x, self.base_y, self.worship):
+            names = (("minister", "soprano", "contralto", "tenor") if team == self.worship
+                     else ("keys", "drums", "guitar", "bass", "acoustic"))
+            self.assertSetEqual({pk for pk, _ in roles[str(team.pk)]}, {str(self.roles[n].pk) for n in names})
+        for team, role in ((self.base_y, "minister"), (self.worship, "drums"), (self.special, "keys")):
+            result = self.client.post(url, {"team":team.pk,"functions":[self.roles[role].pk],"email":"user@example.org"})
+            self.assertIn("functions", result.context["form"].errors)
+        self.assertFalse(mail.outbox)
+        self.assertFalse(TeamInvitation.objects.exists())
+        choices = [self.roles["keys"].pk, self.roles["guitar"].pk]
+        self.assertEqual(self.client.post(url, {"team":self.base_y.pk, "functions":choices,
+                                                 "email":"user@example.org"}).status_code, 302)
+        self.assertCountEqual(TeamInvitation.objects.get().functions.values_list("pk", flat=True), choices)
+        self.assertEqual(self.client.post(url, {"team":self.worship.pk, "email":"new@example.org"}).status_code, 302)
+        self.assertFalse(TeamInvitation.objects.get(team=self.worship).functions.exists())
+
+    def test_team_calendar_starts_on_primary_base_then_allows_switch(self):
+        first, second = self.make_dual_leader()
+        self.ebd.additional_teams.add(self.base_x)
+        self.next_sunday.additional_teams.add(self.base_y)
+        EventAssignment.objects.create(event=self.ebd, member=self.x_members["bass"], function=self.roles["bass"])
+        EventAssignment.objects.create(event=self.next_sunday, member=self.y_members["bass"], function=self.roles["bass"])
+        url = reverse("painel:calendar_view")
+        query = {"modo":"escalas", "mes":self.month.strftime("%Y-%m"), "dia":self.sunday.isoformat()}
+        self.assertContains(self.client.get(url, query), "Escolha uma equipe para ver as escalas")
+        self.client.force_login(first.user)
+        page = self.client.get(url, query)
+        self.assertEqual(page.context["calendar_team"], str(first.team_id))
+        self.assertEqual(page.context["selected_events"], [self.ebd])
+        query["dia"] = (self.sunday + timedelta(days=7)).isoformat()
+        switched = self.client.get(url, dict(query, equipe=second.team_id))
+        self.assertEqual(switched.context["selected_events"], [self.next_sunday])
+        self.client.force_login(self.admin)
+        change = reverse("painel:set_leader_base", args=[first.user_id, self.rule.pk])
+        self.assertEqual(self.client.post(change, {"base":second.team_id}).status_code, 302)
+        self.client.force_login(first.user)
+        self.assertEqual(self.client.get(url, query).context["selected_events"], [self.next_sunday])

@@ -9,7 +9,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
-from escalas.models import Event, EventAssignment
+from escalas.models import Event, EventAssignment, WeeklyRotation
+from escalas.leader_bases import rotation_exclusions
 from escalas.publication import agenda_events_for, church_calendar_events_for, valid_assignments
 
 
@@ -65,6 +66,21 @@ def date_span(start_at, end_at, month, following, tz):
         yield first + timedelta(days=offset)
 
 
+def default_scale_team(user, managed_teams):
+    """Never mistake global management access for the user's own team."""
+    if len(managed_teams) == 1:
+        return str(managed_teams[0].pk)
+    own_ids = set(user.team_memberships.filter(
+        team_id__in=[t.pk for t in managed_teams], is_active=True, removed_at__isnull=True,
+    ).values_list("team_id", flat=True))
+    if len(own_ids) > 1:
+        for rule in WeeklyRotation.objects.filter(first_base_id__in=own_ids, second_base_id__in=own_ids):
+            for team_id, blocked in rotation_exclusions(rule, user_id=user.pk).items():
+                if user.pk in blocked:
+                    own_ids.discard(team_id)
+    return str(next(iter(own_ids))) if len(own_ids) == 1 else ""
+
+
 @login_required
 @require_safe
 def calendar_view(request):
@@ -98,9 +114,9 @@ def calendar_view(request):
     team_key = ""
     invalid_team = False
     if mode == "escalas":
-        team_key = request.GET.get("equipe", "")
-        team_ids = [team.pk for team in managed_teams if not team_key or str(team.pk) == team_key]
-        invalid_team = not team_ids
+        team_key = request.GET.get("equipe") or default_scale_team(request.user, managed_teams)
+        team_ids = [team.pk for team in managed_teams if str(team.pk) == team_key]
+        invalid_team = bool(team_key) and not team_ids
         assignments = valid_assignments(EventAssignment.objects.filter(
             member__team_id__in=team_ids, member__is_active=True,
             member__removed_at__isnull=True, member__user__is_active=True,

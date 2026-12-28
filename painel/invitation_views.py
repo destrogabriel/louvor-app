@@ -22,6 +22,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 
 from equipe.models import Team, TeamMember
 from equipe.permissions import teams_for, can_manage_team
+from escalas.team_roles import invitation_roles
 from usuarios.models import MemberContact, TeamInvitation
 
 from .invitation_forms import (
@@ -79,6 +80,10 @@ def invitation_list(request):
                     "para este e-mail nesta equipe."
                 )
 
+            elif not {str(fn.pk) for fn in form.cleaned_data["functions"]}.issubset(
+                {pk for pk, _ in invitation_roles([team])[str(team.pk)]}
+            ):
+                form.add_error("functions", "As funções da equipe mudaram. Revise o convite.")
             else:
 
                 allow_reactivation = TeamMember.objects.filter(
@@ -93,6 +98,7 @@ def invitation_list(request):
                     invited_by=request.user,
                     allow_reactivation=allow_reactivation,
                 )
+                invitation.functions.set(form.cleaned_data["functions"])
 
         if invitation is not None:
 
@@ -401,7 +407,8 @@ def invitation_register(request):
                 # A fresh, valid invitation may restore an ordinary membership.
                 # It must never restore inactive leadership or a disabled account.
                 member = TeamMember.objects.select_for_update(of=("self",)).get(pk=member.pk)
-                if not member.is_active:
+                reactivating = not member.is_active
+                if reactivating:
                     if (not locked.allow_reactivation
                         or member.access_level != TeamMember.AccessLevel.MEMBER
                         or user.is_staff or user.is_superuser):
@@ -416,11 +423,13 @@ def invitation_register(request):
                     member.is_active = True
                     member.removed_at = None
                     member.save(update_fields=["is_active", "removed_at"])
-                    member.functions.set(locked.functions.filter(is_active=True))
-                elif created:
-                    member.functions.set(
-                        locked.functions.filter(is_active=True)
-                    )
+                if created or reactivating:
+                    # Revalidate after the delay between sending and accepting.
+                    # Never replace the functions of an already active member.
+                    allowed = invitation_roles([locked.team])[str(locked.team_id)]
+                    member.functions.set(locked.functions.filter(
+                        is_active=True, pk__in=[pk for pk, _ in allowed],
+                    ))
 
                 user.verified_email = user.email
 

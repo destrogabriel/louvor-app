@@ -30,8 +30,8 @@
             <input type="hidden" name="mes" value="{{ month_key }}">
             <input type="hidden" name="dia" value="{{ selected_day|date:'Y-m-d' }}">
             <input type="hidden" name="modo" value="escalas">
-            <select name="equipe" aria-label="Equipe da escala">
-                <option value="">Todas que gerencio</option>
+            <select name="equipe" aria-label="Equipe da escala" required>
+                <option value="" disabled{% if not calendar_team or calendar_team_invalid %} selected{% endif %}>Selecione uma equipe</option>
                 {% for team in calendar_teams %}
                 <option value="{{ team.pk }}"{% if calendar_team == team.pk|stringformat:"s" %} selected{% endif %}>{{ team.name }}{% if show_church %} · {{ team.church.name }}{% endif %}</option>
                 {% endfor %}
@@ -42,6 +42,9 @@
         {% if calendar_team_invalid %}<p role="alert">Equipe indisponível. Escolha uma equipe da lista.</p>{% endif %}
     {% endif %}
     {% endif %}
+    {% if calendar_filter == "escalas" and not calendar_team or calendar_team_invalid %}
+    <p class="muted" role="status">Escolha uma equipe para ver as escalas no calendário.</p>
+    {% else %}
     <section class="calendar-panel" aria-label="Calendário mensal">
         <div class="calendar-toolbar calendar-month">
             {% if previous_month %}
@@ -125,5 +128,6 @@
             {% endfor %}
         </div>
     </section>
+    {% endif %}
 </main>
 {% endblock %}

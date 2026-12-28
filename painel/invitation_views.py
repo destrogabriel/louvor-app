@@ -94,10 +94,6 @@ def invitation_list(request):
                     allow_reactivation=allow_reactivation,
                 )
 
-                invitation.functions.set(
-                    form.cleaned_data["functions"]
-                )
-
         if invitation is not None:
 
             link = request.build_absolute_uri(

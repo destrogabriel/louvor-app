@@ -1,4 +1,18 @@
-/* Keep old cached markup hidden too. Navigation itself has no visible banner. */
-#louvor-request-feedback { display: none !important; }
-/* Local feedback only on the control that submitted a write. */
-.louvor-request-pending { opacity: .72 !important; cursor: progress !important; }
+.louvor-request-pending {opacity:.72 !important; cursor:progress !important;}
+#louvor-progress[hidden], #louvor-progress button[hidden] {display:none !important;}
+#louvor-progress {
+    position:fixed;inset:0;z-index:100000;display:grid;place-items:center;
+    padding:16px;background:rgb(15 23 42 / .28);cursor:progress;
+}
+.louvor-progress-card {
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;
+    padding:16px 20px;max-width:20rem;box-sizing:border-box;text-align:center;
+    color:var(--text,#f8fafc);background:var(--surface,#1e293b);font-weight:600;
+    border:1px solid var(--border,#475569);border-radius:16px;box-shadow:0 12px 36px #0003;
+}
+.louvor-progress-spin {
+    width:18px;height:18px;border:3px solid #818cf84d;border-top-color:var(--primary,#818cf8);
+    border-radius:50%;animation:louvor-spin .8s linear infinite;
+}
+@keyframes louvor-spin {to {transform:rotate(1turn);}}
+@media (prefers-reduced-motion:reduce) {.louvor-progress-spin {animation:none;}}

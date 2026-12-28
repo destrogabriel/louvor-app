@@ -129,7 +129,7 @@ class MemberLifecycleTests(TestCase):
         self.link.refresh_from_db(); invitation.refresh_from_db()
         self.assertTrue(self.link.is_active)
         self.assertIsNone(self.link.removed_at)
-        self.assertEqual(list(self.link.functions.all()), [self.voice])
+        self.assertFalse(self.link.functions.exists())  # Assign new roles after reactivation.
         self.assertIsNotNone(invitation.accepted_at)
         self.assertTrue(EventAssignment.objects.filter(pk=assignment.pk, member=self.link, function=self.fn).exists())
 

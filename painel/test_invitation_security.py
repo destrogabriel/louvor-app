@@ -45,6 +45,7 @@ class InvitationSecurityTests(TestCase):
         self.client.force_login(self.leader)
         response = self.client.get(reverse("painel:invitation_list"))
         self.assertContains(response, "Nenhum convite pendente")
+        self.assertNotIn("functions", response.context["form"].fields)
         self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_pending_and_history_are_scoped(self):
@@ -100,7 +101,7 @@ class InvitationSecurityTests(TestCase):
         self.assertEqual(self.client.post(url, data).status_code, 302)
         invitation = TeamInvitation.objects.get()
         self.assertEqual(invitation.invited_by, self.leader)
-        self.assertEqual(list(invitation.functions.all()), [self.fn])
+        self.assertFalse(invitation.functions.exists())  # Ignore forged roles in new invitations.
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["guest@example.com"])
         data["email"] = "GUEST@example.com"

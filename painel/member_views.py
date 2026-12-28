@@ -24,7 +24,7 @@ def member_list(request):
 
     # Reuse the evaluated teams for the picker and permission check; joining
     # church here avoids an extra query for each team in its template.
-    managed_teams = managed_teams.select_related("church").order_by("church__name", "name", "pk")
+    managed_teams = managed_teams.select_related("church__weekly_rotation").order_by("church__name", "name", "pk")
     managed_ids = [team.pk for team in managed_teams]
     request._louvor_can_manage = request.user.is_superuser or bool(managed_ids)
 

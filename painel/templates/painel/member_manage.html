@@ -11,6 +11,21 @@
     {% for message in messages %}
         <p class="muted" role="status">{{ message }}</p>
     {% endfor %}
+    {% for group in rotations %}
+    <section class="team-card louvor-member-card louvor-rotation-card">
+        <h2>Base do rodízio automático{% if rotations|length > 1 %} · {{ group.rule.church.name }}{% endif %}</h2>
+        <p class="muted">O líder gerencia as duas bases. A escala automática só o inclui na <strong>{{ group.primary.name }}</strong>.</p>
+        {% if user.is_superuser %}
+        <form method="post" class="louvor-base-choice" action="{% url 'painel:set_leader_base' person.pk group.rule.pk %}{{ member_return_search }}">
+            {% csrf_token %}
+            <select name="base" aria-label="Base do rodízio de {{ group.rule.church.name }}" required>
+                {% for base in group.bases %}<option value="{{ base.pk }}"{% if group.primary.pk == base.pk %} selected{% endif %}>{{ base.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="action">Salvar base</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endfor %}
     <section class="team-grid louvor-members-grid">
         {% for membership in memberships %}
             <article class="team-card louvor-member-card">

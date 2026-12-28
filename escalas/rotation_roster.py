@@ -16,8 +16,10 @@ from django.utils import timezone
 from equipe.models import TeamMember
 from .models import Event, EventAssignment
 from .publication import valid_assignments
+from .leader_bases import rotation_exclusions
 from .rotation_logic import regular_teams, same_day_allowed, adjacent_sunday_users
-from .smart_roster import eligible_members, HISTORY_DAYS
+from .smart_roster import eligible_members
+from .instrument_rotation import InstrumentHistory, HISTORY_DAYS
 from .slot_matching import match_slots
 
 
@@ -73,6 +75,8 @@ def plan_rotation(rule, events, *, include_acoustic=True):
     results = []
     if not events:
         return {"events": [], "additions": 0, "missing": 0, "changes": 0, "skipped": 0}
+    excluded = rotation_exclusions(rule)
+    instruments = InstrumentHistory(rule.church_id, events)
     start = timezone.make_aware(datetime.combine(local_day(events[0]) - timedelta(days=7), time.min))
     end = timezone.make_aware(datetime.combine(local_day(events[-1]) + timedelta(days=8), time.min))
     existing_days = valid_assignments(EventAssignment.objects.filter(
@@ -90,6 +94,7 @@ def plan_rotation(rule, events, *, include_acoustic=True):
     def record(item, row):
         item["rows"].append(row)
         event, member = item["event"], row["member"]
+        instruments.record(event, row)
         day_usage[local_day(event), member.user_id].add(member.team_id)
         day_events[local_day(event), member.user_id].add(event.pk)
         if local_day(event).weekday() == 6:
@@ -133,7 +138,10 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                          a.member.is_active and a.member.removed_at is None and a.member.user.is_active and
                          a.member.team.is_active and a.function.is_active)
         counts.update((r["member"].team_id, r["function"].pk) for r in item["rows"])
-        memberships = {team_id: list(eligible_members(event, teams[team_id])) for team_id in formation["team_ids"]}
+        memberships = {
+            team_id: list(eligible_members(event, teams[team_id], excluded=excluded.get(team_id, ())))
+            for team_id in formation["team_ids"]
+        }
         user_ids = {m.user_id for members in memberships.values() for m in members}
         history, older = history_for(event, user_ids)
         adjacent = adjacent_sunday_users(local_day(event), sunday_users)
@@ -141,7 +149,8 @@ def plan_rotation(rule, events, *, include_acoustic=True):
         # for vocals, without excluding those who merely have a second membership.
         base_id = next(t for t in formation["team_ids"] if t != rule.worship_team_id)
         base_users = set(TeamMember.objects.filter(team_id=base_id, is_active=True,
-            removed_at__isnull=True, user__is_active=True).values_list("user_id", flat=True))
+            removed_at__isnull=True, user__is_active=True).exclude(
+                user_id__in=excluded[base_id]).values_list("user_id", flat=True))
         options, by_slot = {}, {}
         # In a tie for the same versatile musician, prioritize the base.
         for team_id in sorted(formation["team_ids"], key=lambda pk: pk == rule.worship_team_id):
@@ -163,18 +172,22 @@ def plan_rotation(rule, events, *, include_acoustic=True):
                 candidates.sort(key=rank)
                 options[slot] = [m.user_id for m in candidates]
                 by_slot[slot] = ({m.user_id: m for m in candidates}, fn)
-        return options, by_slot
+        priorities = instruments.priorities(
+            event, options, {slot: fn for slot, (_, fn) in by_slot.items()}, user_id=lambda candidate: candidate
+        )
+        return options, by_slot, priorities
 
     def fresh_day(items, *, optional):
         # One capacity per person for all selected services on this date, not
         # just for each individual event. Scarce roles in the evening can
         # reserve a musician even when the morning service has more choices.
-        options, details = {}, {}
+        options, details, priorities = {}, {}, {}
         for item in items:
-            slots, lookup = options_for(item, optional=optional, fresh_only=True)
+            slots, lookup, weights = options_for(item, optional=optional, fresh_only=True)
             for slot, candidates in slots.items():
                 key = (item["event"].pk, *slot)
                 options[key] = candidates
+                priorities[key] = weights.get(slot, 0)
                 details[key] = (item, *lookup[slot])
         # First maximize fresh Sunday capacities, then augment with previous
         # or next Sunday participants if that fills more mandatory slots.
@@ -182,16 +195,17 @@ def plan_rotation(rule, events, *, include_acoustic=True):
             return
         adjacent = adjacent_sunday_users(local_day(items[0]["event"]), sunday_users)
         preferred = {user for candidates in options.values() for user in candidates if user not in adjacent}
-        for key, user in match_slots(options, preferred=preferred if adjacent else None).items():
+        matched = match_slots(options, preferred=preferred if adjacent else None, priorities=priorities)
+        for key, user in matched.items():
             item, members, fn = details[key]
             record(item, {"member": members[user], "function": fn, "optional": optional})
 
     def fill_required(item):
-        options, by_slot = options_for(item, optional=False)
+        options, by_slot, priorities = options_for(item, optional=False)
         day = local_day(item["event"])
         preferred = {user for candidates in options.values() for user in candidates
                      if not day_events[day, user]}
-        for slot, user in match_slots(options, preferred=preferred).items():
+        for slot, user in match_slots(options, preferred=preferred, priorities=priorities).items():
             members, fn = by_slot[slot]
             record(item, {"member": members[user], "function": fn, "optional": False})
 

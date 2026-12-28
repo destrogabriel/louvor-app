@@ -8,11 +8,13 @@ from django.utils import timezone
 from equipe.models import MinistryFunction, TeamMember, Unavailability
 from .models import Event, EventAssignment
 from .publication import valid_assignments
+from .leader_bases import excluded_leaders
+from .team_roles import team_functions
 from .slot_matching import match_slots
+from .instrument_rotation import InstrumentHistory, HISTORY_DAYS
 
 MAX_PER_FUNCTION = 20
 MAX_TOTAL = 100
-HISTORY_DAYS = 90
 
 # A vocal line is an authorized function, not a guess based on name, gender,
 # or an informational profile. The catalog already has these precise roles.
@@ -57,7 +59,7 @@ def roster_functions_for_events(events, team):
         teammember__team=team, teammember__removed_at__isnull=True,
     ).values("ministryfunction_id")
     assigned = EventAssignment.objects.filter(event__in=events, member__team=team).order_by().values("function_id")
-    return MinistryFunction.objects.filter(is_active=True).filter(
+    return team_functions(team).filter(
         Q(pk__in=configured) | Q(pk__in=assigned)
     ).order_by("name", "pk")
 
@@ -70,7 +72,9 @@ def active_counts(event, team):
         .annotate(total=Count("pk")).values_list("function_id", "total")))
 
 
-def eligible_members(event, team):
+def eligible_members(event, team, *, excluded=None):
+    if excluded is None:
+        excluded = excluded_leaders(team)
     start = timezone.localtime(event.start_at).date()
     end = timezone.localtime(event.end_at - timedelta(microseconds=1)).date()
     unavailable = Unavailability.objects.filter(
@@ -83,12 +87,12 @@ def eligible_members(event, team):
     return TeamMember.objects.filter(
         team=team, is_active=True, removed_at__isnull=True, user__is_active=True,
         team__is_active=True, team__church__is_active=True,
-    ).filter(~Exists(unavailable), ~Exists(conflicts)).select_related("user", "team__church").prefetch_related(
+    ).exclude(user_id__in=excluded).filter(~Exists(unavailable), ~Exists(conflicts)).select_related("user", "team__church").prefetch_related(
         Prefetch("functions", queryset=MinistryFunction.objects.filter(is_active=True), to_attr="smart_functions")
     ).order_by("pk")
 
 
-def plan_roster(event, team, functions, quotas, *, projected=()):
+def plan_roster(event, team, functions, quotas, *, projected=(), excluded=None, instruments=None):
     """Return reviewed additions and gaps. All IDs come from scoped queries.
 
     Quotas are desired totals, not additive requests; no existing row is removed.
@@ -103,7 +107,7 @@ def plan_roster(event, team, functions, quotas, *, projected=()):
     blocked = {user_id for prior, users in projected
                if prior.arrival_at < event.end_at and prior.end_at > event.arrival_at
                for user_id in users}
-    members = [member for member in eligible_members(event, team) if member.user_id not in blocked]
+    members = [member for member in eligible_members(event, team, excluded=excluded) if member.user_id not in blocked]
     by_user = {member.user_id: member for member in members}
     history = {row["member__user_id"]: (row["total"], row["last"]) for row in
         valid_assignments(EventAssignment.objects.filter(
@@ -169,7 +173,13 @@ def plan_roster(event, team, functions, quotas, *, projected=()):
             day_users.update(users)
     preferred = {candidate for candidates in options.values() for candidate in candidates
                  if candidate[0] not in day_users}
-    matched = match_slots(options, preferred=preferred)
+    priorities = {}
+    if sum(fn.category == MinistryFunction.Category.INSTRUMENT for fn in functions.values()) > 1:
+        instruments = instruments or InstrumentHistory(team.church_id, [event])
+        priorities = instruments.priorities(
+            event, options, {slot: functions[slot[0]] for slot in options}, user_id=lambda candidate: candidate[0]
+        )
+    matched = match_slots(options, preferred=preferred, priorities=priorities)
     rows = [{"member": by_user[matched[slot][0]], "function": functions[slot[0]]}
             for slot in options if slot in matched]
     additions = Counter(row["function"].pk for row in rows)

@@ -3,6 +3,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,7 +14,9 @@ from django.views.decorators.http import require_http_methods
 
 from equipe.models import Team, TeamMember
 from equipe.permissions import teams_for
-from escalas.models import Event, EventAssignment
+from escalas.models import Event, EventAssignment, WeeklyRotation, LeaderBasePreference
+from escalas.leader_bases import base_leaders, rotation_exclusions
+from escalas.team_roles import team_functions
 
 
 def manageable_sources(user, operation):
@@ -119,7 +122,21 @@ def member_manage(request, pk):
             request.user.is_superuser and membership.is_active and
             membership.user.is_active and membership.access_level == TeamMember.AccessLevel.LEADER
         )
+    rotations = []
+    leader_teams = {m.team_id: m.team for m in memberships if m.is_active and m.user.is_active
+                    and m.access_level == TeamMember.AccessLevel.LEADER}
+    if len(leader_teams) >= 2:
+        for rule in WeeklyRotation.objects.filter(
+            first_base_id__in=leader_teams, second_base_id__in=leader_teams,
+        ).select_related("church"):
+            bases = [leader_teams[rule.first_base_id], leader_teams[rule.second_base_id]]
+            if any(base.church_id != rule.church_id for base in bases):
+                continue
+            blocked = rotation_exclusions(rule, user_id=pk)
+            rotations.append({"rule": rule, "bases": bases,
+                              "primary": next(b for b in bases if pk not in blocked[b.pk])})
     return render(request, "painel/member_manage.html", {
+        "rotations": rotations,
         "person": memberships[0].user,
         "member_return_search": member_return_query(request),
         "memberships": memberships,
@@ -169,7 +186,7 @@ def member_change_team(request, pk, operation):
                                 access_level=source.access_level,
                                 is_active=True,
                             )
-                            destination.functions.set(source.functions.filter(is_active=True))
+                            destination.functions.set(team_functions(team, source.functions.all()))
                         elif not destination.is_active:
                             # Preserve the destination's own historical functions.
                             destination.is_active = True
@@ -197,3 +214,22 @@ def member_change_team(request, pk, operation):
         "has_destinations": form.fields["destination"].queryset.exists(),
         "has_open_assignments": operation == "transfer" and has_open_assignments(source),
     })
+
+
+@login_required
+@require_http_methods(["POST"])
+@transaction.atomic
+def set_leader_base(request, pk, rotation_id):
+    if not (request.user.is_active and request.user.is_superuser):
+        raise PermissionDenied
+    rule = get_object_or_404(WeeklyRotation.objects.select_for_update(), pk=rotation_id)
+    links = list(base_leaders(rule).filter(user_id=pk).order_by("pk")
+                 .select_for_update(of=("self",)).select_related("team"))
+    selected = next((m for m in links if str(m.team_id) == request.POST.get("base")), None)
+    if len(links) != 2 or selected is None:
+        raise Http404
+    LeaderBasePreference.objects.update_or_create(
+        rotation=rule, user_id=pk, defaults={"team_id": selected.team_id},
+    )
+    messages.success(request, f"Base do rodízio atualizada para {selected.team.name}. As escalas salvas foram mantidas.")
+    return redirect(reverse("painel:member_manage", args=[pk]) + member_return_query(request))

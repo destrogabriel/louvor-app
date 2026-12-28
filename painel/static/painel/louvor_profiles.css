@@ -883,3 +883,8 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
 .louvor-history-filters .management-form {margin:10px 0 0;padding:0;border:0;background:transparent;box-shadow:none;}
 .louvor-history-role {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;margin-top:7px;}
 .louvor-calendar-filters {margin:0 0 12px;}
+.louvor-calendar-team, .louvor-base-choice {display:flex;gap:8px;align-items:center;margin:0 0 12px;}
+.louvor-calendar-team select, .louvor-base-choice select {flex:1;min-width:0;min-height:44px;padding:8px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:1rem;}
+.louvor-calendar-team .secondary-button, .louvor-base-choice .action {width:auto;min-height:44px;}
+.louvor-calendar-filters a:nth-child(2) {flex-grow:1.35;}
+.louvor-members-page .louvor-rotation-card {margin-bottom:12px;}

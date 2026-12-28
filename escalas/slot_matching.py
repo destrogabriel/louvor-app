@@ -7,7 +7,7 @@ merely because an earlier slot picked a versatile musician.
 """
 
 
-def match_slots(options, *, preferred=None):
+def match_slots(options, *, preferred=None, priorities=None):
     """Maximize filled slots, preferring a maximum number of fresh capacities.
 
     The optional preferred set contains candidate keys, not slot IDs. First
@@ -15,6 +15,13 @@ def match_slots(options, *, preferred=None):
     remaining slots without discarding already used preferred capacities.
     """
     owners = {}
+    priorities = priorities or {}
+
+    def slot_order(choices):
+        # A sole qualified musician remains protected. With alternatives,
+        # let the rotation break fixed instrument ordering even if one pool
+        # is larger. Augmenting paths still recover all fillable vacancies.
+        return sorted(choices, key=lambda s: (len(choices[s]) > 1, priorities.get(s, 0), len(choices[s])))
 
     def assign(slot, visited, choices):
         # Prefer free candidates before moving an earlier suggestion.
@@ -35,10 +42,10 @@ def match_slots(options, *, preferred=None):
     if preferred is not None:
         fresh = {slot: [c for c in candidates if c in preferred]
                  for slot, candidates in options.items()}
-        for slot in sorted(fresh, key=lambda item: len(fresh[item])):
+        for slot in slot_order(fresh):
             assign(slot, set(), fresh)
     filled = set(owners.values())
-    for slot in sorted(options, key=lambda item: len(options[item])):
+    for slot in slot_order(options):
         if slot not in filled:
             assign(slot, set(), options)
     return {slot: candidate for candidate, slot in owners.items()}

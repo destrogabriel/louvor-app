@@ -16,9 +16,20 @@ function element(attrs = {}) {
 }
 function setup() {
     const doc = {}, win = {};
+    const overlay = element(), status = element(), close = element();
+    overlay.querySelector = query => query === "button" ? close : status;
+    close.addEventListener = (type, fn) => close[type] = fn;
+    const timers = new Map();
+    const advance = time => {
+        for (const [fn, delay] of timers) if (delay <= time) {
+            timers.delete(fn); fn();
+        }
+    };
     const loc = new URL("https://app.test/agenda/");
     vm.runInNewContext(src, {
-        document: {addEventListener: (type, fn) => doc[type] = fn},
+        setTimeout: (fn, delay) => {timers.set(fn, delay); return fn;},
+        clearTimeout: fn => timers.delete(fn),
+        document: {getElementById: () => overlay, addEventListener: (type, fn) => doc[type] = fn},
         window: {location: loc, addEventListener: (type, fn) => win[type] = fn},
         location: loc, URL
     });
@@ -33,7 +44,7 @@ function setup() {
         const e = {target:{closest:()=>a}, button:0, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
         doc.click(e); return {e,a};
     };
-    return {button, form, submit, click, reset:win.pageshow};
+    return {button, form, submit, click, overlay, status, close, advance, reset:win.pageshow, hide:win.pagehide};
 }
 let count = 0;
 function test(name, fn) {fn(); count++; console.log("OK", name);}
@@ -102,5 +113,21 @@ test("navegação GET diferente não fica presa a uma navegação anterior",()=>
     assert.equal(s.click("/integrantes/").e.defaultPrevented,false);
     assert.equal(s.click("/agenda/").e.defaultPrevented,false);
     assert.equal(s.click("/agenda/").e.defaultPrevented,true);
+});
+test("aviso central somente em ações lentas e limpeza ao voltar",()=>{
+    const s=setup(); s.click("/integrantes/");
+    s.advance(449); assert.equal(s.overlay.hidden,true);
+    s.hide(); s.advance(1000); assert.equal(s.overlay.hidden,true);
+    s.click("/agenda/"); s.advance(450);
+    assert.equal(s.overlay.hidden,false);
+    assert.equal(s.status.textContent,"Carregando…");
+    s.reset(); assert.equal(s.overlay.hidden,true);
+    s.submit(); s.advance(450);
+    assert.equal(s.status.textContent,"Processando…");
+    assert.equal(s.close.hidden,true);
+    s.advance(20000); assert.equal(s.close.hidden,false);
+    assert.equal(s.submit().defaultPrevented,true);
+    s.close.click(); assert.equal(s.overlay.hidden,true);
+    assert.equal(s.button.getAttribute("aria-busy"),null);
 });
 console.log(count+" grupos aprovados.");

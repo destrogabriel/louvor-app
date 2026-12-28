@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from equipe.models import MinistryFunction, Team, TeamMember
 from equipe.permissions import teams_for
+from escalas.team_roles import team_categories
 from igrejas.models import Church
 from usuarios.models import MemberProfilePhoto
 
@@ -125,6 +126,16 @@ def render_member_list(request, template_name, context):
     ))
     context.update(page_context)
     context["member_filters"] = form
+    # Only send role IDs that already appear in this manager's directory.
+    scope = {team.pk: team_categories(team.pk, team.church) for team in context["managed_teams"]}
+    choices = {team_id: {} for team_id in scope}
+    links = TeamMember.objects.filter(
+        team_id__in=scope, removed_at__isnull=True, functions__isnull=False
+    ).order_by().values_list("team_id", "functions__pk", "functions__category").distinct()
+    for team_id, role_id, category in links:
+        if not scope[team_id] or category in scope[team_id]:
+            choices[team_id][role_id] = category
+    context["member_role_choices"] = choices
     context["member_status"] = params.get("status") if params.get("status") in ("active", "inactive", "all") else "active"
     context["member_status_tabs"] = []
     for value, label in (("active", "Ativos"), ("inactive", "Inativos"), ("all", "Todos")):

@@ -16,10 +16,10 @@
             <p>O vínculo de origem continuará ativo.</p>
         {% endif %}
         {% if is_leader_link %}
-            <p>O novo vínculo terá acesso de <strong>líder</strong> na equipe selecionada. O vínculo de origem e suas escalas continuarão intactos.</p>
-            <p class="muted">As funções ativas da origem serão copiadas. Se a pessoa já tiver vínculo com a equipe de destino, edite esse vínculo em Gerenciamento de integrantes. Indisponibilidades não serão copiadas.</p>
+            <p>O novo vínculo terá acesso de <strong>líder</strong> na equipe selecionada. O vínculo de origem e suas escalas continuarão intactos. Ao liderar as duas bases do rodízio, a participação automática fica na base mais antiga. O administrador pode trocar essa base em Gerenciar vínculos.</p>
+            <p class="muted">As funções ativas da origem compatíveis com o destino serão copiadas. Se a pessoa já tiver vínculo com a equipe de destino, edite esse vínculo em Gerenciamento de integrantes. Indisponibilidades não serão copiadas.</p>
         {% else %}
-            <p class="muted">Novos vínculos recebem as funções ativas da origem, com acesso de integrante. Se já existir vínculo no destino, suas funções serão preservadas. Indisponibilidades não serão copiadas.</p>
+            <p class="muted">Novos vínculos recebem as funções ativas da origem compatíveis com o destino, com acesso de integrante. Se já existir vínculo no destino, suas funções serão preservadas. Indisponibilidades não serão copiadas.</p>
         {% endif %}
         {% if has_open_assignments %}
             <div class="unavailability-warning" role="alert">Existem escalações em aberto na origem. Resolva-as antes da transferência.</div>

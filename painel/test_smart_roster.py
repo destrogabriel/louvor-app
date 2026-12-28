@@ -294,3 +294,15 @@ class SmartRosterTests(TestCase):
         self.assertFalse(response.context["standard_roles"])
         self.assertFalse(response.context["missing_standard_roles"])
         self.assertIsNone(response.context["form"].fields[f"role_{self.drums.pk}"].initial)
+
+    def test_instrument_history_only_counts_valid_recent_participation(self):
+        self.bruno.functions.clear()
+        for days, role, status, cancelled in (
+            (10, self.drums, "CONFIRMED", False), (8, self.keys, "DECLINED", False),
+            (3, self.keys, "PENDING", True), (95, self.keys, "CONFIRMED", False),
+        ):
+            past = self.event_at(self.start - timedelta(days=days), status="CANCELLED" if cancelled else "SCHEDULED")
+            EventAssignment.objects.create(member=self.ana, event=past, function=role, status=status)
+        preview = self.preview([(self.drums, 1), (self.keys, 1)])
+        self.assertEqual(self.rows(preview), {(self.ana.pk, self.keys.pk)})
+        self.assertEqual(preview.context["plan"]["missing"], 1)

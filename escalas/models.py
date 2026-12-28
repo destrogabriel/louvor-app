@@ -438,3 +438,17 @@ class WeeklyRotation(models.Model):
             seen.add(pk)
         if errors:
             raise ValidationError(errors)
+
+
+class LeaderBasePreference(models.Model):
+    """An administrator's override of the oldest leadership link, per rotation."""
+    rotation = models.ForeignKey(WeeklyRotation, on_delete=models.CASCADE, verbose_name="Rodízio")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="Líder")
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, verbose_name="Base do rodízio")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["rotation", "user"], name="one_base_per_leader_rotation")
+        ]
+        verbose_name = "Base do líder"
+        verbose_name_plural = "Bases dos líderes"

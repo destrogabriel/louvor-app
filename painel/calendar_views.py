@@ -9,8 +9,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from equipe.permissions import teams_for
-from escalas.models import Event
-from escalas.publication import agenda_events_for, church_calendar_events_for
+from escalas.models import Event, EventAssignment
+from escalas.publication import agenda_events_for, church_calendar_events_for, valid_assignments
 
 
 MONTH_NAMES = (
@@ -85,14 +85,29 @@ def calendar_view(request):
     month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
-    can_create = teams_for(request.user, leaders_only=True).exists()
+    managed_teams = teams_for(request.user, leaders_only=True).select_related("church").order_by(
+        "church__name", "name", "pk"
+    )
+    can_create = bool(managed_teams)
     mode = request.GET.get("modo", "") if can_create else ""
-    if mode not in ("gerenciar", "rascunhos"):
+    if mode not in ("gerenciar", "rascunhos", "escalas"):
         mode = ""
     management = bool(mode)
     published = church_calendar_events_for(request.user)
     managed = agenda_events_for(request.user, management=True) if can_create else Event.objects.none()
-    if mode == "gerenciar":
+    team_key = ""
+    invalid_team = False
+    if mode == "escalas":
+        team_key = request.GET.get("equipe", "")
+        team_ids = [team.pk for team in managed_teams if not team_key or str(team.pk) == team_key]
+        invalid_team = not team_ids
+        assignments = valid_assignments(EventAssignment.objects.filter(
+            member__team_id__in=team_ids, member__is_active=True,
+            member__removed_at__isnull=True, member__user__is_active=True,
+        ).exclude(status=EventAssignment.Status.DECLINED))
+        scoped_events = managed.filter(pk__in=assignments.order_by().values("event_id"))
+    elif mode == "gerenciar":
+        # Existing return links from the editor must still find empty services.
         scoped_events = managed
     elif mode == "rascunhos":
         scoped_events = managed.filter(is_published=False)
@@ -134,6 +149,9 @@ def calendar_view(request):
         weeks.append(cells)
 
     previous = (month - timedelta(days=1)).replace(day=1)
+    filters = f"modo={mode}" if mode else ""
+    if team_key and not invalid_team:
+        filters += f"&equipe={team_key}"
     return render(request, "painel/calendar.html", {
         "weeks": weeks,
         "month_label": f"{MONTH_NAMES[month.month]} de {month.year}",
@@ -145,4 +163,9 @@ def calendar_view(request):
         "can_create": can_create,
         "management": management,
         "calendar_filter": mode,
+        "calendar_query": filters,
+        "calendar_teams": managed_teams,
+        "calendar_team": team_key,
+        "calendar_team_invalid": invalid_team,
+        "show_church": len({team.church_id for team in managed_teams}) > 1,
     })

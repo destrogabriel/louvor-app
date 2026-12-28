@@ -320,6 +320,11 @@ urlpatterns = [
         name="pwa_service_worker"
     ),
     path(
+        "integrantes/usuario/<int:pk>/rodizio/<int:rotation_id>/",
+        member_transfer_views.set_leader_base,
+        name="set_leader_base"
+    ),
+    path(
         "integrantes/usuario/<int:pk>/gerenciar/",
         member_transfer_views.member_manage,
         name="member_manage"

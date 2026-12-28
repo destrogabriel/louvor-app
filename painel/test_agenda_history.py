@@ -90,7 +90,7 @@ class AgendaHistoryTests(TestCase):
             day = timezone.localtime(self.future.start_at).date()
             calendar = self.client.get(reverse("painel:calendar_view"), {"modo":"gerenciar", "mes":day.strftime("%Y-%m"), "dia":day.isoformat()})
             self.assertTrue(calendar.context["management"])
-            self.assertContains(calendar, "Minhas equipes")
+            self.assertContains(calendar, "Escalas da minha equipe")
             self.assertNotContains(calendar, "Gerenciar eventos")
             self.assertIn(self.future, calendar.context["selected_events"])
             self.assertFalse(self.history().context["events"].exists())

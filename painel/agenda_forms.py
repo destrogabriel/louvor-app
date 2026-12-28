@@ -13,6 +13,7 @@ from equipe.models import (
 )
 
 from escalas.models import Event, EventAssignment
+from escalas.team_roles import team_categories
 
 
 class EventForm(forms.ModelForm):
@@ -176,6 +177,11 @@ class AssignmentForm(forms.ModelForm):
         # client-side function map. ModelChoiceField still validates POSTs
         # against its original authorized queryset.
         members = list(members)
+        church = event.team.church
+        for member in members:
+            categories = team_categories(member.team_id, church)
+            if categories:
+                member.assignment_functions = [fn for fn in member.assignment_functions if fn.category in categories]
         member_field = self.fields["member"]
         self.unavailable_members = [member for member in members if member.is_unavailable]
 

@@ -1,8 +1,19 @@
 /* Native navigation feedback. Never resubmit or alter form data. */
 (() => {
     "use strict";
+    const overlay = document.getElementById("louvor-progress");
+    const status = overlay && overlay.querySelector('[role="status"]');
+    const close = overlay && overlay.querySelector("button");
     let pending = null;
+    let showTimer, slowTimer;
     function reset() {
+        clearTimeout(showTimer);
+        clearTimeout(slowTimer);
+        if (overlay) {
+            overlay.hidden = true;
+            status.textContent = "";
+            close.hidden = true;
+        }
         if (pending && pending.write && pending.control) {
             pending.control.classList.remove("louvor-request-pending");
             if (pending.previousBusy === null) pending.control.removeAttribute("aria-busy");
@@ -13,7 +24,23 @@
     function start(control, write, key) {
         reset();
         pending = {control, write, key, previousBusy: control ? control.getAttribute("aria-busy") : null};
-        // Ordinary navigation is silent. Only writing actions have local feedback.
+        if (overlay) {
+            showTimer = setTimeout(() => {
+                // A modal drawer sits above all fixed elements on mobile.
+                const drawer = document.getElementById("louvor-mobile-menu");
+                if (drawer && drawer.open) drawer.close();
+                overlay.hidden = false;
+                status.textContent = write ? "Processando…" : "Carregando…";
+            }, 450);
+            // A stopped navigation or a lost connection must not trap the user.
+            // Closing never sends a request or reports a successful write.
+            slowTimer = setTimeout(() => {
+                status.textContent = write
+                    ? "Ainda sem resposta. Confira se a alteração foi salva antes de repetir."
+                    : "A página está demorando. Verifique sua conexão.";
+                close.hidden = false;
+            }, 20000);
+        }
         if (write && control) {
             control.classList.add("louvor-request-pending");
             control.setAttribute("aria-busy", "true");
@@ -67,5 +94,7 @@
         start(anchor, false, url.href);
     });
     // Back/forward cache can restore the old DOM after a successful submission.
+    if (close) close.addEventListener("click", reset);
+    window.addEventListener("pagehide", reset);
     window.addEventListener("pageshow", reset);
 })();

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
-from equipe.models import Team, MinistryFunction
+from equipe.models import Team
 from usuarios.whatsapp import normalize_whatsapp_number
 
 
@@ -18,23 +18,11 @@ class InvitationForm(forms.Form):
         max_length=254
     )
 
-    functions = forms.ModelMultipleChoiceField(
-        label="Funções",
-        queryset=MinistryFunction.objects.none(),
-        widget=forms.CheckboxSelectMultiple(),
-        required=False
-    )
-
     def __init__(self, *args, teams, **kwargs):
         super().__init__(*args, **kwargs)
 
         self.fields["team"].queryset = teams
 
-        self.fields["functions"].queryset = (
-            MinistryFunction.objects.filter(
-                is_active=True
-            ).order_by("name")
-        )
 
 class InvitationRegisterForm(UserCreationForm):
     whatsapp = forms.CharField(

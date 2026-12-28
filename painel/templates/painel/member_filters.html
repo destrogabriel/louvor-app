@@ -1,3 +1,4 @@
+{% load static %}
 <form method="get" action="{% url 'painel:member_list' %}" class="louvor-filter-panel louvor-member-search" aria-label="Filtros de integrantes">
     <input type="hidden" name="status" value="{{ member_status }}">
     <div class="louvor-member-search-row">
@@ -28,3 +29,6 @@
     {% if member_filters.non_field_errors %}<div class="louvor-filter-error" role="alert">{{ member_filters.non_field_errors }}</div>{% endif %}
     {% if search %}<a class="louvor-member-clear" href="?status={{ member_status|urlencode }}">Limpar busca e filtros</a>{% endif %}
 </form>
+
+{{ member_role_choices|json_script:"member-role-choices" }}
+<script defer src="{% static 'painel/member_filters.js' %}"></script>

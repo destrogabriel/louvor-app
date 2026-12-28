@@ -869,3 +869,117 @@ class RotationRosterTests(TestCase):
         self.assertEqual(self.client.post(url, {"action": "apply", "token": preview.context["token"]}).status_code, 302)
         self.assertEqual(self.ebd.assignments.count(), 2)
         self.assertFalse(self.ebd.assignments.filter(member__team=self.worship).exists())
+
+    def make_dual_leader(self):
+        first = self.x_members["keys"]
+        first.access_level = "LEADER"
+        first.save()
+        second = TeamMember.objects.create(user=first.user, team=self.base_y, access_level="LEADER")
+        second.functions.add(self.roles["keys"])
+        self.y_members["keys"].functions.clear()
+        return first, second
+
+    def test_leader_auto_only_in_original_base_in_all_planners(self):
+        from equipe.permissions import teams_for
+        from escalas.smart_roster import plan_roster
+        from escalas.monthly_roster import plan_month
+        first, second = self.make_dual_leader()
+        self.assertEqual(set(teams_for(first.user, leaders_only=True)), {self.base_x, self.base_y})
+        args = [self.base_y, [self.roles["keys"]], {self.roles["keys"].pk: 1}]
+        self.next_sunday.additional_teams.add(self.base_y)
+        self.assertEqual(plan_roster(self.next_sunday, *args)["rows"], [])
+        self.assertEqual(plan_month([self.next_sunday], *args)["additions"], 0)
+        result = plan_rotation(self.rule, [self.ebd, self.next_sunday])
+        self.assertEqual([r["member"] for e in result["events"] for r in e["rows"]
+                          if r["member"].user_id == first.user_id], [first])
+        self.client.force_login(first.user)
+        manual = reverse("painel:event_detail", args=[self.next_sunday.pk]) + f"?equipe={self.base_y.pk}"
+        self.assertEqual(self.client.post(manual, {"member": second.pk, "function": self.roles["keys"].pk}).status_code, 302)
+        self.assertTrue(self.next_sunday.assignments.filter(member=second).exists())
+
+    def test_admin_changes_rotation_base_and_invalidates_preview(self):
+        from escalas.leader_bases import excluded_leaders
+        first, second = self.make_dual_leader()
+        page = reverse("painel:member_manage", args=[first.user_id])
+        url = reverse("painel:set_leader_base", args=[first.user_id, self.rule.pk])
+        self.assertContains(self.client.get(page), "Base do rodízio automático")
+        token = self.preview([self.ebd]).context["token"]
+        self.assertEqual(self.client.post(url, {"base":self.foreign.pk}).status_code, 404)
+        self.assertEqual(self.client.post(url, {"base":self.worship.pk}).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.force_login(first.user)
+        self.assertNotContains(self.client.get(page), "Salvar base")
+        self.assertEqual(self.client.post(url, {"base":second.team_id}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.post(url, {"base":second.team_id}), page)
+        self.assertTrue(AuditEntry.objects.filter(target_type="escalas.leaderbasepreference").exists())
+        self.assertIn(first.user_id, excluded_leaders(self.base_x))
+        self.assertNotIn(first.user_id, excluded_leaders(self.base_y))
+        self.assertNotIn(first.user_id, excluded_leaders(self.worship))
+        response = self.client.post(self.url(), {"action":"apply", "token":token})
+        self.assertIn("mudou", response.context["error"])
+        self.assertFalse(EventAssignment.objects.exists())
+        self.assertEqual([r["member"] for e in plan_rotation(self.rule, [self.next_sunday])["events"]
+                          for r in e["rows"] if r["member"].user_id == first.user_id], [second])
+
+    def test_roles_follow_category_and_transfer_keeps_only_compatible_roles(self):
+        keys = self.x_members["keys"]
+        edit = reverse("painel:member_edit", args=[keys.pk])
+        form = self.client.get(edit).context["form"]
+        self.assertSetEqual(set(form.fields["functions"].queryset.values_list("category", flat=True)), {"INSTRUMENT"})
+        form = self.client.get(reverse("painel:member_create", args=[self.worship.pk])).context["form"]
+        self.assertSetEqual(set(form.fields["functions"].queryset.values_list("category", flat=True)), {"VOCAL", "MINISTRY"})
+        payload = {"is_active":"on", "access_level":"MEMBER", "functions":[self.roles["minister"].pk]}
+        self.assertIn("functions", self.client.post(edit, payload).context["form"].errors)
+        self.assertEqual(list(keys.functions.all()), [self.roles["keys"]])
+        link = reverse("painel:member_link", args=[keys.pk])
+        self.assertEqual(self.client.post(link, {"destination": self.worship.pk, "confirm":"on"}).status_code, 302)
+        self.assertFalse(TeamMember.objects.get(user=keys.user, team=self.worship).functions.exists())
+
+    def test_instrument_rotation_includes_prior_suggestions_and_does_not_drop_slots(self):
+        a, b = self.x_members["guitar"], self.x_members["keys"]
+        a.functions.add(self.roles["keys"])
+        b.functions.add(self.roles["guitar"])
+        result = plan_rotation(self.rule, [self.friday_event, self.ebd])
+        for member in (a, b):
+            roles = [row["function"] for item in result["events"] for row in item["rows"] if row["member"] == member]
+            self.assertCountEqual(roles, [self.roles["keys"], self.roles["guitar"]])
+        self.assertEqual(result["missing"], 0)
+        self.assertFalse(EventAssignment.objects.exists())
+
+    def test_uneven_instrument_pools_do_not_force_the_same_instrument(self):
+        # Both versatile musicians are available and a third can only play keys.
+        # Even with more keys candidates, distribute guitar between the first two.
+        a, b = self.x_members["guitar"], self.x_members["keys"]
+        a.functions.add(self.roles["keys"])
+        b.functions.add(self.roles["guitar"])
+        extra = TeamMember.objects.create(team=self.base_x, user=get_user_model().objects.create_user(username="zz_extra"))
+        extra.functions.add(self.roles["keys"])
+        for offset in (1, 2):
+            prior = self.event(self.friday - timedelta(days=offset), 18, self.base_x)
+            EventAssignment.objects.create(event=prior, member=extra, function=self.roles["keys"])
+        result = plan_rotation(self.rule, [self.friday_event, self.ebd])
+        self.assertEqual(result["missing"], 0)
+        for member in (a, b):
+            self.assertCountEqual([row["function"] for e in result["events"] for row in e["rows"]
+                                   if row["member"] == member], [self.roles["guitar"], self.roles["keys"]])
+
+    def test_oldest_membership_beats_initial_week_and_wrong_roles_are_not_auto_selected(self):
+        from escalas.leader_bases import excluded_leaders
+        first, second = self.make_dual_leader()
+        TeamMember.objects.filter(pk=second.pk).update(created_at=first.created_at - timedelta(days=3))
+        self.assertIn(first.user_id, excluded_leaders(self.base_x))
+        self.assertNotIn(first.user_id, excluded_leaders(self.base_y))
+        wrong = self.roles["minister"]
+        first.functions.add(wrong)
+        self.ebd.additional_teams.add(self.base_x)
+        url = reverse("painel:event_detail", args=[self.ebd.pk]) + f"?equipe={self.base_x.pk}"
+        invalid = self.client.post(url, {"member": first.pk, "function": wrong.pk})
+        self.assertIn("function", invalid.context["form"].errors)
+        self.assertFalse(self.ebd.assignments.exists())
+        edit = reverse("painel:member_edit", args=[first.pk])
+        payload = {"access_level":"LEADER", "is_active":"on", "functions":[self.roles["keys"].pk]}
+        self.assertEqual(self.client.post(edit, payload).status_code, 302)
+        self.assertTrue(first.functions.filter(pk=wrong.pk).exists())
+        self.assertEqual(self.client.post(edit, dict(payload, remove_legacy="on")).status_code, 302)
+        self.assertFalse(first.functions.filter(pk=wrong.pk).exists())

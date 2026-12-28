@@ -256,3 +256,13 @@ class MonthlyRosterTests(TestCase):
             EventAssignment.objects.create(event=earlier, member=self.bruno, function=self.drums)
         result = self.preview(events=[evening])
         self.assertEqual(self.rows(result), [(evening.pk, self.bruno.pk, self.drums.pk)])
+
+    def test_lone_multi_instrumentalist_alternates_in_one_preview(self):
+        self.bruno.functions.clear()
+        quotas = [(self.drums, 1), (self.keys, 1)]
+        preview = self.preview(quotas=quotas)
+        roles = [fn for event, member, fn in self.rows(preview)]
+        self.assertEqual(roles, [self.drums.pk, self.keys.pk, self.drums.pk])
+        self.assertEqual(self.rows(preview), self.rows(self.preview(quotas=quotas)))
+        self.assertEqual(self.apply(preview).status_code, 302)
+        self.assertEqual(EventAssignment.objects.count(), 3)

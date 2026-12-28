@@ -5,7 +5,9 @@ from datetime import date, datetime, time, timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Case, When
+from django.http import HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
@@ -121,7 +123,11 @@ def calendar_view(request):
     month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
-    can_create = teams_for(request.user, leaders_only=True).exists()
+    day_only = request.headers.get("X-Louvor-Calendar") == "day"
+    can_create = not day_only and teams_for(request.user, leaders_only=True).exists()
+    if day_only:
+        month_start = timezone.make_aware(datetime.combine(selected, time.min), tz)
+        month_end = month_start + timedelta(days=1)
     if can_create and request.GET.get("modo") == "rascunhos":
         return draft_list(request, selected)
 
@@ -140,6 +146,12 @@ def calendar_view(request):
             event.calendar_label = "Culto especial"
         for day in date_span(event.start_at, event.end_at, month, following, tz):
             by_day[day].append(event)
+
+    if day_only:
+        # Same permissions and presentation, without shell queries or private page state.
+        return HttpResponse(render_to_string("painel/calendar_day.html", {
+            "selected_day": selected, "selected_events": by_day.get(selected, []),
+        }))
 
     weeks = []
     for week in calendar.Calendar(firstweekday=calendar.SUNDAY).monthdatescalendar(

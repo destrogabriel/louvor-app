@@ -87,3 +87,12 @@ html[data-louvor-theme=light] :is(.guest-switch[aria-checked=true],.guest-badge,
 @container (max-width:300px) {
     .guest-team-row {display:grid;grid-template-columns:minmax(0,1fr);}
 }
+
+/* Keep a refusal and its replacement together in the team's existing card. */
+.louvor-hub-row.declined-row {flex-wrap:wrap;}
+.vacancy, .vacancy-filled {flex:1 1 100%;min-width:0;overflow-wrap:anywhere;}
+.vacancy summary {padding:10px 0;color:var(--primary);cursor:pointer;font-size:.9rem;font-weight:600;min-height:44px;}
+.vacancy form {display:flex;flex-wrap:wrap;gap:8px;margin:0;}
+.vacancy select {flex:1 1 165px;min-width:0;max-width:100%;padding:8px;min-height:44px;font-size:1rem;
+    color:var(--text);background:var(--background);border:1px solid var(--event-border);border-radius:10px;}
+.vacancy form .action {min-height:44px;flex:1 0 auto;}

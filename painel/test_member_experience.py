@@ -403,3 +403,21 @@ class MemberExperienceTests(TestCase):
         self.assertContains(response, "Nenhum rascunho pendente.")
         self.assertFalse(Event.objects.filter(pk=draft.pk).exists())
         self.assertTrue(Event.objects.filter(pk=self.draft.pk).exists())
+
+    def test_calendar_day_fragment_is_private_and_matches_the_selected_day(self):
+        url = self.url("calendar_view")
+        options = {"HTTP_X_LOUVOR_CALENDAR": "day"}
+        self.assertEqual(self.client.get(url, self.query, **options).status_code, 302)
+        self.client.force_login(self.member)
+        response = self.client.get(url, self.query, **options)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertContains(response, 'class="calendar-schedule"')
+        self.assertContains(response, self.event.title)
+        self.assertContains(response, self.own_event.title)
+        for private in (self.foreign.title, self.cancelled.title, self.draft.title,
+                        self.event.notes, "louvor-mobile-nav", "calendar-grid"):
+            self.assertNotContains(response, private)
+        other_day = self.day.replace(day=1 if self.day.day != 1 else 2)
+        response = self.client.get(url, dict(self.query, dia=other_day.isoformat()), **options)
+        self.assertContains(response, "Nenhum evento para esta data.")
+        self.assertNotContains(response, self.own_event.title)

@@ -18,6 +18,7 @@ from django.views.decorators.http import require_http_methods
 
 from equipe.models import TeamMember
 from equipe.permissions import teams_for
+from escalas.substitutions import cover_declines
 from escalas.models import Event, EventAssignment
 from escalas.monthly_roster import MAX_BATCH_SLOTS, MAX_EVENTS, plan_month
 from escalas.publication import events_for_teams
@@ -169,11 +170,14 @@ def monthly_roster(request):
             try:
                 with transaction.atomic():
                     for item in result["events"]:
+                        additions = []
                         for row in item["plan"]["rows"]:
                             assignment = EventAssignment(event=item["event"], member=row["member"],
                                                          function=row["function"], status=EventAssignment.Status.PENDING)
                             assignment.full_clean()
                             assignment.save()
+                            additions.append(assignment)
+                        cover_declines(item["event"], additions)
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma escalação foi adicionada. Gere uma nova prévia."
                 return render(request, "painel/monthly_roster.html", context)

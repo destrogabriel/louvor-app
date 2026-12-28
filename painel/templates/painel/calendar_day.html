@@ -1,0 +1,24 @@
+    <section class="calendar-schedule" data-day="{{ selected_day|date:'Y-m-d' }}" aria-live="polite" aria-atomic="true" aria-label="Eventos do dia selecionado">
+        <h2 class="section-title">Programação de {{ selected_day|date:'d/m/Y' }}</h2>
+        <div class="event-list">
+            {% for event in selected_events %}
+                <a class="calendar-event" href="{% url 'painel:event_detail' event.pk %}">
+                    <span class="calendar-event-bar {{ event.calendar_kind }}" aria-hidden="true"></span>
+                    <div class="calendar-event-info">
+                        <small class="muted">{{ event.calendar_label|default:event.get_event_type_display }} · {{ event.get_status_display }}</small>
+                        <h3>{{ event.title }}</h3>
+                        {% if event.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
+                        {% if event.effective_rehearsal %}<p class="muted">Ensaio: {{ event.effective_rehearsal|time:"H:i" }}</p>{% endif %}
+                        <p>{{ event.team_names }}</p>
+                        <p class="muted">{{ event.start_at|date:'d/m H:i' }} — {{ event.end_at|date:'d/m H:i' }}</p>
+                        {% if event.location %}<p class="muted">{{ event.location }}</p>{% endif %}
+                    </div>
+                    <span aria-hidden="true" class="calendar-chevron">&#8250;</span>
+                </a>
+            {% empty %}
+                <div class="team-card">
+                    <p class="muted">Nenhum evento para esta data.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </section>

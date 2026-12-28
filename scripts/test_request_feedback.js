@@ -15,7 +15,7 @@ function element(attrs = {}) {
     };
 }
 function setup() {
-    const doc = {}, win = {};
+    const doc = {}, win = {}, browser = {};
     const overlay = element(), status = element(), close = element();
     overlay.querySelector = query => query === "button" ? close : status;
     close.addEventListener = (type, fn) => close[type] = fn;
@@ -30,7 +30,7 @@ function setup() {
         setTimeout: (fn, delay) => {timers.set(fn, delay); return fn;},
         clearTimeout: fn => timers.delete(fn),
         document: {getElementById: () => overlay, addEventListener: (type, fn) => doc[type] = fn},
-        window: {location: loc, addEventListener: (type, fn) => win[type] = fn},
+        window: Object.assign(browser, {location: loc, addEventListener: (type, fn) => win[type] = fn}),
         location: loc, URL
     });
     const button = element({name:"action", value:"apply"});
@@ -44,7 +44,7 @@ function setup() {
         const e = {target:{closest:()=>a}, button:0, defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, ...overrides};
         doc.click(e); return {e,a};
     };
-    return {button, form, submit, click, overlay, status, close, advance, reset:win.pageshow, hide:win.pagehide};
+    return {button, form, submit, click, overlay, status, close, advance, feedback:browser.louvorFeedback, reset:win.pageshow, hide:win.pagehide};
 }
 let count = 0;
 function test(name, fn) {fn(); count++; console.log("OK", name);}
@@ -114,9 +114,9 @@ test("navegação GET diferente não fica presa a uma navegação anterior",()=>
     assert.equal(s.click("/agenda/").e.defaultPrevented,false);
     assert.equal(s.click("/agenda/").e.defaultPrevented,true);
 });
-test("navegação rápida sem piscar e limpeza ao voltar",()=>{
+test("navegação exibe o aviso já no toque e limpa ao voltar",()=>{
     const s=setup(); s.click("/integrantes/");
-    s.advance(179); assert.equal(s.overlay.hidden,true);
+    assert.equal(s.overlay.hidden,false); assert.equal(s.status.textContent,"Carregando…");
     s.hide(); s.advance(1000); assert.equal(s.overlay.hidden,true);
     s.click("/agenda/"); s.advance(180);
     assert.equal(s.overlay.hidden,false);
@@ -154,5 +154,20 @@ test("confirmação cancelada e ações locais não exibem aviso",()=>{
     s.advance(20000);
     assert.equal(s.overlay.hidden,true);
     assert.equal(s.status.textContent,"");
+});
+test("atualização parcial não duplica e não apaga um envio posterior",()=>{
+    const s=setup();
+    let cancelled=0;
+    const finish=s.feedback.begin(s.button, "day1", ()=>cancelled++);
+    assert.equal(s.overlay.hidden,false);
+    assert.equal(s.feedback.begin(s.button, "day1"),null);
+    s.submit();
+    assert.equal(cancelled,1);
+    finish();
+    assert.equal(s.status.textContent,"Processando…");
+    assert.equal(s.feedback.begin(s.button, "day2"),null);
+    s.reset();
+    s.feedback.begin(s.button,"day3")();
+    assert.equal(s.overlay.hidden,true);
 });
 console.log(count+" grupos aprovados.");

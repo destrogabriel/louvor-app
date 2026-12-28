@@ -5,9 +5,9 @@
     const status = overlay && overlay.querySelector('[role="status"]');
     const close = overlay && overlay.querySelector("button");
     let pending = null;
-    let showTimer, slowTimer;
+    let slowTimer;
     function reset() {
-        clearTimeout(showTimer);
+        if (pending && pending.cancel) pending.cancel();
         clearTimeout(slowTimer);
         if (overlay) {
             overlay.hidden = true;
@@ -21,21 +21,16 @@
         }
         pending = null;
     }
-    function start(control, write, key) {
+    function start(control, write, key, cancel) {
         reset();
-        pending = {control, write, key, previousBusy: control ? control.getAttribute("aria-busy") : null};
+        pending = {control, write, key, cancel, previousBusy: control ? control.getAttribute("aria-busy") : null};
         if (overlay) {
-            const show = () => {
-                // A modal drawer sits above all fixed elements on mobile.
-                const drawer = document.getElementById("louvor-mobile-menu");
-                if (drawer && drawer.open) drawer.close();
-                overlay.hidden = false;
-                status.textContent = write ? "Processando…" : "Carregando…";
-            };
-            // A write needs immediate reassurance. Fast page changes only
-            // mark the tapped control, without flashing a full-screen overlay.
-            if (write) show();
-            else showTimer = setTimeout(show, 180);
+            // Mobile browsers can suspend delayed timers once navigation begins.
+            // Put the status in the visible viewport during the originating tap.
+            const drawer = document.getElementById("louvor-mobile-menu");
+            if (drawer && drawer.open) drawer.close();
+            overlay.hidden = false;
+            status.textContent = write ? "Processando…" : "Carregando…";
             // A stopped navigation or a lost connection must not trap the user.
             // Closing never sends a request or reports a successful write.
             slowTimer = setTimeout(() => {
@@ -81,7 +76,7 @@
         start(button || form, method === "post", form);
     });
     document.addEventListener("click", event => {
-        if (event.defaultPrevented || event.button !== 0 ||
+        if (event.defaultPrevented || event.button > 0 ||
             event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         const anchor = event.target.closest && event.target.closest("a[href]");
         if (!anchor || anchor.hasAttribute("download") || anchor.hasAttribute("data-louvor-no-feedback") ||
@@ -97,8 +92,24 @@
         }
         start(anchor, false, url.href);
     });
+    // Partial views finish explicitly. An old response cannot clear a newer request.
+    window.louvorFeedback = {
+        begin(control, key, cancel) {
+            if (blocked(key)) return null;
+            start(control, false, key, cancel);
+            const request = pending;
+            return () => {
+                if (pending === request) {
+                    request.cancel = null;
+                    reset();
+                }
+            };
+        }
+    };
     // Back/forward cache can restore the old DOM after a successful submission.
     if (close) close.addEventListener("click", reset);
     window.addEventListener("pagehide", reset);
-    window.addEventListener("pageshow", reset);
+    window.addEventListener("pageshow", event => {
+        if (!event || event.persisted) reset();
+    });
 })();

@@ -1,4 +1,5 @@
 {% extends "painel/base.html" %}
+{% load static %}
 
 {% block title %}Calendário | Louvor App{% endblock %}
 
@@ -45,7 +46,7 @@
                 {% for day in week %}
                     {% if day %}
                         <a class="calendar-day{% if day.today %} is-today{% endif %}{% if day.selected %} is-selected{% endif %}"
-                           href="?mes={{ month_key }}&amp;dia={{ day.key }}"
+                           href="?mes={{ month_key }}&amp;dia={{ day.key }}" data-day="{{ day.key }}"
                            {% if day.today %}aria-current="date"{% endif %}
                            aria-label="{{ day.date|date:'d/m/Y' }}, {{ day.count }} evento{{ day.count|pluralize }}{% if day.description %}, {{ day.description }}{% endif %}{% if day.selected %}, selecionado{% endif %}">
                             <span class="calendar-number">{{ day.number }}</span>
@@ -72,29 +73,7 @@
         </div>
     </section>
 
-    <section class="calendar-schedule" aria-label="Eventos do dia selecionado">
-        <h2 class="section-title">Programação de {{ selected_day|date:'d/m/Y' }}</h2>
-        <div class="event-list">
-            {% for event in selected_events %}
-                <a class="calendar-event" href="{% url 'painel:event_detail' event.pk %}">
-                    <span class="calendar-event-bar {{ event.calendar_kind }}" aria-hidden="true"></span>
-                    <div class="calendar-event-info">
-                        <small class="muted">{{ event.calendar_label|default:event.get_event_type_display }} · {{ event.get_status_display }}</small>
-                        <h3>{{ event.title }}</h3>
-                        {% if event.is_communion %}<strong class="louvor-hub-status louvor-hub-status--draft">Santa Ceia do Senhor</strong>{% endif %}
-                        {% if event.effective_rehearsal %}<p class="muted">Ensaio: {{ event.effective_rehearsal|time:"H:i" }}</p>{% endif %}
-                        <p>{{ event.team_names }}</p>
-                        <p class="muted">{{ event.start_at|date:'d/m H:i' }} — {{ event.end_at|date:'d/m H:i' }}</p>
-                        {% if event.location %}<p class="muted">{{ event.location }}</p>{% endif %}
-                    </div>
-                    <span aria-hidden="true" class="calendar-chevron">&#8250;</span>
-                </a>
-            {% empty %}
-                <div class="team-card">
-                    <p class="muted">Nenhum evento para esta data.</p>
-                </div>
-            {% endfor %}
-        </div>
-    </section>
+    {% include "painel/calendar_day.html" %}
+    <script src="{% static 'painel/calendar_day.js' %}" defer></script>
 </main>
 {% endblock %}

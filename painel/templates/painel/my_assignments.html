@@ -22,7 +22,6 @@
 
     {% endfor %}
 
-    <p><a class="secondary-button" href="{% url 'painel:substitution_list' %}">Minhas substituições</a></p>
     <section class="my-assignment-grid">
 
         {% for assignment in assignments %}
@@ -36,7 +35,7 @@
                 </p>
 
                 <span class="assignment-status {{ assignment.status|lower }}">
-                    {{ assignment.get_status_display }}
+                    {% if assignment.status == "DECLINED" %}Recusada{% else %}{{ assignment.get_status_display }}{% endif %}
                 </span>
 
             </div>
@@ -71,6 +70,9 @@
 
             </div>
 
+            {% if assignment.replaced_by_id %}
+                <p class="muted">A liderança já preencheu esta vaga.</p>
+            {% else %}
             <form method="post"
                   class="response-actions"
                   action="{% url 'painel:assignment_response' assignment.pk %}">
@@ -104,13 +106,12 @@
                 {% endif %}
 
             </form>
+            {% endif %}
 
             {% if assignment.status == "CONFIRMED" %}
                 {% if assignment.has_substitution %}
                     <p class="muted">Substituição em análise. Sua escala continua confirmada.</p>
                     <a class="secondary-button event-details-link" href="{% url 'painel:substitution_list' %}">Acompanhar solicitação</a>
-                {% else %}
-                    <a class="secondary-button event-details-link" href="{% url 'painel:substitution_create' assignment.pk %}">Solicitar substituição</a>
                 {% endif %}
             {% endif %}
             <a class="secondary-button event-details-link"

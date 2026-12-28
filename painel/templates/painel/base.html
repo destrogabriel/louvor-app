@@ -97,11 +97,6 @@
             {% if louvor_can_manage %}
             <small class="side-heading">{% if user.is_superuser %}ADMINISTRAÇÃO{% else %}GESTÃO MINISTERIAL{% endif %}</small>
 
-            <a href="{% url 'painel:substitution_manage' %}"
-               class="{% if current_page == 'substitution_manage' or current_page == 'substitution_review' %}active{% endif %}">
-                Substituições de escala
-            </a>
-
             <a href="{% url 'painel:ministry_reports' %}"
                class="louvor-nav-link{% if current_page == 'ministry_reports' %} active{% endif %}"{% if current_page == 'ministry_reports' %} aria-current="page"{% endif %}>
                 <svg class="louvor-nav-icon louvor-icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M9 15v-4m5 4V7m5 8V4"/></svg>

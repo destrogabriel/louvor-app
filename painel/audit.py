@@ -21,7 +21,7 @@ TRACKED = {
     "escalas.leaderbasepreference": ("Base do líder", ("rotation_id", "user_id", "team_id"), ()),
     "escalas.weeklyrotation": ("Regras de escala", ("church_id", "worship_team_id", "first_base_id", "second_base_id", "anchor_monday", "soprano_id", "contralto_id", "tenor_id", "minister_id", "guitar_id", "drums_id", "keys_id", "bass_id", "acoustic_id"), ("program_settings",)),
     "escalas.event": ("Evento", ("team_id", "event_type", "start_at", "end_at", "rehearsal_start_at", "is_communion", "regular_key", "status", "is_published"), ("title", "location", "notes")),
-    "escalas.eventassignment": ("Escalação", ("event_id", "member_id", "function_id", "status"), ("notes",)),
+    "escalas.eventassignment": ("Escalação", ("event_id", "member_id", "function_id", "status", "replaced_by_id"), ("notes",)),
     "escalas.substitutionrequest": ("Substituição", ("assignment_id", "event_id", "team_id", "requester_id", "function_id", "status", "replacement_id", "reviewed_by_id", "resolved_at"), ()),
     "musicas.song": ("Música", ("team_id", "bpm", "is_active"), ("title", "artist", "original_key", "chord_key", "chord_text", "chord_url", "youtube_url", "notes")),
     "musicas.eventsong": ("Item do repertório", ("event_id", "song_id", "position"), ("execution_key", "notes")),

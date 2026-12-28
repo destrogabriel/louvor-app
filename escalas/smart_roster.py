@@ -84,10 +84,17 @@ def eligible_members(event, team, *, excluded=None):
         excluded = excluded_leaders(team)
     unavailable = automatic_conflicts(event)
     conflicts = EventAssignment.overlapping(event).filter(member__user_id=OuterRef("user_id"))
-    return TeamMember.objects.filter(
+    candidates = TeamMember.objects.filter(
         team=team, is_active=True, removed_at__isnull=True, user__is_active=True,
         team__is_active=True, team__church__is_active=True,
-    ).exclude(user_id__in=excluded).filter(~Exists(unavailable), ~Exists(conflicts)).select_related("user", "team__church").prefetch_related(
+    ).exclude(user_id__in=excluded).filter(~Exists(unavailable), ~Exists(conflicts))
+    if event.is_published:
+        # A member who cannot attend must not come back under another instrument or team.
+        declined = EventAssignment.objects.filter(
+            event=event, member__user_id=OuterRef("user_id"), status=EventAssignment.Status.DECLINED,
+        )
+        candidates = candidates.filter(~Exists(declined))
+    return candidates.select_related("user", "team__church").prefetch_related(
         Prefetch("functions", queryset=MinistryFunction.objects.filter(is_active=True), to_attr="smart_functions")
     ).order_by("pk")
 

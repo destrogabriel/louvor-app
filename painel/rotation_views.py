@@ -18,6 +18,7 @@ from django.views.decorators.http import require_http_methods
 
 from equipe.models import MinistryFunction, Team, TeamMember
 from igrejas.models import Church
+from escalas.substitutions import cover_declines
 from escalas.models import Event, EventAssignment, WeeklyRotation
 from escalas.rotation_logic import week_start
 from escalas.rotation_roster import MAX_EVENTS, desired_teams, event_formation, plan_rotation
@@ -336,6 +337,7 @@ def rotation_month(request):
                                 event.team_id = formation["primary"]
                                 event.save(update_fields=["team"])
                             event.additional_teams.set(formation["additional"])
+                        additions = []
                         for row in item["rows"]:
                             if row["member"].team_id not in managed:
                                 raise PermissionDenied
@@ -343,6 +345,8 @@ def rotation_month(request):
                                                          function=row["function"], status=EventAssignment.Status.PENDING)
                             assignment.full_clean()
                             assignment.save()
+                            additions.append(assignment)
+                        cover_declines(event, additions)
             except (ValidationError, IntegrityError):
                 context["error"] = "Não foi possível aplicar o lote. Nenhuma alteração foi salva. Gere uma nova prévia."
                 return render(request, "painel/rotation_month.html", context)

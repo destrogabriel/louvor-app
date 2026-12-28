@@ -218,6 +218,12 @@ class EventAssignment(models.Model):
         verbose_name="Evento"
     )
 
+    # Keep refusals in history. If a replacement is removed, the place opens again.
+    replaced_by = models.OneToOneField(
+        "self", null=True, blank=True, editable=False, on_delete=models.SET_NULL,
+        related_name="replaces", verbose_name="Escalação substituta",
+    )
+
     member = models.ForeignKey(
         TeamMember,
         on_delete=models.PROTECT,

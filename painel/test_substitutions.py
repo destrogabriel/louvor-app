@@ -77,7 +77,7 @@ class SubstitutionTests(TestCase):
 
     def test_request_keeps_original_confirmed_and_notifies_only_own_leader(self):
         self.client.force_login(self.original.user)
-        self.assertContains(self.client.get(self.url("my_assignments")), "Solicitar substituição")
+        self.assertNotContains(self.client.get(self.url("my_assignments")), "Solicitar substituição")
         self.assertContains(self.client.get(self.url("substitution_create", self.slot.pk)), "Solicitar substituição")
         item = self.request_swap()
         self.slot.refresh_from_db()
@@ -89,7 +89,7 @@ class SubstitutionTests(TestCase):
         self.assertContains(self.client.get(self.url("my_assignments")), "Substituição em análise")
         self.assertContains(self.client.get(self.url("substitution_list")), "Motivo privado")
         self.client.force_login(self.leader.user)
-        self.assertContains(self.client.get(self.url("notification_list")), "Gerenciar substituições")
+        self.assertContains(self.client.get(self.url("notification_list")), "Pedidos anteriores da equipe")
         self.assertContains(self.client.get(self.url("substitution_review", item.pk)), "Aprovar substituição")
 
     def test_duplicate_request_is_idempotent_and_database_constraint(self):
@@ -297,7 +297,7 @@ class SubstitutionTests(TestCase):
         self.assertContains(response, item.reason)
         self.assertContains(response, "Analisar solicitação")
         self.assertNotContains(response, "Cancelar solicitação")
-        self.assertContains(self.client.get(self.url("dashboard")), f'href="{manage}"')
+        self.assertNotContains(self.client.get(self.url("dashboard")), f'href="{manage}"')
         self.assertNotContains(self.client.get(self.url("dashboard")), "Analisar solicitações")
 
     def test_management_is_scoped_and_hidden_from_members(self):
@@ -328,3 +328,103 @@ class SubstitutionTests(TestCase):
         self.assertContains(management, "Pedido do líder")
         self.assertContains(management, "Analisar solicitação")
         self.assertNotContains(management, "Cancelar solicitação")
+
+    def decline(self):
+        self.client.force_login(self.original.user)
+        response = self.client.post(self.url("assignment_response", self.slot.pk), {"status": "DECLINED"})
+        self.assertEqual(response.status_code, 302)
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.status, "DECLINED")
+
+    def test_refusal_and_replacement_in_event_without_a_separate_request(self):
+        self.decline()
+        self.decline()
+        self.assertFalse(SubstitutionRequest.objects.exists())
+        notice = EventUpdateNotice.objects.get(kind=EventUpdateNotice.Kind.DECLINED)
+        self.assertEqual(notice.recipient, self.leader.user)
+        self.assertEqual(notice.event, self.event)
+        self.assertNotIn(self.slot.notes, notice.message)
+        self.assertContains(self.client.get(self.url("my_assignments")), "Recusada")
+        detail = self.url("event_detail", self.event.pk)
+        fill = self.url("fill_vacancy", self.slot.pk)
+        self.assertNotContains(self.client.get(detail), fill)
+        self.client.force_login(self.leader.user)
+        page = self.client.get(detail)
+        self.assertContains(page, "Recusada")
+        self.assertContains(page, "Preencher vaga de Bateria")
+        self.assertNotContains(page, "Gerenciar substituições")
+        self.assertEqual(self.client.get(fill).status_code, 405)
+        for person in (self.replacement, self.other_candidate):
+            reply = self.client.post(fill, {"replacement": person.pk})
+            self.assertEqual(reply.status_code, 302)
+            self.assertIn("#equipe-", reply.url)
+        self.slot.refresh_from_db()
+        new = self.slot.replaced_by
+        self.assertEqual((new.member, new.function, new.status), (self.replacement, self.function, "PENDING"))
+        self.assertFalse(new.notes)
+        self.assertEqual(self.event.assignments.count(), 2)
+        page = self.client.get(detail)
+        self.assertEqual(page.context["coordination"]["total"], 1)
+        self.assertContains(page, "Vaga preenchida")
+        self.assertNotContains(page, fill)
+        self.client.force_login(self.original.user)
+        self.client.post(self.url("assignment_response", self.slot.pk), {"status": "CONFIRMED"})
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.status, "DECLINED")
+        self.client.force_login(self.replacement.user)
+        self.client.post(self.url("assignment_response", new.pk), {"status": "CONFIRMED"})
+        self.client.force_login(self.leader.user)
+        self.assertEqual(self.client.get(detail).context["coordination"]["percentage"], 100)
+        self.client.post(self.url("assignment_remove", new.pk))
+        self.slot.refresh_from_db()
+        self.assertIsNone(self.slot.replaced_by_id)
+        self.assertContains(self.client.get(detail), fill)
+
+    def test_leader_must_manage_the_vacancy_and_candidate_must_still_be_eligible(self):
+        self.decline()
+        fill = self.url("fill_vacancy", self.slot.pk)
+        for actor in (self.original, self.other_leader, self.foreign):
+            self.client.force_login(actor.user)
+            self.assertEqual(self.client.post(fill, {"replacement": self.replacement.pk}).status_code, 404)
+        self.client.force_login(self.leader.user)
+        self.assertEqual(self.client.post(fill, {"replacement": "x"}).status_code, 400)
+        day = timezone.localdate(self.event.start_at)
+        Unavailability.objects.create(member=self.replacement, start_date=day, end_date=day)
+        self.other_candidate.is_active = False
+        self.other_candidate.save(update_fields=["is_active"])
+        for candidate in (self.original, self.replacement, self.other_candidate, self.unqualified,
+                          self.other_leader, self.foreign):
+            self.assertEqual(self.client.post(fill, {"replacement": candidate.pk}).status_code, 302)
+        self.assertEqual(self.event.assignments.count(), 1)
+
+    def test_no_replacement_after_reconfirmation_or_for_guests_drafts_or_closed_events(self):
+        self.decline()
+        fill = self.url("fill_vacancy", self.slot.pk)
+        data = {"replacement": self.replacement.pk}
+        self.client.post(self.url("assignment_response", self.slot.pk), {"status": "CONFIRMED"})
+        self.client.force_login(self.leader.user)
+        self.assertEqual(self.client.post(fill, data).status_code, 302)
+        self.decline()
+        self.client.force_login(self.leader.user)
+        self.event.guest_teams.add(self.team)
+        self.assertEqual(self.client.post(fill, data).status_code, 302)
+        self.event.guest_teams.clear()
+        for change in ({"is_published": False}, {"is_published": True, "status": Event.Status.CANCELLED},
+                       {"status": Event.Status.SCHEDULED, "start_at": timezone.now() - timedelta(days=2),
+                        "end_at": timezone.now() - timedelta(days=1)}):
+            Event.objects.filter(pk=self.event.pk).update(**change)
+            self.assertEqual(self.client.post(fill, data).status_code, 404)
+        self.assertEqual(self.event.assignments.count(), 1)
+
+    def test_manual_addition_covers_vacancy_and_declined_person_is_not_suggested_again(self):
+        from escalas.smart_roster import eligible_members
+        self.original.functions.add(self.other_function)
+        self.decline()
+        self.assertNotIn(self.original, eligible_members(self.event, self.team))
+        self.client.force_login(self.leader.user)
+        detail = self.url("event_detail", self.event.pk)
+        response = self.client.post(detail, {"member": self.replacement.pk, "function": self.function.pk})
+        self.assertEqual(response.status_code, 302)
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.replaced_by.member, self.replacement)
+        self.assertNotContains(self.client.get(detail), "Preencher vaga de Bateria")

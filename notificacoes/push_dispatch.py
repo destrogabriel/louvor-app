@@ -124,14 +124,17 @@ def dispatch_device(pk, *, test=False):
                 title = "Novo comunicado"
                 message = "Há um novo comunicado no mural do Louvor APP."
             elif categories == {"assignment"}:
-                title = "Nova escala"
-                message = "Você tem uma nova escalação. Confira sua programação."
+                title = "Você foi escalado no Louvor APP"
+                message = "Abra Minhas escalas e informe se poderá participar."
             elif categories == {EventUpdateNotice.Kind.REPERTOIRE}:
                 title = "Repertório atualizado"
                 message = "Confira as alterações no repertório dos seus compromissos."
             elif categories == {EventUpdateNotice.Kind.EVENT}:
                 title = "Programação alterada"
                 message = "Confira as mudanças na programação dos seus compromissos."
+            elif categories == {EventUpdateNotice.Kind.DECLINED}:
+                title = "Escala recusada"
+                message = "Confira a vaga na escala da sua equipe."
             elif categories == {EventUpdateNotice.Kind.REMOVED}:
                 title = "Escala alterada"
                 message = "Sua escala foi atualizada. Confira seus avisos."
@@ -139,8 +142,8 @@ def dispatch_device(pk, *, test=False):
                 title = "Substituição de escala"
                 message = "Confira suas solicitações de substituição no Louvor APP."
             else:
-                title = "Nova notificação"
-                message = "Você tem novos avisos no Louvor APP."
+                title = "Atualização importante no Louvor APP"
+                message = "Abra Avisos para conferir as novidades."
     try:
         send_payload(sub, {"title": title, "body": message,
                            "kind": "test" if test else "updates"})

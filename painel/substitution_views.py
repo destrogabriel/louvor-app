@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -13,7 +14,9 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from equipe.models import TeamMember
 from equipe.permissions import teams_for
 from escalas.models import Event, EventAssignment, SubstitutionRequest
-from escalas.substitutions import confirmed_slots, eligible_replacements, requests_for
+from escalas.substitutions import confirmed_slots, eligible_for_role, eligible_replacements, requests_for
+from escalas.publication import manageable_events_for, managed_participants, valid_assignments
+from .month_navigation import event_detail_url, month_mode
 from notificacoes.models import EventUpdateNotice
 from .list_pagination import pagination_context
 
@@ -208,3 +211,46 @@ def substitution_review(request, pk):
                     messages.success(request, "Substituição aprovada. O novo integrante deverá confirmar a participação.")
                     return redirect("painel:substitution_manage")
     return render(request, "painel/substitution_review.html", {"item": item, "form": form})
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def fill_vacancy(request, pk):
+    """A leader fills a refusal from the event without approving a separate request."""
+    events = manageable_events_for(request.user).filter(
+        is_published=True, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
+    )
+    event = get_object_or_404(events.select_for_update(of=("self",)), assignments__pk=pk)
+    slot = get_object_or_404(valid_assignments(event.assignments.filter(
+        member__team__in=managed_participants(request.user, event),
+    )).select_related("member", "function").select_for_update(of=("self",)), pk=pk)
+    team_id = slot.member.team_id
+    target = event_detail_url(event, month_mode(request), anchor=f"#equipe-{team_id}")
+    if slot.status != EventAssignment.Status.DECLINED or slot.replaced_by_id or team_id in event.guest_team_ids:
+        messages.info(request, "Esta vaga já não está disponível. Confira a escala atualizada.")
+        return redirect(target)
+    try:
+        member_id = int(request.POST.get("replacement", ""))
+        if not 0 < member_id <= 9223372036854775807:
+            raise ValueError
+    except ValueError:
+        return HttpResponseBadRequest("Integrante inválido.")
+    member = eligible_for_role(event, team_id, slot.function, slot.member.user_id).filter(
+        pk=member_id,
+    ).select_for_update(of=("self",)).first()
+    if member is None:
+        messages.error(request, "Integrante indisponível para esta vaga. Escolha outra pessoa.")
+        return redirect(target)
+    try:
+        with transaction.atomic():
+            new = EventAssignment(event=event, member=member, function=slot.function)
+            new.full_clean()
+            new.save()
+            slot.replaced_by = new
+            slot.save(update_fields=["replaced_by"])
+    except (ValidationError, IntegrityError):
+        messages.error(request, "Não foi possível preencher a vaga. Confira a disponibilidade.")
+    else:
+        messages.success(request, "Vaga preenchida. Aguardando confirmação do novo integrante.")
+    return redirect(target)

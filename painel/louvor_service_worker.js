@@ -33,8 +33,10 @@ self.addEventListener("push", event => {
     try { payload = event.data ? event.data.json() : {}; } catch (_) {}
     if (!payload || typeof payload !== "object") payload = {};
     const body = typeof payload.body === "string" ? payload.body.slice(0, 240) : "Você tem novos avisos no Louvor APP.";
-    const titles = new Set(["Notificações ativadas", "Novos avisos e lembrete", "Lembrete de compromisso", "Novos avisos", "Nova notificação", "Nova escala", "Repertório atualizado", "Programação alterada", "Escala alterada", "Substituição de escala", "Novo comunicado"]);
-    const title = titles.has(payload.title) ? payload.title : (payload.kind === "test" ? "Notificações ativadas" : "Nova notificação");
+    const titles = new Set(["Notificações ativadas", "Novos avisos e lembrete", "Lembrete de compromisso", "Novos avisos", "Atualização importante no Louvor APP", "Você foi escalado no Louvor APP", "Novos avisos e lembretes", "Repertório atualizado", "Programação alterada", "Escala alterada", "Escala recusada", "Substituição de escala", "Novo comunicado"]);
+    // Devices can still receive a queued message from the previous sender.
+    const requested = payload.title === "Nova escala" ? "Você foi escalado no Louvor APP" : payload.title;
+    const title = titles.has(requested) ? requested : (payload.kind === "test" ? "Notificações ativadas" : "Atualização importante no Louvor APP");
     event.waitUntil(self.registration.showNotification(title, {
         body, tag: payload.kind === "test" ? "louvor-test" : "louvor-updates",
         icon: "/static/painel/pwa/icon-192.png", badge: "/static/painel/pwa/icon-192.png"

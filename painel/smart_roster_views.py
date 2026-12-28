@@ -13,6 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from equipe.models import TeamMember
+from escalas.substitutions import cover_declines
 from escalas.models import Event, EventAssignment
 from escalas.publication import manageable_events_for, managed_participants
 from escalas.smart_roster import MAX_PER_FUNCTION, MAX_TOTAL, active_counts, plan_roster, roster_functions, standard_formation
@@ -115,11 +116,14 @@ def smart_roster(request, pk, team_id):
             elif plan["rows"]:
                 try:
                     with transaction.atomic():
+                        additions = []
                         for row in plan["rows"]:
                             assignment = EventAssignment(event=event, member=row["member"], function=row["function"],
                                                          status=EventAssignment.Status.PENDING)
                             assignment.full_clean()
                             assignment.save()
+                            additions.append(assignment)
+                        cover_declines(event, additions)
                 except (ValidationError, IntegrityError):
                     error = "Não foi possível aplicar a sugestão. Nenhuma escalação foi adicionada. Gere uma nova prévia."
                     plan = None

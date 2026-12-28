@@ -11,9 +11,8 @@
     {% include "painel/event_hub_header.html" with can_edit_event=can_manage %}
     {% if can_edit_regular and not can_manage %}<p><a class="secondary-button" href="{% url 'painel:event_edit' event.pk %}{% if month_mode %}?montagem={{ month_mode }}{% endif %}">Editar programação do culto</a></p>{% endif %}
     {% if coordination %}{% include "painel/event_confirmation_panel.html" %}{% endif %}
-    {% if can_manage_assignments and event.is_published %}<p><a class="secondary-button" href="{% url 'painel:substitution_manage' %}">Gerenciar substituições</a></p>{% endif %}
     <section id="escala" aria-label="Escala do evento" class="louvor-hub-section">
-        <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{% if coordination and coordination.selected != "todos" %}{{ coordination.selected|title }}{% else %}{{ roster_count }} funções{% endif %}</span></div>
+        <div class="louvor-hub-section-heading"><h2>Escala do evento</h2><span class="muted">{% if coordination and coordination.selected != "todos" %}{{ coordination.selected|title }}{% else %}{{ roster_count }} {% if roster_count == 1 %}função{% else %}funções{% endif %}{% endif %}</span></div>
         {% if can_reuse_programming %}<div class="louvor-reuse-entry"><a class="secondary-button louvor-reuse-link" href="{% url 'painel:event_reuse' event.pk 'escala' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Reaproveitar escala</a></div>{% endif %}
         {% if form.unavailable_members %}
             <details class="unavailability-warning louvor-hub-unavailable">
@@ -52,13 +51,35 @@
                     {% endif %}
                     <ul class="louvor-hub-list">
                     {% for assignment in group.assignments %}
-                        <li class="louvor-hub-row">
+                        <li class="louvor-hub-row{% if assignment.show_vacancy or assignment.replaced_by_id %} declined-row{% endif %}">
                             {% include "painel/function_icon.html" with icon=assignment.role_icon only %}
                             <div class="louvor-hub-row-info"><strong>{{ assignment.function.name }}</strong><span class="muted">{{ assignment.member.user.get_full_name|default:assignment.member.user.username }}</span></div>
                             <div class="louvor-hub-row-actions">
-                                <span class="assignment-status {{ assignment.status|lower }}">{{ assignment.get_status_display }}</span>
-                                {% if group.can_manage %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}{% if month_mode %}<input type="hidden" name="montagem" value="{{ month_mode }}">{% endif %}{% if group.show_add_form %}<input type="hidden" name="open_team" value="{{ group.team.pk }}">{% endif %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
+                                <span class="assignment-status {{ assignment.status|lower }}">{% if assignment.status == "DECLINED" %}Recusada{% else %}{{ assignment.get_status_display }}{% endif %}</span>
+                                {% if group.can_manage and not assignment.replaced_by_id %}<form method="post" action="{% url 'painel:assignment_remove' assignment.pk %}" onsubmit="return confirm('Remover esta escalação?');">{% csrf_token %}{% if month_mode %}<input type="hidden" name="montagem" value="{{ month_mode }}">{% endif %}{% if group.show_add_form %}<input type="hidden" name="open_team" value="{{ group.team.pk }}">{% endif %}<button type="submit" class="danger-button louvor-hub-icon-action" aria-label="Remover {{ assignment.function.name }} de {{ assignment.member.user.get_full_name|default:assignment.member.user.username }}" title="Remover da escala"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span>Remover</span></button></form>{% endif %}
                             </div>
+                            {% if assignment.replaced_by_id %}
+                                <small class="muted vacancy-filled">Vaga preenchida</small>
+                            {% elif assignment.show_vacancy %}
+                                <details class="vacancy">
+                                    <summary>Preencher vaga de {{ assignment.function.name }}</summary>
+                                    {% if assignment.replacements %}
+                                        <form method="post" action="{% url 'painel:fill_vacancy' assignment.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="montagem" value="{{ month_mode }}">
+                                            <select required name="replacement" aria-label="Substituto para {{ assignment.function.name }}">
+                                                <option value="">Escolha o integrante</option>
+                                                {% for person in assignment.replacements %}
+                                                    <option value="{{ person.pk }}">{{ person.user.get_full_name|default:person.user.username }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="action">Escalar</button>
+                                        </form>
+                                    {% else %}
+                                        <p class="muted">Nenhum outro integrante disponível para esta função na equipe.</p>
+                                    {% endif %}
+                                </details>
+                            {% endif %}
                         </li>
                     {% empty %}
                         {% if not group.is_guest %}

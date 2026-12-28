@@ -167,7 +167,7 @@ class PushTests(TestCase):
             end_at=timezone.now()+timedelta(hours=50),
         )
         self.assertEqual(dispatch_device(device.pk), "sent")
-        self.assertEqual(send.call_args.args[1]["title"], "Nova escala")
+        self.assertEqual(send.call_args.args[1]["title"], "Você foi escalado no Louvor APP")
         self.assertEqual(PushDelivery.objects.filter(subscription=device).count(), 1)
 
     @patch("notificacoes.push_dispatch.send_payload")
@@ -176,6 +176,7 @@ class PushTests(TestCase):
         dispatch_device(device.pk)
         for kind, title in [(EventUpdateNotice.Kind.REPERTOIRE, "Repertório atualizado"),
                             (EventUpdateNotice.Kind.EVENT, "Programação alterada"),
+                            (EventUpdateNotice.Kind.DECLINED, "Escala recusada"),
                             (EventUpdateNotice.Kind.REMOVED, "Escala alterada")]:
             with self.subTest(kind=kind):
                 EventUpdateNotice.objects.create(recipient=self.user, event=self.event,
@@ -195,6 +196,6 @@ class PushTests(TestCase):
             EventUpdateNotice.objects.create(recipient=self.user, event=self.event,
                 kind=kind, message="Atualização")
         self.assertEqual(dispatch_device(device.pk), "sent")
-        self.assertEqual(send.call_args.args[1]["title"], "Nova notificação")
+        self.assertEqual(send.call_args.args[1]["title"], "Atualização importante no Louvor APP")
         self.assertEqual(dispatch_device(device.pk), "skipped")
         self.assertEqual(send.call_count, 2)

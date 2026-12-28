@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from equipe.models import Team, TeamMember
 from equipe.permissions import can_manage_team, teams_for
 from escalas.models import Event, EventAssignment, SubstitutionRequest
-from escalas.substitutions import close_pending_for_assignment
+from escalas.substitutions import close_pending_for_assignment, cover_declines, eligible_for_role
 from escalas.publication import (
     visible_events_for, manageable_events_for, managed_participants,
     own_future_assignments, valid_assignments, agenda_events_for, readable_events_for,
@@ -110,7 +110,7 @@ def agenda_list(request):
     events = (
         page.object_list.select_related("team").prefetch_related("additional_teams", "guest_teams")
         .annotate(
-            total_assignments=Count("assignments"),
+            total_assignments=Count("assignments", filter=Q(assignments__replaced_by__isnull=True)),
             confirmed_count=Count(
                 "assignments",
                 filter=Q(assignments__status=EventAssignment.Status.CONFIRMED),
@@ -236,6 +236,7 @@ def event_detail(request, pk):
         )
         if request.method == "POST" and form.is_valid():
             assignment = form.save()
+            cover_declines(event, [assignment])
             messages.success(request, "Integrante adicionado à escala.")
             return redirect(event_detail_url(event, month_mode(request), team=assignment.member.team_id,
                                              anchor="#adicionar-integrante"))
@@ -284,6 +285,19 @@ def event_detail(request, pk):
         "can_manage": team.pk in managed_ids,
     } for team in event.roster_teams(keep=keep) if management_view or team.is_active]
     guest_controls(request.user, event, groups, assignments)
+    if event.is_published and event.start_at > timezone.now():
+        choices = {}
+        for group in groups:
+            if not group["can_manage"] or group["is_guest"]:
+                continue
+            for slot in group["assignments"]:
+                if slot.status != EventAssignment.Status.DECLINED or slot.replaced_by_id:
+                    continue
+                key = (group["team"].pk, slot.function_id)
+                if key not in choices:
+                    choices[key] = list(eligible_for_role(event, key[0], slot.function, slot.member.user_id))
+                slot.show_vacancy = True
+                slot.replacements = choices[key]
     # The assignment form belongs to the selected team card. Keep support for
     # older unscoped URLs and invalid legacy POSTs without rendering two forms.
     form_group_id = None
@@ -313,7 +327,7 @@ def event_detail(request, pk):
         "can_reuse_programming": can_reuse(event, any(g["can_manage"] and not g["is_guest"] for g in groups)),
         "can_suggest_roster": can_manage_assignments and event.start_at > timezone.now() and (not event.is_published or bool(event.regular_key)),
         "management_view": management_view,
-        "roster_count": len(assignments),
+        "roster_count": sum(not slot.replaced_by_id for slot in assignments),
         "coordination": coordination,
         "repertoire_items": list(event_items(event)) if not management_view else [],
     })
@@ -387,6 +401,11 @@ def assignment_response(request, pk):
         pk=pk,
     )
 
+    if assignment.replaced_by_id:
+        messages.info(request, "Outra pessoa já foi escalada para esta vaga.")
+        return redirect("painel:my_assignments")
+    if assignment.status == status:
+        return redirect("painel:my_assignments")
     assignment.status = status
 
     try:
@@ -394,6 +413,16 @@ def assignment_response(request, pk):
         assignment.save(update_fields=["status"])
         if status == EventAssignment.Status.DECLINED:
             close_pending_for_assignment(assignment)
+            leaders = TeamMember.objects.filter(
+                team_id=assignment.member.team_id, access_level=TeamMember.AccessLevel.LEADER,
+                is_active=True, removed_at__isnull=True, user__is_active=True,
+            ).exclude(user_id=request.user.pk)
+            EventUpdateNotice.objects.bulk_create([
+                EventUpdateNotice(event_id=assignment.event_id, recipient_id=leader_id,
+                    kind=EventUpdateNotice.Kind.DECLINED,
+                    message=f"{assignment.member.team.name} · {assignment.function.name}. Confira a vaga na escala do evento.")
+                for leader_id in leaders.values_list("user_id", flat=True)
+            ])
 
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))
@@ -404,7 +433,7 @@ def assignment_response(request, pk):
     else:
         messages.success(
             request,
-            "Sua indisponibilidade para esta função foi registrada.",
+            "Escala recusada. A liderança poderá preencher a vaga.",
         )
 
     return redirect("painel:my_assignments")

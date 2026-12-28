@@ -38,12 +38,15 @@ def confirmation_panel(assignments, requested_filter):
     keys = {key: status for key, _, status in FILTERS}
     selected = requested_filter if requested_filter in keys else "todos"
     selected_status = keys[selected]
-    total = sum(counts.values())
+    recorded = sum(counts.values())
+    covered = sum(bool(slot.replaced_by_id) for slot in active if slot.status == EventAssignment.Status.DECLINED)
+    total = recorded - covered
     confirmed = counts[EventAssignment.Status.CONFIRMED]
     # Unknown legacy statuses are excluded from the confirmation denominator.
-    excluded = len(assignments) - total
+    excluded = len(assignments) - recorded
     return {
         "total": total,
+        "covered": covered,
         "confirmed": confirmed,
         "pending": counts[EventAssignment.Status.PENDING],
         "declined": counts[EventAssignment.Status.DECLINED],

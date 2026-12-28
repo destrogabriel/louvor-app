@@ -25,6 +25,7 @@ class EventUpdateNotice(models.Model):
     class Kind(models.TextChoices):
         EVENT = "EVENT", "Programação alterada"
         REPERTOIRE = "REPERTOIRE", "Repertório atualizado"
+        DECLINED = "DECLINED", "Escala recusada"
         REMOVED = "REMOVED", "Escala alterada"
         SUBSTITUTION = "SUBSTITUTION", "Substituição de escala"
 

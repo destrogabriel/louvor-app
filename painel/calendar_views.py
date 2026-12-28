@@ -123,9 +123,9 @@ def calendar_view(request):
     month_start = timezone.make_aware(datetime.combine(month, time.min), tz)
     month_end = timezone.make_aware(datetime.combine(following, time.min), tz)
 
-    day_only = request.headers.get("X-Louvor-Calendar") == "day"
-    can_create = not day_only and teams_for(request.user, leaders_only=True).exists()
-    if day_only:
+    fragment = request.headers.get("X-Louvor-Calendar")
+    can_create = fragment not in {"day", "month"} and teams_for(request.user, leaders_only=True).exists()
+    if fragment == "day":
         month_start = timezone.make_aware(datetime.combine(selected, time.min), tz)
         month_end = month_start + timedelta(days=1)
     if can_create and request.GET.get("modo") == "rascunhos":
@@ -147,7 +147,7 @@ def calendar_view(request):
         for day in date_span(event.start_at, event.end_at, month, following, tz):
             by_day[day].append(event)
 
-    if day_only:
+    if fragment == "day":
         # Same permissions and presentation, without shell queries or private page state.
         return HttpResponse(render_to_string("painel/calendar_day.html", {
             "selected_day": selected, "selected_events": by_day.get(selected, []),
@@ -177,7 +177,7 @@ def calendar_view(request):
         weeks.append(cells)
 
     previous = (month - timedelta(days=1)).replace(day=1)
-    return render(request, "painel/calendar.html", {
+    context = {
         "weeks": weeks,
         "legend": CALENDAR_LABELS.items(),
         "month_label": f"{MONTH_NAMES[month.month]} de {month.year}",
@@ -186,6 +186,9 @@ def calendar_view(request):
         "next_month": following.strftime("%Y-%m") if following.year <= MAX_YEAR else "",
         "selected_day": selected,
         "selected_events": by_day.get(selected, []),
-        "can_create": can_create,
-        "draft_count": managed_drafts(request.user).count() if can_create else 0,
-    })
+    }
+    if fragment == "month":
+        return HttpResponse(render_to_string("painel/calendar_month.html", context))
+    context["can_create"] = can_create
+    context["draft_count"] = managed_drafts(request.user).count() if can_create else 0
+    return render(request, "painel/calendar.html", context)

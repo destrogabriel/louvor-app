@@ -421,3 +421,45 @@ class MemberExperienceTests(TestCase):
         response = self.client.get(url, dict(self.query, dia=other_day.isoformat()), **options)
         self.assertContains(response, "Nenhum evento para esta data.")
         self.assertNotContains(response, self.own_event.title)
+
+    def test_month_fragment_contains_calendar_and_day_without_private_or_management_data(self):
+        url = self.url("calendar_view")
+        headers = {"HTTP_X_LOUVOR_CALENDAR": "month"}
+        self.assertEqual(self.client.get(url, self.query, **headers).status_code, 302)
+        self.draft.additional_teams.add(self.team)
+        for actor in (self.member, self.leader):
+            self.client.force_login(actor)
+            response = self.client.get(url, self.query, **headers)
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertTemplateUsed(response, "painel/calendar_month.html")
+            self.assertTemplateUsed(response, "painel/calendar_day.html")
+            self.assertTemplateNotUsed(response, "painel/base.html")
+            self.assertContains(response, 'class="calendar-panel"', count=1)
+            self.assertContains(response, 'class="calendar-schedule"', count=1)
+            self.assertContains(response, f'data-day="{self.day}"', count=2)
+            self.assertContains(response, self.event.title)
+            self.assertContains(response, self.own_event.title)
+            for private in (self.foreign.title, self.cancelled.title, self.draft.title, self.event.notes,
+                            "louvor-mobile-nav", "agenda-drafts", "<script"):
+                self.assertNotContains(response, private)
+
+    def test_month_navigation_changes_year_and_uses_the_same_default_day_as_full_pages(self):
+        self.client.force_login(self.member)
+        url = self.url("calendar_view")
+        headers = {"HTTP_X_LOUVOR_CALENDAR": "month"}
+        today = timezone.localdate()
+        response = self.client.get(url, **headers)
+        self.assertEqual(response.context["selected_day"], today)
+        self.assertContains(response, 'aria-current="date"')
+        year = today.year + 1
+        for month, adjacent in ((f"{year}-12", f"{year+1}-01"), (f"{year+1}-01", f"{year}-12")):
+            query = {"mes": month}
+            part = self.client.get(url, query, **headers)
+            full = self.client.get(url, query)
+            self.assertEqual(part.context["selected_day"], full.context["selected_day"])
+            self.assertEqual(part.context["selected_day"].isoformat(), month + "-01")
+            self.assertContains(part, f'href="?mes={adjacent}"')
+            self.assertIn(part.content.strip(), full.content)
+        for month, limit in (("1900-01", "prev"), ("2100-12", "next")):
+            response = self.client.get(url, {"mes": month}, **headers)
+            self.assertNotContains(response, f'data-calendar-nav="{limit}"')

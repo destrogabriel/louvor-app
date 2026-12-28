@@ -2,8 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
-from equipe.models import Team, MinistryFunction
-from escalas.team_roles import invitation_roles
+from equipe.models import Team
 from usuarios.whatsapp import normalize_whatsapp_number
 
 
@@ -19,21 +18,9 @@ class InvitationForm(forms.Form):
         max_length=254
     )
 
-    functions = forms.ModelMultipleChoiceField(
-        label="Funções (opcional)", queryset=MinistryFunction.objects.none(),
-        required=False, widget=forms.CheckboxSelectMultiple(),
-        error_messages={"invalid_choice": "Escolha apenas funções da equipe selecionada."},
-    )
-
     def __init__(self, *args, teams, **kwargs):
         super().__init__(*args, **kwargs)
-
-        teams = teams.select_related("church__weekly_rotation")
-        self.fields["team"].queryset = teams
-        self.roles_by_team = invitation_roles(teams)
-        selected = str(self["team"].value() or "")
-        ids = [pk for pk, _ in self.roles_by_team.get(selected, ())]
-        self.fields["functions"].queryset = MinistryFunction.objects.filter(pk__in=ids, is_active=True)
+        self.fields["team"].queryset = teams.select_related("church")
 
 
 class InvitationRegisterForm(UserCreationForm):

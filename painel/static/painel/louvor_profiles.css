@@ -893,10 +893,6 @@ html[data-louvor-theme="dark"] .louvor-rotation-preview .louvor-preview-communio
 .louvor-base-choice select {flex:1;min-width:0;min-height:44px;padding:8px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:1rem;}
 .louvor-base-choice .action {width:auto;min-height:44px;}
 .louvor-members-page .louvor-rotation-card {margin-bottom:12px;}
-#invite-functions[hidden], #invite-empty[hidden] {display:none !important;}
-#invite-functions {min-width:0;margin:0 0 14px;padding:10px 14px;}
-#invite-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:2px 10px;}
-#invite-options label {display:flex;align-items:center;min-height:44px;margin:0;overflow-wrap:anywhere;cursor:pointer;}
-#invite-options input {flex:none;}
+.invite-members-link {color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:2px;}
 
 .louvor-event-form :is(p, #suggest-rehearsal)[hidden] {display:none !important;}

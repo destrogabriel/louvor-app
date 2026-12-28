@@ -1,5 +1,7 @@
 """Invitation regression tests. Run with config.test_settings (SQLite, locmem mail)."""
+import re
 from datetime import timedelta
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -45,7 +47,11 @@ class InvitationSecurityTests(TestCase):
         self.client.force_login(self.leader)
         response = self.client.get(reverse("painel:invitation_list"))
         self.assertContains(response, "Nenhum convite pendente")
-        self.assertFalse(response.context["form"].fields["functions"].required)
+        self.assertEqual(list(response.context["form"].fields), ["team", "email"])
+        self.assertNotContains(response, 'name="functions"')
+        self.assertNotContains(response, "invite-team-roles")
+        self.assertNotContains(response, "invitation_roles.js")
+        self.assertContains(response, "Após o aceite, defina as funções")
         self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_pending_and_history_are_scoped(self):
@@ -97,11 +103,11 @@ class InvitationSecurityTests(TestCase):
     def test_issue_and_duplicate_pending(self):
         self.client.force_login(self.leader)
         url = reverse("painel:invitation_list")
-        data = {"team": self.team.pk, "email": "guest@example.com", "functions": [self.fn.pk]}
+        data = {"team": self.team.pk, "email": "guest@example.com"}
         self.assertEqual(self.client.post(url, data).status_code, 302)
         invitation = TeamInvitation.objects.get()
         self.assertEqual(invitation.invited_by, self.leader)
-        self.assertEqual(list(invitation.functions.all()), [self.fn])
+        self.assertFalse(invitation.functions.exists())
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["guest@example.com"])
         data["email"] = "GUEST@example.com"
@@ -172,14 +178,53 @@ class InvitationSecurityTests(TestCase):
         self.member.save(update_fields=["verified_email"])
         self.assertEqual(list(form.get_users(self.member.email)), [self.member])
 
-    def test_independent_team_only_offers_active_roles_used_in_that_team(self):
+    def test_invite_accept_then_edit_membership(self):
         self.client.force_login(self.leader)
         url = reverse("painel:invitation_list")
+        # Even a stale invitation form cannot assign a role or grant leadership.
+        response = self.client.post(url, {
+            "email": "novo@example.com", "team": self.team.pk,
+            "functions": [self.fn.pk], "access_level": "LEADER",
+        })
+        self.assertRedirects(response, url)
+        invite = TeamInvitation.objects.get()
+        self.assertFalse(invite.functions.exists())
+        path = urlsplit(re.search(r"http://testserver/convites/aceitar/[^\s]+", mail.outbox[0].body).group()).path
+        self.client.logout()
+        self.assertEqual(self.client.get(path).status_code, 302)
+        response = self.client.post(reverse("painel:invitation_register"), {
+            "first_name": "Novo", "last_name": "Integrante", "username": "new_guest",
+            "whatsapp": "(21) 90000-0001", "functions": [self.fn.pk], "access_level": "LEADER",
+            "password1": "Long-test-pass-873!", "password2": "Long-test-pass-873!",
+        })
+        self.assertEqual(response.status_code, 302)
+        invite.refresh_from_db()
+        member = TeamMember.objects.get(team=self.team, user=invite.accepted_by)
+        self.assertTrue(member.is_active)
+        self.assertEqual(member.access_level, TeamMember.AccessLevel.MEMBER)
+        self.assertFalse(member.functions.exists())
+        self.client.force_login(self.leader)
+        edit = reverse("painel:member_edit", args=[member.pk])
+        self.assertContains(self.client.get(reverse("painel:member_manage", args=[member.user_id])), edit)
+        self.assertEqual(self.client.post(edit, {"is_active": "on", "functions": [self.fn.pk]}).status_code, 302)
+        self.assertEqual(list(member.functions.all()), [self.fn])
+
+    def test_legacy_invitation_rechecks_eligibility_on_acceptance(self):
+        invitation, token = self.invite()
         unrelated = MinistryFunction.objects.create(name="Mesa", category="TECHNICAL")
         TeamMember.objects.get(team=self.other_team, user=self.other_leader).functions.add(unrelated)
-        choices = self.client.get(url).context["form"].roles_by_team
-        self.assertEqual(choices, {str(self.team.pk): [(str(self.fn.pk), self.fn.name)]})
-        response = self.client.post(url, {"email":"teste@example.com", "team":self.team.pk, "functions":[unrelated.pk]})
-        self.assertIn("functions", response.context["form"].errors)
-        self.assertFalse(TeamInvitation.objects.exists())
-        self.assertFalse(mail.outbox)
+        invitation.functions.add(unrelated)
+        user = get_user_model().objects.create_user(username="legacy_guest", email=invitation.email)
+        self.client.force_login(user)
+        self.client.get(reverse("painel:invitation_accept", args=[token]))
+        self.assertEqual(self.client.post(reverse("painel:invitation_register")).status_code, 302)
+        member = TeamMember.objects.get(team=self.team, user=user)
+        self.assertEqual(list(member.functions.all()), [self.fn])
+
+    def test_existing_active_membership_keeps_functions(self):
+        _, token = TeamInvitation.issue(team=self.team, email=self.member.email, invited_by=self.leader)
+        self.client.force_login(self.member)
+        self.client.get(reverse("painel:invitation_accept", args=[token]))
+        self.assertEqual(self.client.post(reverse("painel:invitation_register")).status_code, 302)
+        member = TeamMember.objects.get(team=self.team, user=self.member)
+        self.assertEqual(list(member.functions.all()), [self.fn])

@@ -80,10 +80,6 @@ def invitation_list(request):
                     "para este e-mail nesta equipe."
                 )
 
-            elif not {str(fn.pk) for fn in form.cleaned_data["functions"]}.issubset(
-                {pk for pk, _ in invitation_roles([team])[str(team.pk)]}
-            ):
-                form.add_error("functions", "As funções da equipe mudaram. Revise o convite.")
             else:
 
                 allow_reactivation = TeamMember.objects.filter(
@@ -98,7 +94,6 @@ def invitation_list(request):
                     invited_by=request.user,
                     allow_reactivation=allow_reactivation,
                 )
-                invitation.functions.set(form.cleaned_data["functions"])
 
         if invitation is not None:
 
@@ -424,12 +419,15 @@ def invitation_register(request):
                     member.removed_at = None
                     member.save(update_fields=["is_active", "removed_at"])
                 if created or reactivating:
-                    # Revalidate after the delay between sending and accepting.
-                    # Never replace the functions of an already active member.
-                    allowed = invitation_roles([locked.team])[str(locked.team_id)]
-                    member.functions.set(locked.functions.filter(
-                        is_active=True, pk__in=[pk for pk, _ in allowed],
-                    ))
+                    # Only older invitations can carry roles. Recheck eligibility
+                    # on acceptance and never overwrite an active membership.
+                    if locked.functions.exists():
+                        allowed = invitation_roles([locked.team])[str(locked.team_id)]
+                        member.functions.set(locked.functions.filter(
+                            is_active=True, pk__in=[pk for pk, _ in allowed],
+                        ))
+                    elif reactivating:
+                        member.functions.clear()
 
                 user.verified_email = user.email
 

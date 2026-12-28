@@ -1054,26 +1054,18 @@ class RotationRosterTests(TestCase):
         self.assertEqual(self.client.post(edit, dict(payload, remove_legacy="on")).status_code, 302)
         self.assertFalse(first.functions.filter(pk=wrong.pk).exists())
 
-    def test_invitation_choices_and_server_checks_per_team(self):
+    def test_invitation_leaves_all_roles_to_membership_management(self):
         from usuarios.models import TeamInvitation
         from django.core import mail
         url = reverse("painel:invitation_list")
-        roles = self.client.get(url).context["form"].roles_by_team
-        for team in (self.base_x, self.base_y, self.worship):
-            names = (("minister", "soprano", "contralto", "tenor") if team == self.worship
-                     else ("keys", "drums", "guitar", "bass", "acoustic"))
-            self.assertSetEqual({pk for pk, _ in roles[str(team.pk)]}, {str(self.roles[n].pk) for n in names})
-        for team, role in ((self.base_y, "minister"), (self.worship, "drums"), (self.special, "keys")):
-            result = self.client.post(url, {"team":team.pk,"functions":[self.roles[role].pk],"email":"user@example.org"})
-            self.assertIn("functions", result.context["form"].errors)
-        self.assertFalse(mail.outbox)
-        self.assertFalse(TeamInvitation.objects.exists())
-        choices = [self.roles["keys"].pk, self.roles["guitar"].pk]
-        self.assertEqual(self.client.post(url, {"team":self.base_y.pk, "functions":choices,
-                                                 "email":"user@example.org"}).status_code, 302)
-        self.assertCountEqual(TeamInvitation.objects.get().functions.values_list("pk", flat=True), choices)
-        self.assertEqual(self.client.post(url, {"team":self.worship.pk, "email":"new@example.org"}).status_code, 302)
-        self.assertFalse(TeamInvitation.objects.get(team=self.worship).functions.exists())
+        self.assertEqual(list(self.client.get(url).context["form"].fields), ["team", "email"])
+        for team in (self.base_x, self.base_y, self.worship, self.special):
+            with self.subTest(team=team):
+                result = self.client.post(url, {"team": team.pk, "email": f"guest{team.pk}@example.org",
+                                                "functions": [self.roles["keys"].pk, self.roles["minister"].pk]})
+                self.assertEqual(result.status_code, 302)
+                self.assertFalse(TeamInvitation.objects.get(team=team).functions.exists())
+        self.assertEqual(len(mail.outbox), 4)
 
     def test_calendar_does_not_filter_by_leaders_automatic_base(self):
         first, second = self.make_dual_leader()

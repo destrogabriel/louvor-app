@@ -40,7 +40,7 @@ def dashboard(request):
     )
 
     upcoming_events = list(
-        events.select_related("team").prefetch_related("additional_teams", "guest_teams")
+        events.with_team_labels()
         .order_by("start_at", "pk")[:3]
     )
 
@@ -54,7 +54,7 @@ def dashboard(request):
             status=Event.Status.SCHEDULED,
             is_published=True,
             start_at__gt=now,
-        ).select_related("team__church").prefetch_related("additional_teams", "guest_teams")
+        ).with_team_labels()
         .order_by("start_at", "pk").first()
     )
 

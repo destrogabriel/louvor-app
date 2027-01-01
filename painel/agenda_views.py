@@ -108,7 +108,7 @@ def agenda_list(request):
     # for card statistics. Only fetch the data needed by the current page.
     page = Paginator(scoped_events, 20).get_page(request.GET.get("page"))
     events = (
-        page.object_list.select_related("team").prefetch_related("additional_teams", "guest_teams")
+        page.object_list.with_team_labels()
         .annotate(
             total_assignments=Count("assignments", filter=Q(assignments__replaced_by__isnull=True)),
             confirmed_count=Count(
@@ -195,7 +195,7 @@ def event_detail(request, pk):
     if request.method == "POST":
         events = visible_events_for(request.user).select_related("team").select_for_update(of=("self",))
     else:
-        events = readable_events_for(request.user).select_related("team__church").prefetch_related("additional_teams", "guest_teams")
+        events = readable_events_for(request.user).with_team_labels()
     event = get_object_or_404(events, pk=pk)
     # The GET queryset already authorizes reading the event. This does not
     # grant any management rights; draft and foreign-church checks stay above.

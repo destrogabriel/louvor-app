@@ -93,7 +93,7 @@ def draft_list(request, selected):
     drafts = managed_drafts(request.user).order_by(
         Case(When(end_at__gt=now, then="start_at")).asc(nulls_last=True),
         "-start_at", "pk",
-    ).select_related("team__church").prefetch_related("additional_teams", "guest_teams")
+    ).with_team_labels()
     page = Paginator(drafts, 20).get_page(request.GET.get("page"))
     return render(request, "painel/agenda_drafts.html", {
         "selected_day": selected,
@@ -135,7 +135,7 @@ def calendar_view(request):
     events = church_calendar_events_for(request.user).filter(
         start_at__lt=month_end,
         end_at__gt=month_start,
-    ).select_related("team").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
+    ).with_team_labels().order_by("start_at", "pk")
 
     by_day = defaultdict(list)
     for event in events:

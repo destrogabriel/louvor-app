@@ -7,7 +7,10 @@
             <div class="louvor-event-roster">
                 {% for group in groups %}
                     <details class="louvor-event-group" open>
-                        <summary><span>{{ group.team.name }}</span><span class="louvor-event-group-count">{% if group.is_guest %}Equipe convidada{% else %}{{ group.assignments|length }} <span class="louvor-event-count-label">funções</span>{% endif %}</span></summary>
+                        <summary>
+                            <span>{{ group.display_name }}</span>
+                            {% if not group.is_guest or group.assignments %}<span class="louvor-event-group-count">{{ group.assignments|length }} <span class="louvor-event-count-label">funções</span></span>{% endif %}
+                        </summary>
                         <ul class="louvor-event-rows">
                             {% for assignment in group.assignments %}
                                 <li class="louvor-event-person">

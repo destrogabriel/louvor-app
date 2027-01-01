@@ -34,9 +34,13 @@ def guest_controls(user, event, groups, assignments):
     if guests and upcoming and assignments and any(g["can_manage"] for g in groups):
         markers = dict(event.guest_teams.through.objects.filter(event_id=event.pk).values_list("team_id", "pk"))
     for group in groups:
-        pk = group["team"].pk
+        team = group["team"]
+        pk = team.pk
         group["is_guest"] = pk in guests
         group["can_set_guest"] = group["can_manage"] and upcoming
+        # Keep the actual team next to the switch that changes its status.
+        show_guest = group["is_guest"] and not group["can_set_guest"]
+        group["display_name"] = event.guest_team_label(team) if show_guest else team.name
         if pk not in markers or not group["can_set_guest"]:
             continue
         slots = [a for a in assignments if a.member.team_id == pk and a.status in REMOVABLE]

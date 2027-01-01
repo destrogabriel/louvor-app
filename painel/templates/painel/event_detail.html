@@ -22,9 +22,9 @@
         {% endif %}
         <div class="louvor-hub-groups">
             {% for group in groups %}
-                <section class="louvor-hub-panel{% if group.show_add_form %} louvor-hub-panel--adding{% endif %}" id="equipe-{{ group.team.pk }}" aria-label="Escala de {{ group.team.name }}">
+                <section class="louvor-hub-panel{% if group.show_add_form %} louvor-hub-panel--adding{% endif %}" id="equipe-{{ group.team.pk }}" aria-label="Escala de {{ group.display_name }}">
                     <div class="louvor-hub-group-heading roster-heading">
-                        <h3>{{ group.team.name }}</h3>
+                        <h3{% if group.is_guest and not group.can_set_guest %} class="guest-badge"{% endif %}>{{ group.display_name }}</h3>
                         {% if group.can_set_guest %}
                             <form method="post" action="{% url 'painel:event_guest_team' event.pk group.team.pk %}">
                                 {% csrf_token %}<input type="hidden" name="montagem" value="{{ month_mode }}">
@@ -34,7 +34,7 @@
                                     Equipe convidada<span aria-hidden="true"></span>
                                 </button>
                             </form>
-                        {% elif group.is_guest %}<strong class="guest-badge">Equipe convidada</strong>{% endif %}
+                        {% endif %}
                     </div>
                     {% if group.can_set_guest and group.is_guest %}
                         {% include "painel/guest_team.html" %}

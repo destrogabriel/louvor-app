@@ -127,7 +127,7 @@ def month_events(rule, month):
     return Event.objects.filter(team__church_id=rule.church_id, team_id__in=rule.team_ids,
         start_at__gte=start, start_at__lt=end, start_at__gt=timezone.now(), start_at__week_day__in=(1, 6, 7),
         status=Event.Status.SCHEDULED, event_type=Event.EventType.SERVICE,
-    ).filter(Q(is_published=False) | ~Q(regular_key="")).select_related("team__church").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
+    ).filter(Q(is_published=False) | ~Q(regular_key="")).with_team_labels().order_by("start_at", "pk")
 
 
 class RotationEventField(forms.ModelMultipleChoiceField):

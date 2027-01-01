@@ -392,7 +392,8 @@ class IntegratedEventTests(TestCase):
             "recipient_id", flat=True)), [self.singer.pk])
         self.client.force_login(self.bassist)
         page = self.client.get(detail)
-        self.assertContains(page, "Equipe convidada")
+        self.assertContains(page, "Base X / Equipe de louvor convidada")
+        self.assertNotContains(page, "Louvor (convidada)")
         self.assertNotContains(page, "Confirmar remoção")
         self.assertNotContains(page, "Desmarcar")
 

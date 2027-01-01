@@ -284,7 +284,7 @@ def regular_program(request):
     managed_events = manageable_events_for(request.user).filter(
         team__church=church, status=Event.Status.SCHEDULED, start_at__gt=timezone.now(),
         start_at__gte=month_start, start_at__lt=month_end,
-    ).select_related("team").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
+    ).with_team_labels().order_by("start_at", "pk")
     existing_ids = {r["existing"].pk for r in rows if r["existing"]}
     managed_by_id = {e.pk: e for e in managed_events}
     cards = []

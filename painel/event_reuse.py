@@ -52,9 +52,7 @@ def source_events(user, target, mode, teams):
     if mode == "escala":
         # A leader may copy only a participating team they currently manage.
         sources = sources.filter(pk__in=events_for_teams(teams))
-    return sources.select_related("team__church__weekly_rotation").prefetch_related(
-        "additional_teams"
-    ).order_by("-start_at", "-pk")
+    return sources.with_team_labels().order_by("-start_at", "-pk")
 
 
 def _reason(exc):

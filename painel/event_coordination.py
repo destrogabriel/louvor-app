@@ -84,9 +84,8 @@ def share_message(event, assignments, items, event_url):
     for team in event.roster_teams(keep=set(by_team) | guests):
         if not team.is_active:
             continue
-        lines.append(f"*{_line(team.name)}*")
-        if team.pk in guests:
-            lines.append("Equipe convidada")
+        label = event.guest_team_label(team) if team.pk in guests else team.name
+        lines.append(f"*{_line(label)}*")
         for assignment in by_team.get(team.pk, []):
             name = _line(assignment.member.user.get_full_name()) or "Integrante"
             lines.append(f"• {_line(assignment.function.name)}: {name}")
@@ -152,7 +151,7 @@ def event_share(request, pk):
     event = get_object_or_404(
         manageable_events_for(request.user).filter(
             is_published=True, status=Event.Status.SCHEDULED,
-        ).select_related("team__church").prefetch_related("additional_teams", "guest_teams"),
+        ).with_team_labels(),
         pk=pk,
     )
     assignments = list(valid_assignments(event.assignments.all()).select_related(

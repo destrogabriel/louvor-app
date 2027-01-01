@@ -8,7 +8,16 @@ from equipe.models import Team, TeamMember, MinistryFunction
 from .regular_program import EBD_TITLE, skips_rehearsal
 
 
+class EventQuerySet(models.QuerySet):
+    def with_team_labels(self):
+        """Load the role of each guest without querying the rotation per event."""
+        return self.select_related("team__church__weekly_rotation").defer(
+            "team__church__weekly_rotation__program_settings",
+        ).prefetch_related("additional_teams", "guest_teams")
+
+
 class Event(models.Model):
+    objects = EventQuerySet.as_manager()
 
     is_published = models.BooleanField(
         "Publicado",
@@ -76,15 +85,33 @@ class Event(models.Model):
             return [team for team in teams if team.pk != rotation.worship_team_id or team.pk in keep]
         return teams
 
+    def guest_team_label(self, team):
+        """Identify the invited formation, not the local team it replaces."""
+        rotation = getattr(self.team.church, "weekly_rotation", None)
+        if rotation:
+            worship = team.pk == rotation.worship_team_id
+            base = team.pk in (rotation.first_base_id, rotation.second_base_id)
+        else:
+            # Conventional names in churches without a configured rotation.
+            name = " ".join(team.name.casefold().split())
+            worship = name in ("louvor", "grupo de louvor", "equipe de louvor")
+            base = name in ("base", "base x", "base y")
+        if worship:
+            return "Equipe de louvor convidada"
+        if base:
+            return "Base convidada"
+        return f"{team.name} (convidada)"
+
     @property
     def team_names(self):
         guests = self.guest_team_ids
-        return " / ".join(f"{t.name} (convidada)" if t.pk in guests else t.name
+        return " / ".join(self.guest_team_label(t) if t.pk in guests else t.name
                           for t in self.roster_teams())
 
     @property
     def primary_team_label(self):
-        return self.roster_teams()[0].name if self.is_first_sunday_ebd else self.team.name
+        team = self.roster_teams()[0] if self.is_first_sunday_ebd else self.team
+        return self.guest_team_label(team) if team.pk in self.guest_team_ids else team.name
 
     def includes_team(self, team_id):
         return team_id == self.team_id or (

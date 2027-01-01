@@ -1195,7 +1195,7 @@ class RotationRosterTests(TestCase):
         self.assertFalse(EventAssignment.objects.exists())
         month = self.client.get(self.program_url())
         cards = {c["event"].pk: c for c in month.context["saved_cards"]}
-        self.assertIn("Louvor (convidada)", cards[self.evening.pk]["team_names"])
+        self.assertEqual(cards[self.evening.pk]["team_names"], "Equipe de louvor convidada / Base X")
         self.assertEqual(cards[self.evening.pk]["total"], 4)
         self.assertEqual(cards[self.next_sunday.pk]["total"], 8)
         self.assertNotIn(self.evening, month.context["empty_drafts"])
@@ -1214,6 +1214,58 @@ class RotationRosterTests(TestCase):
         self.client.post(guest_url, {"action":"unmark"})
         self.assertEqual(self.client.get(url).context["result"]["additions"], 4)
         self.assertEqual(self.evening.assignments.count(), 4)
+
+    def test_guest_labels_follow_the_rotation_and_revert_when_unmarked(self):
+        self.worship.name = "Grupo de Louvor"
+        self.worship.save()
+        self.base_y.name = "Instrumental"
+        self.base_y.save()
+        for base in (self.base_x, self.base_y):
+            with self.subTest(team=base.name):
+                event = self.event(self.friday + timedelta(days=1), 19, self.worship,
+                                   title="Culto Geral de Jovens", is_published=True)
+                event.additional_teams.add(base)
+                event.guest_teams.add(base)
+                self.assertEqual(event.team_names, "Grupo de Louvor / Base convidada")
+                self.assertEqual(event.primary_team_label, "Grupo de Louvor")
+                event.guest_teams.add(self.worship)
+                self.assertEqual(event.team_names, "Equipe de louvor convidada / Base convidada")
+                self.assertEqual(event.primary_team_label, "Equipe de louvor convidada")
+                event.guest_teams.remove(base)
+                self.assertEqual(event.team_names, f"Equipe de louvor convidada / {base.name}")
+                event.guest_teams.clear()
+                self.assertEqual(event.team_names, f"Grupo de Louvor / {base.name}")
+
+    def test_guest_labels_match_in_event_repertoire_and_group_message(self):
+        from painel.event_coordination import share_message
+
+        event = self.event(self.friday + timedelta(days=1), 19, self.worship,
+                           title="Culto Geral de Jovens", is_published=True)
+        event.additional_teams.add(self.base_x)
+        event.guest_teams.add(self.worship, self.base_x)
+        both = "Equipe de louvor convidada / Base convidada"
+        detail = reverse("painel:event_detail", args=[event.pk])
+        self.assertContains(self.client.get(detail), both)
+        self.assertContains(self.client.get(reverse("painel:repertoire", args=[event.pk])), both)
+        self.client.force_login(self.vocal_members["tenor"].user)
+        member_page = self.client.get(detail)
+        self.assertContains(member_page, both)
+        self.assertNotContains(member_page, "Base X")
+        message = share_message(event, [], [], "https://example.org")
+        self.assertIn("*Equipe de louvor convidada*", message)
+        self.assertIn("*Base convidada*", message)
+        self.assertNotIn("Base X", message)
+        self.assertNotIn("Equipe convidada", message)
+
+    def test_team_labels_batch_and_preserve_independent_groups(self):
+        for event in (self.evening, self.next_sunday):
+            event.additional_teams.add(self.special)
+            event.guest_teams.add(self.special, self.worship)
+        events = list(Event.objects.filter(pk__in=[self.evening.pk, self.next_sunday.pk]).with_team_labels())
+        with self.assertNumQueries(0):
+            for event in events:
+                self.assertEqual(event.team_names, "Equipe de louvor convidada / Congresso (convidada)")
+                self.assertEqual(event.primary_team_label, "Equipe de louvor convidada")
 
     def test_base_guest_and_both_guests_do_not_produce_instrument_vacancies(self):
         self.evening.additional_teams.add(self.base_x)
@@ -1274,12 +1326,13 @@ class RotationRosterTests(TestCase):
                 self.assertTrue(ReuseSourceForm.event_label(old).endswith(base.name))
                 self.assertNotIn(self.worship.name, share_message(old, [], [], "https://example.org"))
                 old.guest_teams.add(base)
-                self.assertEqual(old.team_names, f"{base.name} (convidada)")
+                self.assertEqual(old.team_names, "Base convidada")
+                self.assertEqual(old.primary_team_label, "Base convidada")
                 self.assertNotIn("total", self.client.get(self.program_url()).context["saved_cards"][0])
                 self.client.force_login(self.vocal_members["tenor"].user)
                 calendar = self.client.get(reverse("painel:calendar_view"),
                                            {"mes":day.strftime("%Y-%m"), "dia":day.isoformat()})
-                self.assertContains(calendar, f"{base.name} (convidada)")
+                self.assertContains(calendar, "Base convidada")
                 self.assertNotContains(calendar, "Grupo de Louvor /")
                 self.assertNotContains(self.client.get(url), self.worship.name)
                 self.client.force_login(self.admin)

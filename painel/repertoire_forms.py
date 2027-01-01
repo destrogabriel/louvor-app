@@ -85,7 +85,7 @@ class LibraryRepertoireForm(forms.Form):
                 status=Event.Status.SCHEDULED,
                 end_at__gt=timezone.now(),
             ).exclude(repertoire_items__song_id=song.pk)
-            .select_related("team").prefetch_related("additional_teams", "guest_teams").order_by("start_at", "pk")
+            .with_team_labels().order_by("start_at", "pk")
         )
         self.fields["event"].label_from_instance = self.event_label
 
